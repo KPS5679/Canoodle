@@ -15,8 +15,19 @@ import {
   QueryConstraint,
   addDoc,
   getDocFromCache,
-  enableNetwork
+  enableNetwork,
+  waitForPendingWrites
 } from 'firebase/firestore';
+
+async function ensureNetworkEnabled() {
+  const db = getFirebaseFirestore();
+  try {
+    await enableNetwork(db);
+    await waitForPendingWrites(db);
+  } catch {
+    console.log('Network already enabled or pending writes handled');
+  }
+}
 
 export async function createDocument<T extends DocumentData>(
   collectionName: string,
@@ -31,14 +42,15 @@ export async function createDocument<T extends DocumentData>(
     try {
       if (attempt > 0) {
         console.log(`Retry attempt ${attempt} for creating document ${documentId}`);
-        await enableNetwork(db);
         await new Promise(resolve => setTimeout(resolve, 1000 * attempt));
       }
       
+      await ensureNetworkEnabled();
       await setDoc(docRef, data);
+      console.log(`Document ${documentId} created successfully`);
       return;
     } catch (error: any) {
-      console.log(`Error creating document (attempt ${attempt + 1}/${retries}):`, error.code);
+      console.log(`Error creating document (attempt ${attempt + 1}/${retries}):`, error.code || error.message);
       
       if (attempt === retries - 1) {
         throw error;
@@ -69,17 +81,19 @@ export async function getDocument<T extends DocumentData>(
     try {
       if (attempt > 0) {
         console.log(`Retry attempt ${attempt} for document ${documentId}`);
-        await enableNetwork(db);
         await new Promise(resolve => setTimeout(resolve, 1000 * attempt));
       }
       
+      await ensureNetworkEnabled();
       const docSnap = await getDoc(docRef);
       if (docSnap.exists()) {
+        console.log(`Document ${documentId} retrieved successfully`);
         return { id: docSnap.id, ...docSnap.data() } as unknown as T;
       }
+      console.log(`Document ${documentId} does not exist`);
       return null;
     } catch (error: any) {
-      console.log(`Error getting document (attempt ${attempt + 1}/${retries}):`, error.code);
+      console.log(`Error getting document (attempt ${attempt + 1}/${retries}):`, error.code || error.message);
       
       if (error.code === 'unavailable' && attempt < retries - 1) {
         continue;

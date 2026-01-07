@@ -32,20 +32,33 @@ export function initializeFirebase() {
       } else {
         firestore = initializeFirestore(app, {
           cacheSizeBytes: CACHE_SIZE_UNLIMITED,
+          experimentalForceLongPolling: true,
         });
-        console.log('Firestore initialized for native with cache');
+        console.log('Firestore initialized for native with long polling');
       }
       
-      enableNetwork(firestore).then(() => {
-        console.log('Firestore network enabled');
-      }).catch((err) => {
-        console.warn('Network enable warning:', err.message);
-      });
+      enableNetwork(firestore)
+        .then(() => {
+          console.log('Firestore network enabled successfully');
+        })
+        .catch((err) => {
+          console.warn('Network enable failed:', err.message);
+        });
     } catch (error: any) {
       console.error('Firestore initialization error:', error.message);
-      firestore = getFirestore(app);
+      if (Platform.OS === 'web') {
+        firestore = getFirestore(app);
+      } else {
+        try {
+          firestore = initializeFirestore(app, {
+            experimentalForceLongPolling: true,
+          });
+        } catch {
+          firestore = getFirestore(app);
+        }
+      }
       try {
-        enableNetwork(firestore).catch(() => {});
+        enableNetwork(firestore!).catch(() => {});
       } catch {}
     }
     
