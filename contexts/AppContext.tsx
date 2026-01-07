@@ -5,10 +5,12 @@ import { useState, useEffect } from 'react';
 import type { User, Pin, Friend, Post, FriendRequest, Message, Conversation, Comment } from '@/types';
 import { pinkTheme, blueTheme } from '@/constants/colors';
 import { useNotifications } from '@/hooks/useNotifications';
+import { useAuth } from '@/contexts/AuthContext';
+import { updateDocument } from '@/lib/firestore';
 
 export const [AppProvider, useApp] = createContextHook(() => {
+  const { user: authUser } = useAuth();
   const [isSinglePlayerMode, setIsSinglePlayerMode] = useState(false);
-  const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [pins, setPins] = useState<Pin[]>([]);
   const [friends, setFriends] = useState<Friend[]>([]);
   const [posts, setPosts] = useState<Post[]>([]);
@@ -25,36 +27,6 @@ export const [AppProvider, useApp] = createContextHook(() => {
     sendPostLikeNotification,
     sendPostCommentNotification,
   } = useNotifications();
-
-  const userQuery = useQuery({
-    queryKey: ['currentUser'],
-    queryFn: async () => {
-      try {
-        const stored = await AsyncStorage.getItem('currentUser');
-        if (stored) {
-          return JSON.parse(stored) as User;
-        }
-      } catch (error) {
-        console.log('Error parsing currentUser, resetting:', error);
-        await AsyncStorage.removeItem('currentUser');
-      }
-      const defaultUser: User = {
-        id: 'user-' + Date.now(),
-        username: 'Anonymous',
-        email: '',
-        bio: '',
-        profileImage: null,
-        shagsCount: 0,
-        singlePlayerCount: 0,
-        starRatings: { one: 0, two: 0, three: 0, four: 0, five: 0 },
-        isPrivate: false,
-      };
-      await AsyncStorage.setItem('currentUser', JSON.stringify(defaultUser));
-      return defaultUser;
-    },
-    staleTime: Infinity,
-    gcTime: Infinity,
-  });
 
   const pinsQuery = useQuery({
     queryKey: ['pins'],
@@ -143,11 +115,7 @@ export const [AppProvider, useApp] = createContextHook(() => {
 
 
 
-  useEffect(() => {
-    if (userQuery.data) {
-      setCurrentUser(userQuery.data);
-    }
-  }, [userQuery.data]);
+
 
   useEffect(() => {
     if (pinsQuery.data) {
@@ -182,9 +150,11 @@ export const [AppProvider, useApp] = createContextHook(() => {
 
 
   const updateUserMutation = useMutation({
-    mutationFn: async (user: User) => {
-      await AsyncStorage.setItem('currentUser', JSON.stringify(user));
-      return user;
+    mutationFn: async (updates: Partial<User>) => {
+      if (!authUser?.id) throw new Error('No user logged in');
+      console.log('Updating user profile in Firestore:', updates);
+      await updateDocument('users', authUser.id, updates);
+      return updates;
     },
   });
 
@@ -235,27 +205,28 @@ export const [AppProvider, useApp] = createContextHook(() => {
     savePinsMutation.mutate(updatedPins);
     pinsQuery.refetch();
 
-    if (currentUser) {
-      const updatedUser = { ...currentUser };
+    if (authUser) {
+      const updates: Partial<User> = {};
       if (pin.isSinglePlayer) {
-        updatedUser.singlePlayerCount += 1;
+        updates.singlePlayerCount = (authUser.singlePlayerCount || 0) + 1;
       } else {
-        updatedUser.shagsCount += 1;
+        updates.shagsCount = (authUser.shagsCount || 0) + 1;
       }
       const ratingKey = ['one', 'two', 'three', 'four', 'five'][pin.rating - 1] as keyof User['starRatings'];
-      updatedUser.starRatings[ratingKey] += 1;
-      updateUserMutation.mutate(updatedUser);
-      userQuery.refetch();
+      const newStarRatings = { ...authUser.starRatings };
+      newStarRatings[ratingKey] = (newStarRatings[ratingKey] || 0) + 1;
+      updates.starRatings = newStarRatings;
+      updateUserMutation.mutate(updates);
     }
   };
 
   const addPost = (content: string, image: string | null) => {
-    if (!currentUser) return;
+    if (!authUser) return;
     const newPost: Post = {
       id: 'post-' + Date.now(),
-      userId: currentUser.id,
-      username: currentUser.username,
-      profileImage: currentUser.profileImage,
+      userId: authUser.id,
+      username: authUser.username,
+      profileImage: authUser.profileImage,
       content,
       image,
       timestamp: Date.now(),
@@ -269,25 +240,25 @@ export const [AppProvider, useApp] = createContextHook(() => {
   };
 
   const likePost = (postId: string) => {
-    if (!currentUser) return;
+    if (!authUser) return;
     const updatedPosts = posts.map(post => {
       if (post.id === postId) {
         const likedBy = post.likedBy || [];
-        const hasLiked = likedBy.includes(currentUser.id);
+        const hasLiked = likedBy.includes(authUser.id);
         if (hasLiked) {
           return {
             ...post,
             likes: post.likes - 1,
-            likedBy: likedBy.filter(id => id !== currentUser.id),
+            likedBy: likedBy.filter(id => id !== authUser.id),
           };
         } else {
-          if (post.userId !== currentUser.id) {
-            sendPostLikeNotification(currentUser.username, postId);
+          if (post.userId !== authUser.id) {
+            sendPostLikeNotification(authUser.username, postId);
           }
           return {
             ...post,
             likes: post.likes + 1,
-            likedBy: [...likedBy, currentUser.id],
+            likedBy: [...likedBy, authUser.id],
           };
         }
       }
@@ -298,19 +269,19 @@ export const [AppProvider, useApp] = createContextHook(() => {
   };
 
   const addComment = (postId: string, content: string) => {
-    if (!currentUser) return;
+    if (!authUser) return;
     const newComment: Comment = {
       id: 'comment-' + Date.now(),
-      userId: currentUser.id,
-      username: currentUser.username,
-      profileImage: currentUser.profileImage,
+      userId: authUser.id,
+      username: authUser.username,
+      profileImage: authUser.profileImage,
       content,
       timestamp: Date.now(),
     };
     const updatedPosts = posts.map(post => {
       if (post.id === postId) {
-        if (post.userId !== currentUser.id) {
-          sendPostCommentNotification(currentUser.username, postId);
+        if (post.userId !== authUser.id) {
+          sendPostCommentNotification(authUser.username, postId);
         }
         return {
           ...post,
@@ -324,10 +295,8 @@ export const [AppProvider, useApp] = createContextHook(() => {
   };
 
   const updateProfile = (updates: Partial<User>) => {
-    if (!currentUser) return;
-    const updatedUser = { ...currentUser, ...updates };
-    updateUserMutation.mutate(updatedUser);
-    userQuery.refetch();
+    if (!authUser) return;
+    updateUserMutation.mutate(updates);
   };
 
   const toggleSinglePlayerMode = () => {
@@ -335,24 +304,24 @@ export const [AppProvider, useApp] = createContextHook(() => {
   };
 
   const sendFriendRequest = (toUserId: string, toUsername: string) => {
-    if (!currentUser) return;
+    if (!authUser) return;
     const newRequest: FriendRequest = {
       id: 'req-' + Date.now(),
-      fromUserId: currentUser.id,
-      fromUsername: currentUser.username,
-      fromProfileImage: currentUser.profileImage,
+      fromUserId: authUser.id,
+      fromUsername: authUser.username,
+      fromProfileImage: authUser.profileImage,
       timestamp: Date.now(),
       status: 'pending',
     };
     const updatedRequests = [...friendRequests, newRequest];
     saveFriendRequestsMutation.mutate(updatedRequests);
     friendRequestsQuery.refetch();
-    sendFriendRequestNotification(currentUser.username);
+    sendFriendRequestNotification(authUser.username);
   };
 
   const acceptFriendRequest = (requestId: string) => {
     const request = friendRequests.find(r => r.id === requestId);
-    if (!request || !currentUser) return;
+    if (!request || !authUser) return;
 
     const newFriend: Friend = {
       id: request.fromUserId,
@@ -366,7 +335,7 @@ export const [AppProvider, useApp] = createContextHook(() => {
     const updatedRequests = friendRequests.filter(r => r.id !== requestId);
     saveFriendRequestsMutation.mutate(updatedRequests);
     friendRequestsQuery.refetch();
-    sendFriendAcceptedNotification(currentUser.username);
+    sendFriendAcceptedNotification(authUser.username);
   };
 
   const rejectFriendRequest = (requestId: string) => {
@@ -382,10 +351,10 @@ export const [AppProvider, useApp] = createContextHook(() => {
   };
 
   const sendMessage = (toUserId: string, content: string) => {
-    if (!currentUser) return;
+    if (!authUser) return;
     const newMessage: Message = {
       id: 'msg-' + Date.now(),
-      fromUserId: currentUser.id,
+      fromUserId: authUser.id,
       toUserId,
       content,
       timestamp: Date.now(),
@@ -394,13 +363,13 @@ export const [AppProvider, useApp] = createContextHook(() => {
     const updatedMessages = [...messages, newMessage];
     saveMessagesMutation.mutate(updatedMessages);
     messagesQuery.refetch();
-    sendMessageNotification(currentUser.username, toUserId);
+    sendMessageNotification(authUser.username, toUserId);
   };
 
   const markMessagesAsRead = (conversationUserId: string) => {
-    if (!currentUser) return;
+    if (!authUser) return;
     const updatedMessages = messages.map(msg => 
-      msg.fromUserId === conversationUserId && msg.toUserId === currentUser.id && !msg.read
+      msg.fromUserId === conversationUserId && msg.toUserId === authUser.id && !msg.read
         ? { ...msg, read: true }
         : msg
     );
@@ -409,11 +378,11 @@ export const [AppProvider, useApp] = createContextHook(() => {
   };
 
   const getConversations = (): Conversation[] => {
-    if (!currentUser) return [];
+    if (!authUser) return [];
     const conversationMap = new Map<string, Conversation>();
 
     messages.forEach(msg => {
-      const otherUserId = msg.fromUserId === currentUser.id ? msg.toUserId : msg.fromUserId;
+      const otherUserId = msg.fromUserId === authUser.id ? msg.toUserId : msg.fromUserId;
       const existing = conversationMap.get(otherUserId);
       
       if (!existing || msg.timestamp > existing.timestamp) {
@@ -434,7 +403,7 @@ export const [AppProvider, useApp] = createContextHook(() => {
     const conversations = Array.from(conversationMap.values());
     conversations.forEach(conv => {
       conv.unreadCount = messages.filter(
-        msg => msg.fromUserId === conv.userId && msg.toUserId === currentUser.id && !msg.read
+        msg => msg.fromUserId === conv.userId && msg.toUserId === authUser.id && !msg.read
       ).length;
     });
 
@@ -442,11 +411,11 @@ export const [AppProvider, useApp] = createContextHook(() => {
   };
 
   const getMessagesWithUser = (userId: string): Message[] => {
-    if (!currentUser) return [];
+    if (!authUser) return [];
     return messages
       .filter(msg => 
-        (msg.fromUserId === currentUser.id && msg.toUserId === userId) ||
-        (msg.fromUserId === userId && msg.toUserId === currentUser.id)
+        (msg.fromUserId === authUser.id && msg.toUserId === userId) ||
+        (msg.fromUserId === userId && msg.toUserId === authUser.id)
       )
       .sort((a, b) => a.timestamp - b.timestamp);
   };
@@ -454,7 +423,7 @@ export const [AppProvider, useApp] = createContextHook(() => {
 
 
   const getUserById = (userId: string): User | null => {
-    if (currentUser?.id === userId) return currentUser;
+    if (authUser?.id === userId) return authUser;
     return null;
   };
 
@@ -462,7 +431,7 @@ export const [AppProvider, useApp] = createContextHook(() => {
     theme,
     isSinglePlayerMode,
     toggleSinglePlayerMode,
-    currentUser,
+    currentUser: authUser,
     pins,
     friends,
     posts,
@@ -483,6 +452,6 @@ export const [AppProvider, useApp] = createContextHook(() => {
     getConversations,
     getMessagesWithUser,
     getUserById,
-    isLoading: userQuery.isLoading || pinsQuery.isLoading,
+    isLoading: pinsQuery.isLoading,
   };
 });

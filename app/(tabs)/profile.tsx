@@ -6,6 +6,7 @@ import * as Haptics from 'expo-haptics';
 import { Camera, Edit2, MapPin, Lock, Unlock, Users, Calendar, LogOut } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
 import { useAuth } from '@/contexts/AuthContext';
+import { uploadProfileImage } from '@/lib/storage';
 import { router } from 'expo-router';
 
 const positions = [
@@ -69,6 +70,8 @@ export default function ProfileScreen() {
   };
 
   const pickImage = async () => {
+    if (!currentUser?.id) return;
+    
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
@@ -78,8 +81,20 @@ export default function ProfileScreen() {
     });
 
     if (!result.canceled) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      updateProfile({ profileImage: result.assets[0].uri });
+      try {
+        console.log('Uploading profile image to Firebase Storage...');
+        const imageUrl = await uploadProfileImage(
+          currentUser.id,
+          result.assets[0].uri
+        );
+        console.log('Profile image uploaded successfully:', imageUrl);
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        updateProfile({ profileImage: imageUrl });
+      } catch (error) {
+        console.error('Error uploading profile image:', error);
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        Alert.alert('Upload Failed', 'Failed to upload profile image');
+      }
     }
   };
 
