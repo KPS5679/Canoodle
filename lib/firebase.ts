@@ -1,7 +1,7 @@
 import { initializeApp, getApps, getApp, FirebaseApp } from 'firebase/app';
 import { getAuth, Auth } from 'firebase/auth';
 import { getStorage, FirebaseStorage } from 'firebase/storage';
-import { getFirestore, Firestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, enableNetwork } from 'firebase/firestore';
+import { getFirestore, Firestore, initializeFirestore, enableNetwork } from 'firebase/firestore';
 import { Platform } from 'react-native';
 
 const firebaseConfig = {
@@ -30,31 +30,23 @@ export function initializeFirebase() {
         firestore = getFirestore(app);
         console.log('Firestore initialized (web)');
       } else {
-        try {
-          firestore = initializeFirestore(app, {
-            localCache: persistentLocalCache({
-              tabManager: persistentMultipleTabManager()
-            }),
-            experimentalForceLongPolling: false,
-            experimentalAutoDetectLongPolling: true,
-          });
-          console.log('Firestore initialized with optimized persistence');
-        } catch (persistError: any) {
-          console.warn('Optimized persistence failed, using default:', persistError.message);
-          firestore = getFirestore(app);
-        }
+        firestore = initializeFirestore(app, {
+          experimentalForceLongPolling: true,
+        });
+        console.log('Firestore initialized for native with long polling');
       }
       
-      setTimeout(() => {
-        enableNetwork(firestore!).then(() => {
-          console.log('Firestore network enabled');
-        }).catch((err) => {
-          console.warn('Failed to enable network:', err);
-        });
-      }, 500);
+      enableNetwork(firestore).then(() => {
+        console.log('Firestore network enabled immediately');
+      }).catch((err) => {
+        console.warn('Network enable warning:', err.message);
+      });
     } catch (error: any) {
       console.error('Firestore initialization error:', error.message);
       firestore = getFirestore(app);
+      try {
+        enableNetwork(firestore).catch(() => {});
+      } catch {}
     }
     
     console.log('Firebase initialized successfully');
