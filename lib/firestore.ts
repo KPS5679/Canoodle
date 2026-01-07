@@ -14,20 +14,8 @@ import {
   DocumentData,
   QueryConstraint,
   addDoc,
-  getDocFromCache,
-  enableNetwork,
-  waitForPendingWrites
+  getDocFromCache
 } from 'firebase/firestore';
-
-async function ensureNetworkEnabled() {
-  const db = getFirebaseFirestore();
-  try {
-    await enableNetwork(db);
-    await waitForPendingWrites(db);
-  } catch {
-    console.log('Network already enabled or pending writes handled');
-  }
-}
 
 export async function createDocument<T extends DocumentData>(
   collectionName: string,
@@ -45,7 +33,6 @@ export async function createDocument<T extends DocumentData>(
         await new Promise(resolve => setTimeout(resolve, 1000 * attempt));
       }
       
-      await ensureNetworkEnabled();
       await setDoc(docRef, data);
       console.log(`Document ${documentId} created successfully`);
       return;
@@ -84,7 +71,6 @@ export async function getDocument<T extends DocumentData>(
         await new Promise(resolve => setTimeout(resolve, 1000 * attempt));
       }
       
-      await ensureNetworkEnabled();
       const docSnap = await getDoc(docRef);
       if (docSnap.exists()) {
         console.log(`Document ${documentId} retrieved successfully`);

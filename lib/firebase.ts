@@ -1,7 +1,7 @@
 import { initializeApp, getApps, getApp, FirebaseApp } from 'firebase/app';
 import { getAuth, Auth } from 'firebase/auth';
 import { getStorage, FirebaseStorage } from 'firebase/storage';
-import { getFirestore, Firestore, initializeFirestore, enableNetwork, CACHE_SIZE_UNLIMITED } from 'firebase/firestore';
+import { getFirestore, Firestore, initializeFirestore, CACHE_SIZE_UNLIMITED } from 'firebase/firestore';
 import { Platform } from 'react-native';
 
 const firebaseConfig = {
@@ -25,41 +25,14 @@ export function initializeFirebase() {
     auth = getAuth(app);
     storage = getStorage(app);
     
-    try {
-      if (Platform.OS === 'web') {
-        firestore = getFirestore(app);
-        console.log('Firestore initialized (web)');
-      } else {
-        firestore = initializeFirestore(app, {
-          cacheSizeBytes: CACHE_SIZE_UNLIMITED,
-          experimentalForceLongPolling: true,
-        });
-        console.log('Firestore initialized for native with long polling');
-      }
-      
-      enableNetwork(firestore)
-        .then(() => {
-          console.log('Firestore network enabled successfully');
-        })
-        .catch((err) => {
-          console.warn('Network enable failed:', err.message);
-        });
-    } catch (error: any) {
-      console.error('Firestore initialization error:', error.message);
-      if (Platform.OS === 'web') {
-        firestore = getFirestore(app);
-      } else {
-        try {
-          firestore = initializeFirestore(app, {
-            experimentalForceLongPolling: true,
-          });
-        } catch {
-          firestore = getFirestore(app);
-        }
-      }
-      try {
-        enableNetwork(firestore!).catch(() => {});
-      } catch {}
+    if (Platform.OS === 'web') {
+      firestore = getFirestore(app);
+      console.log('Firestore initialized (web)');
+    } else {
+      firestore = initializeFirestore(app, {
+        cacheSizeBytes: CACHE_SIZE_UNLIMITED,
+      });
+      console.log('Firestore initialized for native');
     }
     
     console.log('Firebase initialized successfully');
