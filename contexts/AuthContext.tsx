@@ -1,5 +1,5 @@
 import createContextHook from '@nkzw/create-context-hook';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import type { User } from '@/types';
 import { getFirebaseAuth } from '@/lib/firebase';
 import { 
@@ -33,9 +33,9 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
 
   const auth = getFirebaseAuth();
 
-  const loadUserData = async (firebaseUser: FirebaseUser): Promise<User | null> => {
+  const loadUserData = useCallback(async (firebaseUser: FirebaseUser, retryCount = 0): Promise<User | null> => {
     try {
-      console.log('Loading user data for:', firebaseUser.uid);
+      console.log('Loading user data for:', firebaseUser.uid, retryCount > 0 ? `(retry ${retryCount})` : '');
       const userData = await getDocument<User>('users', firebaseUser.uid);
       if (userData) {
         console.log('User data loaded:', userData.username);
@@ -43,11 +43,18 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
       }
       console.log('No user data found in Firestore');
       return null;
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error loading user data:', error);
+      
+      if (error.code === 'unavailable' && retryCount < 3) {
+        console.log('Retrying to load user data...');
+        await new Promise(resolve => setTimeout(resolve, 1000 * (retryCount + 1)));
+        return loadUserData(firebaseUser, retryCount + 1);
+      }
+      
       return null;
     }
-  };
+  }, []);
 
   useEffect(() => {
     console.log('Setting up auth state listener');
@@ -65,7 +72,7 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
     });
 
     return () => unsubscribe();
-  }, [auth]);
+  }, [auth, loadUserData]);
 
   const login = async (credentials: LoginCredentials) => {
     setIsLoggingIn(true);
@@ -80,7 +87,9 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
       console.log('Login successful:', userCredential.user.uid);
       const userData = await loadUserData(userCredential.user);
       if (!userData) {
-        throw new Error('User data not found');
+        console.error('User data not found after login');
+        await signOut(auth);
+        throw new Error('Unable to load your profile. Please check your internet connection and try again.');
       }
       setUser(userData);
       setIsAuthenticated(true);
@@ -126,8 +135,14 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
       };
 
       console.log('Saving user data to Firestore');
-      await createDocument('users', userCredential.user.uid, newUser);
-      console.log('User data saved successfully');
+      try {
+        await createDocument('users', userCredential.user.uid, newUser);
+        console.log('User data saved successfully');
+      } catch (firestoreError: any) {
+        console.error('Failed to save user data to Firestore:', firestoreError);
+        await signOut(auth);
+        throw new Error('Unable to create your profile. Please check your internet connection and try again.');
+      }
       
       setUser(newUser);
       setIsAuthenticated(true);
