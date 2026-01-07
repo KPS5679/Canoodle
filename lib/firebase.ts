@@ -1,7 +1,7 @@
 import { initializeApp, getApps, getApp, FirebaseApp } from 'firebase/app';
 import { getAuth, Auth } from 'firebase/auth';
 import { getStorage, FirebaseStorage } from 'firebase/storage';
-import { getFirestore, Firestore, initializeFirestore, persistentLocalCache, enableNetwork } from 'firebase/firestore';
+import { getFirestore, Firestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, enableNetwork } from 'firebase/firestore';
 import { Platform } from 'react-native';
 
 const firebaseConfig = {
@@ -28,22 +28,30 @@ export function initializeFirebase() {
     try {
       if (Platform.OS === 'web') {
         firestore = getFirestore(app);
-        console.log('Firestore initialized (web, no persistence)');
+        console.log('Firestore initialized (web)');
       } else {
         try {
           firestore = initializeFirestore(app, {
-            localCache: persistentLocalCache()
+            localCache: persistentLocalCache({
+              tabManager: persistentMultipleTabManager()
+            }),
+            experimentalForceLongPolling: false,
+            experimentalAutoDetectLongPolling: true,
           });
-          console.log('Firestore initialized with native persistence');
+          console.log('Firestore initialized with optimized persistence');
         } catch (persistError: any) {
-          console.warn('Native persistence failed, using default:', persistError.message);
+          console.warn('Optimized persistence failed, using default:', persistError.message);
           firestore = getFirestore(app);
         }
       }
       
-      enableNetwork(firestore).catch((err) => {
-        console.warn('Failed to enable network:', err);
-      });
+      setTimeout(() => {
+        enableNetwork(firestore!).then(() => {
+          console.log('Firestore network enabled');
+        }).catch((err) => {
+          console.warn('Failed to enable network:', err);
+        });
+      }, 500);
     } catch (error: any) {
       console.error('Firestore initialization error:', error.message);
       firestore = getFirestore(app);
