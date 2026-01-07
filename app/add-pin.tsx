@@ -1,0 +1,287 @@
+import React, { useState, useEffect } from 'react';
+import { View, StyleSheet, Text, TextInput, TouchableOpacity, Modal, Pressable, ScrollView, Alert, Image } from 'react-native';
+import { router } from 'expo-router';
+import * as Location from 'expo-location';
+import * as Haptics from 'expo-haptics';
+import { Star, X } from 'lucide-react-native';
+import { useApp } from '@/contexts/AppContext';
+
+const multiplayerPositions = [
+  { id: 'missionary', label: 'Missionary', icon: 'https://pub-e001eb4506b145aa938b5d3badbff6a5.r2.dev/attachments/wjlzk8ke65lz2v49gdtq3' },
+  { id: 'doggy', label: 'Doggy', icon: 'https://pub-e001eb4506b145aa938b5d3badbff6a5.r2.dev/attachments/7hrn6wsf79k5lby6zkp59' },
+  { id: 'cowgirl', label: 'Cowgirl', icon: 'https://pub-e001eb4506b145aa938b5d3badbff6a5.r2.dev/attachments/4gkzwx9g8178azhzxqoty' },
+  { id: '69', label: '69', icon: 'https://pub-e001eb4506b145aa938b5d3badbff6a5.r2.dev/attachments/5p61150ij4fmouf31sxvx' },
+  { id: 'other', label: 'Other', icon: 'https://r2-pub.rork.com/generated-images/46c8dba9-de01-4fbd-9075-65a500d0d247.png' },
+];
+
+const singlePlayerPositions = [
+  { id: 'position1', label: 'Position 1', icon: 'https://pub-e001eb4506b145aa938b5d3badbff6a5.r2.dev/attachments/wpikc0g06ei65oyjnml8b' },
+  { id: 'position2', label: 'Position 2', icon: 'https://pub-e001eb4506b145aa938b5d3badbff6a5.r2.dev/attachments/v9f32j8o72psr4liapeyn' },
+];
+
+export default function AddPinModal() {
+  const { theme, addPin, isSinglePlayerMode } = useApp();
+  const positions = isSinglePlayerMode ? singlePlayerPositions : multiplayerPositions;
+  const [rating, setRating] = useState(0);
+  const [description, setDescription] = useState('');
+  const [location, setLocation] = useState<Location.LocationObject | null>(null);
+  const [locationName, setLocationName] = useState('Current Location');
+  const [selectedPosition, setSelectedPosition] = useState<string>('');
+  const [customPosition, setCustomPosition] = useState('');
+
+  useEffect(() => {
+    (async () => {
+      const currentLocation = await Location.getCurrentPositionAsync({});
+      setLocation(currentLocation);
+      
+      const reverseGeocode = await Location.reverseGeocodeAsync({
+        latitude: currentLocation.coords.latitude,
+        longitude: currentLocation.coords.longitude,
+      });
+      
+      if (reverseGeocode[0]) {
+        const place = reverseGeocode[0];
+        const name = [place.name, place.city, place.region].filter(Boolean).join(', ');
+        setLocationName(name || 'Current Location');
+      }
+    })();
+  }, []);
+
+  const handleSubmit = () => {
+    if (rating === 0) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      Alert.alert('Rating required', 'Please select a rating');
+      return;
+    }
+    if (!selectedPosition) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      Alert.alert('Position required', 'Please select a position');
+      return;
+    }
+    if (!isSinglePlayerMode && selectedPosition === 'other' && !customPosition.trim()) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      Alert.alert('Position required', 'Please specify the position');
+      return;
+    }
+    if (!description.trim()) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      Alert.alert('Description required', 'Please add a description');
+      return;
+    }
+    if (!location) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      Alert.alert('Location error', 'Unable to get your location');
+      return;
+    }
+
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    addPin({
+      latitude: location.coords.latitude,
+      longitude: location.coords.longitude,
+      rating,
+      description,
+      locationName,
+      isSinglePlayer: isSinglePlayerMode,
+      position: selectedPosition === 'other' ? customPosition : selectedPosition,
+    });
+
+    router.back();
+  };
+
+  return (
+    <Modal animationType="slide" transparent={true} visible={true} onRequestClose={() => router.back()}>
+      <Pressable style={styles.overlay} onPress={() => router.back()}>
+        <Pressable style={[styles.modalContent, { backgroundColor: theme.cardBg }]} onPress={(e) => e.stopPropagation()}>
+          <View style={styles.header}>
+            <Text style={[styles.title, { color: theme.primary }]}>
+              {isSinglePlayerMode ? 'Log Single Player' : 'Drop Pin'}
+            </Text>
+            <TouchableOpacity onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              router.back();
+            }}>
+              <X color={theme.textSecondary} size={28} />
+            </TouchableOpacity>
+          </View>
+
+          <ScrollView showsVerticalScrollIndicator={false}>
+            <View style={styles.section}>
+              <Text style={[styles.label, { color: theme.text }]}>Location</Text>
+              <View style={[styles.locationBox, { backgroundColor: theme.background, borderColor: theme.border }]}>
+                <Text style={[styles.locationText, { color: theme.text }]}>{locationName}</Text>
+              </View>
+            </View>
+
+            <View style={styles.section}>
+              <Text style={[styles.label, { color: theme.text }]}>Position</Text>
+              <View style={styles.positionsGrid}>
+                {positions.map((pos) => (
+                  <TouchableOpacity
+                    key={pos.id}
+                    style={[
+                      styles.positionCard,
+                      { backgroundColor: theme.background, borderColor: theme.border },
+                      selectedPosition === pos.id && { borderColor: theme.primary, borderWidth: 3 },
+                    ]}
+                    onPress={() => {
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                      setSelectedPosition(pos.id);
+                    }}
+                  >
+                    <Image source={{ uri: pos.icon }} style={styles.positionIcon} />
+                    <Text style={[styles.positionLabel, { color: theme.text }]}>{pos.label}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+              {!isSinglePlayerMode && selectedPosition === 'other' && (
+                <TextInput
+                  style={[styles.textInput, { color: theme.text, borderColor: theme.border, backgroundColor: theme.background, marginTop: 12 }]}
+                  placeholder="Specify position..."
+                  placeholderTextColor={theme.textSecondary}
+                  value={customPosition}
+                  onChangeText={setCustomPosition}
+                />
+              )}
+            </View>
+
+            <View style={styles.section}>
+              <Text style={[styles.label, { color: theme.text }]}>Rating</Text>
+              <View style={styles.stars}>
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <TouchableOpacity key={star} onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    setRating(star);
+                  }}>
+                    <Star
+                      color={star <= rating ? theme.primary : theme.border}
+                      fill={star <= rating ? theme.primary : 'transparent'}
+                      size={48}
+                    />
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+
+            <View style={styles.section}>
+              <Text style={[styles.label, { color: theme.text }]}>Description</Text>
+              <TextInput
+                style={[styles.textInput, { color: theme.text, borderColor: theme.border, backgroundColor: theme.background }]}
+                placeholder="Share the details..."
+                placeholderTextColor={theme.textSecondary}
+                value={description}
+                onChangeText={setDescription}
+                multiline
+                numberOfLines={4}
+              />
+            </View>
+
+            <TouchableOpacity
+              style={[styles.submitButton, { backgroundColor: theme.primary }]}
+              onPress={handleSubmit}
+            >
+              <Text style={styles.submitButtonText}>
+                {isSinglePlayerMode ? 'Log Experience' : 'Drop Pin'}
+              </Text>
+            </TouchableOpacity>
+          </ScrollView>
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  overlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'flex-end',
+  },
+  modalContent: {
+    borderTopLeftRadius: 32,
+    borderTopRightRadius: 32,
+    padding: 24,
+    maxHeight: '90%',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 12,
+    elevation: 10,
+  },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 24,
+  },
+  title: {
+    fontSize: 28,
+    fontWeight: '800',
+  },
+  section: {
+    marginBottom: 24,
+  },
+  label: {
+    fontSize: 16,
+    fontWeight: '700',
+    marginBottom: 12,
+  },
+  locationBox: {
+    padding: 16,
+    borderRadius: 16,
+    borderWidth: 1,
+  },
+  locationText: {
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  stars: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    paddingVertical: 12,
+  },
+  textInput: {
+    borderWidth: 1,
+    borderRadius: 16,
+    padding: 16,
+    fontSize: 15,
+    minHeight: 120,
+    textAlignVertical: 'top',
+  },
+  submitButton: {
+    paddingVertical: 18,
+    borderRadius: 20,
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  submitButtonText: {
+    color: '#FFFFFF',
+    fontSize: 18,
+    fontWeight: '800',
+  },
+  positionsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+    justifyContent: 'space-between',
+  },
+  positionCard: {
+    width: '30%',
+    aspectRatio: 1,
+    borderRadius: 16,
+    borderWidth: 2,
+    padding: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  positionIcon: {
+    width: '70%',
+    height: '70%',
+    borderRadius: 8,
+  },
+  positionLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    marginTop: 4,
+    textAlign: 'center',
+  },
+});

@@ -1,0 +1,169 @@
+import { useEffect, useRef, useState } from 'react';
+import * as Notifications from 'expo-notifications';
+import * as Device from 'expo-device';
+import { Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { router } from 'expo-router';
+
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowAlert: true,
+    shouldPlaySound: true,
+    shouldSetBadge: true,
+    shouldShowBanner: true,
+    shouldShowList: true,
+  }),
+});
+
+export function useNotifications() {
+  const [expoPushToken, setExpoPushToken] = useState<string>('');
+  const [notification, setNotification] = useState<Notifications.Notification | null>(null);
+  const notificationListener = useRef<Notifications.Subscription | undefined>(undefined);
+  const responseListener = useRef<Notifications.Subscription | undefined>(undefined);
+
+  useEffect(() => {
+    registerForPushNotificationsAsync().then(token => {
+      if (token) {
+        setExpoPushToken(token);
+        AsyncStorage.setItem('expoPushToken', token);
+      }
+    });
+
+    notificationListener.current = Notifications.addNotificationReceivedListener(notification => {
+      console.log('Notification received:', notification);
+      setNotification(notification);
+    });
+
+    responseListener.current = Notifications.addNotificationResponseReceivedListener(response => {
+      console.log('Notification response:', response);
+      const data = response.notification.request.content.data;
+      
+      if (data.type === 'message' && data.userId) {
+        router.push(`/messages/${data.userId}`);
+      } else if (data.type === 'friendRequest') {
+        router.push('/friends');
+      } else if (data.type === 'post' && data.postId) {
+        router.push(`/post/${data.postId}`);
+      }
+    });
+
+    return () => {
+      if (notificationListener.current) {
+        notificationListener.current.remove();
+      }
+      if (responseListener.current) {
+        responseListener.current.remove();
+      }
+    };
+  }, []);
+
+  const schedulePushNotification = async (
+    title: string,
+    body: string,
+    data?: Record<string, any>
+  ) => {
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title,
+        body,
+        data: data || {},
+        sound: true,
+      },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 1 },
+    });
+  };
+
+  const sendMessageNotification = async (fromUsername: string, userId: string) => {
+    await schedulePushNotification(
+      `New message from ${fromUsername}`,
+      'Tap to view',
+      { type: 'message', userId }
+    );
+  };
+
+  const sendFriendRequestNotification = async (fromUsername: string) => {
+    await schedulePushNotification(
+      'New Friend Request',
+      `${fromUsername} wants to be your friend`,
+      { type: 'friendRequest' }
+    );
+  };
+
+  const sendFriendAcceptedNotification = async (username: string) => {
+    await schedulePushNotification(
+      'Friend Request Accepted',
+      `${username} accepted your friend request`,
+      { type: 'friendRequest' }
+    );
+  };
+
+  const sendPostLikeNotification = async (username: string, postId: string) => {
+    await schedulePushNotification(
+      'New Like',
+      `${username} liked your post`,
+      { type: 'post', postId }
+    );
+  };
+
+  const sendPostCommentNotification = async (username: string, postId: string) => {
+    await schedulePushNotification(
+      'New Comment',
+      `${username} commented on your post`,
+      { type: 'post', postId }
+    );
+  };
+
+  return {
+    expoPushToken,
+    notification,
+    sendMessageNotification,
+    sendFriendRequestNotification,
+    sendFriendAcceptedNotification,
+    sendPostLikeNotification,
+    sendPostCommentNotification,
+  };
+}
+
+async function registerForPushNotificationsAsync() {
+  let token;
+
+  if (Platform.OS === 'android') {
+    await Notifications.setNotificationChannelAsync('default', {
+      name: 'default',
+      importance: Notifications.AndroidImportance.MAX,
+      vibrationPattern: [0, 250, 250, 250],
+      lightColor: '#FF231F7C',
+    });
+  }
+
+  if (Device.isDevice || Platform.OS === 'web') {
+    const { status: existingStatus } = await Notifications.getPermissionsAsync();
+    let finalStatus = existingStatus;
+    
+    if (existingStatus !== 'granted') {
+      const { status } = await Notifications.requestPermissionsAsync();
+      finalStatus = status;
+    }
+    
+    if (finalStatus !== 'granted') {
+      console.log('Failed to get push token for push notification!');
+      return;
+    }
+    
+    if (Platform.OS !== 'web') {
+      try {
+        token = (await Notifications.getExpoPushTokenAsync({
+          projectId: process.env.EXPO_PUBLIC_PROJECT_ID || 'wja4qu89o1ipd9ov54m09',
+        })).data;
+      } catch (error) {
+        console.log('Error getting push token:', error);
+      }
+    } else {
+      token = 'web-token-' + Date.now();
+    }
+  } else {
+    console.log('Must use physical device for Push Notifications');
+  }
+
+  return token;
+}
