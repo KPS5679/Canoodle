@@ -1,7 +1,7 @@
 import { initializeApp, getApps, getApp, FirebaseApp } from 'firebase/app';
 import { getAuth, Auth } from 'firebase/auth';
 import { getStorage, FirebaseStorage } from 'firebase/storage';
-import { getFirestore, Firestore, enableMultiTabIndexedDbPersistence } from 'firebase/firestore';
+import { getFirestore, Firestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager } from 'firebase/firestore';
 import { Platform } from 'react-native';
 
 const firebaseConfig = {
@@ -20,21 +20,28 @@ let firestore: Firestore | undefined;
 
 export function initializeFirebase() {
   if (getApps().length === 0) {
+    console.log('Initializing Firebase app...');
     app = initializeApp(firebaseConfig);
     auth = getAuth(app);
     storage = getStorage(app);
-    firestore = getFirestore(app);
     
-    if (Platform.OS === 'web') {
-      enableMultiTabIndexedDbPersistence(firestore).catch((err) => {
-        if (err.code === 'failed-precondition') {
-          console.warn('Firestore persistence: Multiple tabs open');
-        } else if (err.code === 'unimplemented') {
-          console.warn('Firestore persistence: Not available in this browser');
-        } else {
-          console.warn('Firestore persistence error:', err);
-        }
-      });
+    try {
+      if (Platform.OS === 'web') {
+        firestore = initializeFirestore(app, {
+          localCache: persistentLocalCache({
+            tabManager: persistentMultipleTabManager()
+          })
+        });
+        console.log('Firestore initialized with web persistence');
+      } else {
+        firestore = initializeFirestore(app, {
+          localCache: persistentLocalCache()
+        });
+        console.log('Firestore initialized with native persistence');
+      }
+    } catch (error: any) {
+      console.warn('Firestore persistence setup failed, using default:', error.message);
+      firestore = getFirestore(app);
     }
     
     console.log('Firebase initialized successfully');
@@ -43,6 +50,7 @@ export function initializeFirebase() {
     auth = getAuth(app);
     storage = getStorage(app);
     firestore = getFirestore(app);
+    console.log('Using existing Firebase instance');
   }
   
   return { app, auth, storage, firestore };

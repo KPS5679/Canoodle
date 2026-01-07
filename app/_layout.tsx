@@ -1,11 +1,13 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack, useRouter, useSegments } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { AppProvider } from "@/contexts/AppContext";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { trpc, trpcClient } from "@/lib/trpc";
+import { initializeFirebase } from "@/lib/firebase";
+import { View, ActivityIndicator, Text, StyleSheet } from "react-native";
 
 // Prevent the splash screen from auto-hiding before asset loading is complete.
 SplashScreen.preventAutoHideAsync();
@@ -45,9 +47,33 @@ function RootLayoutNav() {
 }
 
 export default function RootLayout() {
+  const [firebaseReady, setFirebaseReady] = useState(false);
+
   useEffect(() => {
-    SplashScreen.hideAsync();
+    const initApp = async () => {
+      try {
+        console.log('Initializing Firebase...');
+        initializeFirebase();
+        console.log('Firebase initialized successfully');
+        setFirebaseReady(true);
+        await SplashScreen.hideAsync();
+      } catch (error) {
+        console.error('Failed to initialize Firebase:', error);
+        setFirebaseReady(true);
+        await SplashScreen.hideAsync();
+      }
+    };
+    initApp();
   }, []);
+
+  if (!firebaseReady) {
+    return (
+      <View style={styles.loadingContainer}>
+        <ActivityIndicator size="large" color="#FF1493" />
+        <Text style={styles.loadingText}>Initializing...</Text>
+      </View>
+    );
+  }
 
   return (
     <trpc.Provider client={trpcClient} queryClient={queryClient}>
@@ -63,3 +89,17 @@ export default function RootLayout() {
     </trpc.Provider>
   );
 }
+
+const styles = StyleSheet.create({
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+  },
+  loadingText: {
+    marginTop: 12,
+    fontSize: 16,
+    color: '#666',
+  },
+});

@@ -13,7 +13,8 @@ import {
   limit,
   DocumentData,
   QueryConstraint,
-  addDoc
+  addDoc,
+  getDocFromCache
 } from 'firebase/firestore';
 
 export async function createDocument<T extends DocumentData>(
@@ -42,12 +43,28 @@ export async function getDocument<T extends DocumentData>(
 ): Promise<T | null> {
   const db = getFirebaseFirestore();
   const docRef = doc(db, collectionName, documentId);
-  const docSnap = await getDoc(docRef);
   
-  if (docSnap.exists()) {
-    return { id: docSnap.id, ...docSnap.data() } as unknown as T;
+  try {
+    const docSnap = await getDoc(docRef);
+    if (docSnap.exists()) {
+      return { id: docSnap.id, ...docSnap.data() } as unknown as T;
+    }
+    return null;
+  } catch (error: any) {
+    console.log('Error getting document from server, trying cache:', error.code);
+    if (error.code === 'unavailable') {
+      try {
+        const cachedSnap = await getDocFromCache(docRef);
+        if (cachedSnap.exists()) {
+          console.log('Retrieved document from cache');
+          return { id: cachedSnap.id, ...cachedSnap.data() } as unknown as T;
+        }
+      } catch (cacheError) {
+        console.log('Cache also unavailable:', cacheError);
+      }
+    }
+    throw error;
   }
-  return null;
 }
 
 export async function updateDocument<T extends Partial<DocumentData>>(
