@@ -33,10 +33,10 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
 
   const auth = getFirebaseAuth();
 
-  const loadUserData = useCallback(async (firebaseUser: FirebaseUser, retryCount = 0): Promise<User | null> => {
+  const loadUserData = useCallback(async (firebaseUser: FirebaseUser): Promise<User | null> => {
     try {
-      console.log('Loading user data for:', firebaseUser.uid, retryCount > 0 ? `(retry ${retryCount})` : '');
-      const userData = await getDocument<User>('users', firebaseUser.uid);
+      console.log('Loading user data for:', firebaseUser.uid);
+      const userData = await getDocument<User>('users', firebaseUser.uid, 5);
       if (userData) {
         console.log('User data loaded:', userData.username);
         return userData;
@@ -44,14 +44,7 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
       console.log('No user data found in Firestore');
       return null;
     } catch (error: any) {
-      console.error('Error loading user data:', error);
-      
-      if (error.code === 'unavailable' && retryCount < 3) {
-        console.log('Retrying to load user data...');
-        await new Promise(resolve => setTimeout(resolve, 1000 * (retryCount + 1)));
-        return loadUserData(firebaseUser, retryCount + 1);
-      }
-      
+      console.error('Error loading user data:', error.message);
       return null;
     }
   }, []);
@@ -136,8 +129,13 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
 
       console.log('Saving user data to Firestore');
       try {
-        await createDocument('users', userCredential.user.uid, newUser);
+        await createDocument('users', userCredential.user.uid, newUser, 5);
         console.log('User data saved successfully');
+        
+        const verifyData = await getDocument<User>('users', userCredential.user.uid, 3);
+        if (!verifyData) {
+          throw new Error('Failed to verify user data after creation');
+        }
       } catch (firestoreError: any) {
         console.error('Failed to save user data to Firestore:', firestoreError);
         await signOut(auth);

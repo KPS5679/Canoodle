@@ -14,17 +14,37 @@ import {
   DocumentData,
   QueryConstraint,
   addDoc,
-  getDocFromCache
+  getDocFromCache,
+  enableNetwork
 } from 'firebase/firestore';
 
 export async function createDocument<T extends DocumentData>(
   collectionName: string,
   documentId: string,
-  data: T
+  data: T,
+  retries = 3
 ): Promise<void> {
   const db = getFirebaseFirestore();
   const docRef = doc(db, collectionName, documentId);
-  await setDoc(docRef, data);
+  
+  for (let attempt = 0; attempt < retries; attempt++) {
+    try {
+      if (attempt > 0) {
+        console.log(`Retry attempt ${attempt} for creating document ${documentId}`);
+        await enableNetwork(db);
+        await new Promise(resolve => setTimeout(resolve, 1000 * attempt));
+      }
+      
+      await setDoc(docRef, data);
+      return;
+    } catch (error: any) {
+      console.log(`Error creating document (attempt ${attempt + 1}/${retries}):`, error.code);
+      
+      if (attempt === retries - 1) {
+        throw error;
+      }
+    }
+  }
 }
 
 export async function createDocumentWithAutoId<T extends DocumentData>(
@@ -39,32 +59,51 @@ export async function createDocumentWithAutoId<T extends DocumentData>(
 
 export async function getDocument<T extends DocumentData>(
   collectionName: string,
-  documentId: string
+  documentId: string,
+  retries = 3
 ): Promise<T | null> {
   const db = getFirebaseFirestore();
   const docRef = doc(db, collectionName, documentId);
   
-  try {
-    const docSnap = await getDoc(docRef);
-    if (docSnap.exists()) {
-      return { id: docSnap.id, ...docSnap.data() } as unknown as T;
-    }
-    return null;
-  } catch (error: any) {
-    console.log('Error getting document from server, trying cache:', error.code);
-    if (error.code === 'unavailable') {
-      try {
-        const cachedSnap = await getDocFromCache(docRef);
-        if (cachedSnap.exists()) {
-          console.log('Retrieved document from cache');
-          return { id: cachedSnap.id, ...cachedSnap.data() } as unknown as T;
+  for (let attempt = 0; attempt < retries; attempt++) {
+    try {
+      if (attempt > 0) {
+        console.log(`Retry attempt ${attempt} for document ${documentId}`);
+        await enableNetwork(db);
+        await new Promise(resolve => setTimeout(resolve, 1000 * attempt));
+      }
+      
+      const docSnap = await getDoc(docRef);
+      if (docSnap.exists()) {
+        return { id: docSnap.id, ...docSnap.data() } as unknown as T;
+      }
+      return null;
+    } catch (error: any) {
+      console.log(`Error getting document (attempt ${attempt + 1}/${retries}):`, error.code);
+      
+      if (error.code === 'unavailable' && attempt < retries - 1) {
+        continue;
+      }
+      
+      if (error.code === 'unavailable') {
+        try {
+          const cachedSnap = await getDocFromCache(docRef);
+          if (cachedSnap.exists()) {
+            console.log('Retrieved document from cache');
+            return { id: cachedSnap.id, ...cachedSnap.data() } as unknown as T;
+          }
+        } catch (cacheError) {
+          console.log('Cache also unavailable:', cacheError);
         }
-      } catch (cacheError) {
-        console.log('Cache also unavailable:', cacheError);
+      }
+      
+      if (attempt === retries - 1) {
+        throw error;
       }
     }
-    throw error;
   }
+  
+  return null;
 }
 
 export async function updateDocument<T extends Partial<DocumentData>>(
