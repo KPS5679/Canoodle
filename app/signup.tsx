@@ -4,14 +4,24 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
-import { UserPlus } from 'lucide-react-native';
+import { UserPlus, Chrome } from 'lucide-react-native';
 
 export default function SignupScreen() {
-  const { signup, isSigningUp, signupError } = useAuth();
+  const { signup, isSigningUp, signupError, signInWithGoogle, isGoogleLoading, isGoogleReady, googleError } = useAuth();
   const [email, setEmail] = useState('');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+
+  const handleGoogleSignIn = async () => {
+    try {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      await signInWithGoogle();
+    } catch {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      Alert.alert('Google Sign-In Failed', googleError?.message || 'Unable to sign in with Google');
+    }
+  };
 
   const handleSignup = async () => {
     if (!email.trim() || !username.trim() || !password.trim() || !confirmPassword.trim()) {
@@ -145,6 +155,23 @@ export default function SignupScreen() {
 
               <View style={styles.divider}>
                 <View style={styles.dividerLine} />
+                <Text style={styles.dividerText}>or continue with</Text>
+                <View style={styles.dividerLine} />
+              </View>
+
+              <TouchableOpacity
+                style={[styles.googleButton, (isGoogleLoading || !isGoogleReady) && styles.googleButtonDisabled]}
+                onPress={handleGoogleSignIn}
+                disabled={isGoogleLoading || !isGoogleReady}
+              >
+                <Chrome color="#4285F4" size={22} />
+                <Text style={styles.googleButtonText}>
+                  {isGoogleLoading ? 'Signing In...' : 'Continue with Google'}
+                </Text>
+              </TouchableOpacity>
+
+              <View style={styles.divider}>
+                <View style={styles.dividerLine} />
                 <Text style={styles.dividerText}>or</Text>
                 <View style={styles.dividerLine} />
               </View>
@@ -243,6 +270,25 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 17,
     fontWeight: '700',
+  },
+  googleButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+    backgroundColor: '#FFFFFF',
+    paddingVertical: 16,
+    borderRadius: 16,
+    borderWidth: 2,
+    borderColor: '#e0e0e0',
+  },
+  googleButtonDisabled: {
+    opacity: 0.6,
+  },
+  googleButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#1a1a1a',
   },
   divider: {
     flexDirection: 'row',
