@@ -64,16 +64,26 @@ export async function getDocument<T extends DocumentData>(
   const db = getFirebaseFirestore();
   const docRef = doc(db, collectionName, documentId);
   
+  try {
+    const cachedSnap = await getDocFromCache(docRef);
+    if (cachedSnap.exists()) {
+      console.log(`Retrieved document ${documentId} from cache immediately`);
+      return { id: cachedSnap.id, ...cachedSnap.data() } as unknown as T;
+    }
+  } catch {
+    console.log('No cached version available, fetching from server');
+  }
+  
   for (let attempt = 0; attempt < retries; attempt++) {
     try {
       if (attempt > 0) {
         console.log(`Retry attempt ${attempt} for document ${documentId}`);
-        await new Promise(resolve => setTimeout(resolve, 1000 * attempt));
+        await new Promise(resolve => setTimeout(resolve, 2000 * attempt));
       }
       
       const docSnap = await getDoc(docRef);
       if (docSnap.exists()) {
-        console.log(`Document ${documentId} retrieved successfully`);
+        console.log(`Document ${documentId} retrieved successfully from server`);
         return { id: docSnap.id, ...docSnap.data() } as unknown as T;
       }
       console.log(`Document ${documentId} does not exist`);
@@ -81,15 +91,15 @@ export async function getDocument<T extends DocumentData>(
     } catch (error: any) {
       console.log(`Error getting document (attempt ${attempt + 1}/${retries}):`, error.code || error.message);
       
-      if (error.code === 'unavailable' && attempt < retries - 1) {
-        continue;
-      }
-      
-      if (error.code === 'unavailable') {
+      if (error.code === 'unavailable' || error.message?.includes('offline')) {
+        if (attempt < retries - 1) {
+          continue;
+        }
+        
         try {
           const cachedSnap = await getDocFromCache(docRef);
           if (cachedSnap.exists()) {
-            console.log('Retrieved document from cache');
+            console.log('Retrieved document from cache after offline errors');
             return { id: cachedSnap.id, ...cachedSnap.data() } as unknown as T;
           }
         } catch (cacheError) {
