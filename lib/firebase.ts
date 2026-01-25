@@ -37,11 +37,9 @@ export function initializeFirebase() {
 
       // Force long polling on both Android and iOS to fix persistent connection issues
       // This helps with "client is offline" errors in Expo Go and restricted networks
-      if (Platform.OS !== 'web') {
-        firestoreSettings.experimentalForceLongPolling = true;
-        // Increase timeout for initial connection
-        firestoreSettings.experimentalAutoDetectLongPolling = false; 
-      }
+      firestoreSettings.experimentalForceLongPolling = true;
+      // Increase timeout for initial connection
+      firestoreSettings.experimentalAutoDetectLongPolling = false;
 
       firestore = initializeFirestore(app, firestoreSettings);
       console.log(`Firestore initialized for ${Platform.OS}`);
