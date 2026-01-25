@@ -1,7 +1,7 @@
 import { initializeApp, getApps, getApp, FirebaseApp } from 'firebase/app';
 import { getAuth, Auth } from 'firebase/auth';
 import { getStorage, FirebaseStorage } from 'firebase/storage';
-import { getFirestore, Firestore, initializeFirestore, CACHE_SIZE_UNLIMITED, enableNetwork, persistentLocalCache, persistentMultipleTabManager } from 'firebase/firestore';
+import { getFirestore, Firestore, initializeFirestore, CACHE_SIZE_UNLIMITED, persistentLocalCache, persistentMultipleTabManager } from 'firebase/firestore';
 import { Platform } from 'react-native';
 
 const firebaseConfig = {
@@ -33,14 +33,13 @@ export function initializeFirebase() {
     } else {
       firestore = initializeFirestore(app, {
         cacheSizeBytes: CACHE_SIZE_UNLIMITED,
+        experimentalForceLongPolling: true,
       });
       console.log('Firestore initialized for native');
     }
     
-    enableNetwork(firestore)
-      .then(() => console.log('Firestore network enabled'))
-      .catch(err => console.log('Firestore network enable error:', err));
-    
+    // enableNetwork is automatically handled by Firestore. 
+    // Explicitly calling it can cause issues on some devices/networks.
     console.log('Firebase initialized successfully');
   } else {
     app = getApp();

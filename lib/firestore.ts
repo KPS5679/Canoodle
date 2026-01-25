@@ -70,8 +70,8 @@ export async function getDocument<T extends DocumentData>(
       console.log(`Retrieved document ${documentId} from cache immediately`);
       return { id: cachedSnap.id, ...cachedSnap.data() } as unknown as T;
     }
-  } catch {
-    console.log('No cached version available, fetching from server');
+  } catch (err) {
+    console.log(`No cached version available for ${documentId}:`, err);
   }
   
   for (let attempt = 0; attempt < retries; attempt++) {

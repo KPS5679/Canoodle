@@ -45,7 +45,10 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
       return null;
     } catch (error: any) {
       console.error('Error loading user data:', error.message);
-      return null;
+      // If offline, we might want to return null instead of throwing 
+      // to allow the login function to decide what to do (though login can't do much without data)
+      // But if we throw, we can catch it in login.
+      throw error;
     }
   }, []);
 
@@ -53,15 +56,22 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
     console.log('Setting up auth state listener');
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
       console.log('Auth state changed:', firebaseUser?.uid || 'null');
-      if (firebaseUser) {
-        const userData = await loadUserData(firebaseUser);
-        setUser(userData);
-        setIsAuthenticated(!!userData);
-      } else {
+      try {
+        if (firebaseUser) {
+          const userData = await loadUserData(firebaseUser);
+          setUser(userData);
+          setIsAuthenticated(!!userData);
+        } else {
+          setUser(null);
+          setIsAuthenticated(false);
+        }
+      } catch (error) {
+        console.error('Auth state change error:', error);
         setUser(null);
         setIsAuthenticated(false);
+      } finally {
+        setIsLoading(false);
       }
-      setIsLoading(false);
     });
 
     return () => unsubscribe();
@@ -80,9 +90,32 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
       console.log('Login successful:', userCredential.user.uid);
       const userData = await loadUserData(userCredential.user);
       if (!userData) {
-        console.error('User data not found after login');
-        await signOut(auth);
-        throw new Error('Unable to load your profile. Please check your internet connection and try again.');
+        console.warn('User data not found after login. Attempting to recover profile...');
+        
+        // Auto-recover missing profile
+        const recoveredUser: User = {
+          id: userCredential.user.uid,
+          email: credentials.email,
+          username: credentials.email.split('@')[0], // Fallback username from email
+          bio: '',
+          profileImage: null,
+          shagsCount: 0,
+          singlePlayerCount: 0,
+          starRatings: { one: 0, two: 0, three: 0, four: 0, five: 0 },
+          isPrivate: false,
+        };
+
+        try {
+          await createDocument('users', userCredential.user.uid, recoveredUser, 5);
+          console.log('User profile recovered successfully');
+          setUser(recoveredUser);
+          setIsAuthenticated(true);
+          return;
+        } catch (recoveryError) {
+          console.error('Failed to recover user profile:', recoveryError);
+          await signOut(auth);
+          throw new Error('Account setup incomplete. Please contact support or try signing up again.');
+        }
       }
       setUser(userData);
       setIsAuthenticated(true);
