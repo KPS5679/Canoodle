@@ -7,6 +7,7 @@ import {
   signInWithEmailAndPassword, 
   signOut, 
   onAuthStateChanged,
+  updateProfile,
   User as FirebaseUser 
 } from 'firebase/auth';
 import { createDocument, getDocument } from '@/lib/firestore';
@@ -45,9 +46,23 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
       return null;
     } catch (error: any) {
       console.error('Error loading user data:', error.message);
-      // If offline, we might want to return null instead of throwing 
-      // to allow the login function to decide what to do (though login can't do much without data)
-      // But if we throw, we can catch it in login.
+      
+      const isOffline = error.code === 'unavailable' || error.message?.includes('offline') || error.code === 'failed-precondition';
+      if (isOffline) {
+        console.log('Offline detected, using fallback user profile');
+        return {
+          id: firebaseUser.uid,
+          email: firebaseUser.email || '',
+          username: firebaseUser.displayName || firebaseUser.email?.split('@')[0] || 'Offline User',
+          bio: '',
+          profileImage: firebaseUser.photoURL || null,
+          shagsCount: 0,
+          singlePlayerCount: 0,
+          starRatings: { one: 0, two: 0, three: 0, four: 0, five: 0 },
+          isPrivate: false,
+        };
+      }
+
       throw error;
     }
   }, []);
@@ -147,6 +162,12 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
         credentials.password
       );
       console.log('Account created:', userCredential.user.uid);
+
+      try {
+        await updateProfile(userCredential.user, { displayName: credentials.username });
+      } catch (e) {
+        console.log('Failed to update firebase profile name', e);
+      }
 
       const newUser: User = {
         id: userCredential.user.uid,

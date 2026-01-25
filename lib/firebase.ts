@@ -1,8 +1,10 @@
 import { initializeApp, getApps, getApp, FirebaseApp } from 'firebase/app';
-import { getAuth, Auth } from 'firebase/auth';
+import { getAuth, Auth, initializeAuth } from 'firebase/auth';
+import * as FirebaseAuth from 'firebase/auth';
 import { getStorage, FirebaseStorage } from 'firebase/storage';
-import { getFirestore, Firestore, initializeFirestore, CACHE_SIZE_UNLIMITED, persistentLocalCache, persistentMultipleTabManager } from 'firebase/firestore';
+import { getFirestore, Firestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager } from 'firebase/firestore';
 import { Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const firebaseConfig = {
   apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY,
@@ -22,32 +24,52 @@ export function initializeFirebase() {
   if (getApps().length === 0) {
     console.log('Initializing Firebase app...');
     app = initializeApp(firebaseConfig);
-    auth = getAuth(app);
-    storage = getStorage(app);
     
+    // Initialize Auth with persistence for Native
     if (Platform.OS === 'web') {
-      firestore = initializeFirestore(app, {
-        localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })
-      });
-      console.log('Firestore initialized (web)');
+      auth = getAuth(app);
     } else {
-      const firestoreSettings: any = {
-        cacheSizeBytes: CACHE_SIZE_UNLIMITED,
-      };
-
-      // Force long polling on both Android and iOS to fix persistent connection issues
-      // This helps with "client is offline" errors in Expo Go and restricted networks
-      firestoreSettings.experimentalForceLongPolling = true;
-      // Increase timeout for initial connection
-      firestoreSettings.experimentalAutoDetectLongPolling = false;
-
-      firestore = initializeFirestore(app, firestoreSettings);
-      console.log(`Firestore initialized for ${Platform.OS}`);
+      try {
+        // @ts-ignore: getReactNativePersistence is not in the web types but available in RN
+        // eslint-disable-next-line import/namespace
+        const persistence = (FirebaseAuth as any).getReactNativePersistence?.(AsyncStorage);
+        
+        if (persistence) {
+          auth = initializeAuth(app, {
+            persistence
+          });
+        } else {
+          auth = getAuth(app);
+        }
+      } catch (e) {
+        console.log('Auth already initialized or failed, falling back to getAuth', e);
+        auth = getAuth(app);
+      }
     }
     
-    // enableNetwork is automatically handled by Firestore. 
-    // Explicitly calling it can cause issues on some devices/networks.
-    console.log('Firebase initialized successfully');
+    storage = getStorage(app);
+    
+    // Initialize Firestore with settings
+    try {
+      if (Platform.OS === 'web') {
+        firestore = initializeFirestore(app, {
+          localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })
+        });
+        console.log('Firestore initialized (web)');
+      } else {
+        // Native initialization with LongPolling and Persistence
+        firestore = initializeFirestore(app, {
+          experimentalForceLongPolling: true,
+          experimentalAutoDetectLongPolling: false, // Ensure auto-detect is disabled
+          localCache: persistentLocalCache(),
+        });
+        console.log(`Firestore initialized for ${Platform.OS} with LongPolling & Persistence`);
+      }
+    } catch (e) {
+      console.error('Error initializing Firestore settings:', e);
+      // Fallback to default
+      firestore = getFirestore(app);
+    }
   } else {
     app = getApp();
     auth = getAuth(app);
