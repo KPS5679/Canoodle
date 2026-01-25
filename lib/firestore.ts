@@ -14,7 +14,9 @@ import {
   DocumentData,
   QueryConstraint,
   addDoc,
-  getDocFromCache
+  getDocFromCache,
+  enableNetwork,
+  disableNetwork
 } from 'firebase/firestore';
 
 export async function createDocument<T extends DocumentData>(
@@ -39,6 +41,19 @@ export async function createDocument<T extends DocumentData>(
     } catch (error: any) {
       console.log(`Error creating document (attempt ${attempt + 1}/${retries}):`, error.code || error.message);
       
+      if (error.code === 'unavailable' || error.message?.includes('offline') || error.code === 'failed-precondition') {
+        // Force network reset on connectivity errors
+        try {
+           console.log('Attempting to reset Firestore network connection (create)...');
+           await disableNetwork(db);
+           await new Promise(resolve => setTimeout(resolve, 500));
+           await enableNetwork(db);
+           console.log('Firestore network connection reset (create).');
+        } catch (netError) {
+           console.log('Error resetting network:', netError);
+        }
+      }
+
       if (attempt === retries - 1) {
         throw error;
       }
@@ -78,7 +93,9 @@ export async function getDocument<T extends DocumentData>(
     try {
       if (attempt > 0) {
         console.log(`Retry attempt ${attempt} for document ${documentId}`);
-        await new Promise(resolve => setTimeout(resolve, 2000 * attempt));
+        // Backoff with jitter to prevent thundering herd
+        const delay = Math.min(1000 * Math.pow(2, attempt) + Math.random() * 500, 5000);
+        await new Promise(resolve => setTimeout(resolve, delay));
       }
       
       const docSnap = await getDoc(docRef);
@@ -91,7 +108,18 @@ export async function getDocument<T extends DocumentData>(
     } catch (error: any) {
       console.log(`Error getting document (attempt ${attempt + 1}/${retries}):`, error.code || error.message);
       
-      if (error.code === 'unavailable' || error.message?.includes('offline')) {
+      if (error.code === 'unavailable' || error.message?.includes('offline') || error.code === 'failed-precondition') {
+        // Force network reset on connectivity errors
+        try {
+           console.log('Attempting to reset Firestore network connection...');
+           await disableNetwork(db);
+           await new Promise(resolve => setTimeout(resolve, 500)); // Short pause
+           await enableNetwork(db);
+           console.log('Firestore network connection reset.');
+        } catch (netError) {
+           console.log('Error resetting network:', netError);
+        }
+
         if (attempt < retries - 1) {
           continue;
         }
@@ -137,30 +165,92 @@ export async function deleteDocument(
 
 export async function queryDocuments<T extends DocumentData>(
   collectionName: string,
-  constraints: QueryConstraint[]
+  constraints: QueryConstraint[],
+  retries = 3
 ): Promise<T[]> {
   const db = getFirebaseFirestore();
   const collectionRef = collection(db, collectionName);
   const q = query(collectionRef, ...constraints);
-  const querySnapshot = await getDocs(q);
   
-  return querySnapshot.docs.map(doc => ({
-    id: doc.id,
-    ...doc.data()
-  })) as unknown as T[];
+  for (let attempt = 0; attempt < retries; attempt++) {
+    try {
+      if (attempt > 0) {
+        console.log(`Retry attempt ${attempt} for query on ${collectionName}`);
+        const delay = Math.min(1000 * Math.pow(2, attempt) + Math.random() * 500, 5000);
+        await new Promise(resolve => setTimeout(resolve, delay));
+      }
+      
+      const querySnapshot = await getDocs(q);
+      
+      return querySnapshot.docs.map(doc => ({
+        id: doc.id,
+        ...doc.data()
+      })) as unknown as T[];
+    } catch (error: any) {
+      console.log(`Error querying documents (attempt ${attempt + 1}/${retries}):`, error.code || error.message);
+      
+      if (error.code === 'unavailable' || error.message?.includes('offline') || error.code === 'failed-precondition') {
+        try {
+           console.log('Attempting to reset Firestore network connection (query)...');
+           await disableNetwork(db);
+           await new Promise(resolve => setTimeout(resolve, 500));
+           await enableNetwork(db);
+           console.log('Firestore network connection reset (query).');
+        } catch (netError) {
+           console.log('Error resetting network:', netError);
+        }
+      }
+      
+      if (attempt === retries - 1) {
+        throw error;
+      }
+    }
+  }
+  return [];
 }
 
 export async function getAllDocuments<T extends DocumentData>(
-  collectionName: string
+  collectionName: string,
+  retries = 3
 ): Promise<T[]> {
   const db = getFirebaseFirestore();
   const collectionRef = collection(db, collectionName);
-  const querySnapshot = await getDocs(collectionRef);
   
-  return querySnapshot.docs.map(doc => ({
-    id: doc.id,
-    ...doc.data()
-  })) as unknown as T[];
+  for (let attempt = 0; attempt < retries; attempt++) {
+    try {
+      if (attempt > 0) {
+        console.log(`Retry attempt ${attempt} for getAll on ${collectionName}`);
+        const delay = Math.min(1000 * Math.pow(2, attempt) + Math.random() * 500, 5000);
+        await new Promise(resolve => setTimeout(resolve, delay));
+      }
+      
+      const querySnapshot = await getDocs(collectionRef);
+      
+      return querySnapshot.docs.map(doc => ({
+        id: doc.id,
+        ...doc.data()
+      })) as unknown as T[];
+    } catch (error: any) {
+      console.log(`Error getting all documents (attempt ${attempt + 1}/${retries}):`, error.code || error.message);
+      
+      if (error.code === 'unavailable' || error.message?.includes('offline') || error.code === 'failed-precondition') {
+        try {
+           console.log('Attempting to reset Firestore network connection (getAll)...');
+           await disableNetwork(db);
+           await new Promise(resolve => setTimeout(resolve, 500));
+           await enableNetwork(db);
+           console.log('Firestore network connection reset (getAll).');
+        } catch (netError) {
+           console.log('Error resetting network:', netError);
+        }
+      }
+      
+      if (attempt === retries - 1) {
+        throw error;
+      }
+    }
+  }
+  return [];
 }
 
 export { where, orderBy, limit };

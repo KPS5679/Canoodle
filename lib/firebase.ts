@@ -31,11 +31,18 @@ export function initializeFirebase() {
       });
       console.log('Firestore initialized (web)');
     } else {
-      firestore = initializeFirestore(app, {
+      const firestoreSettings: any = {
         cacheSizeBytes: CACHE_SIZE_UNLIMITED,
-        experimentalForceLongPolling: true,
-      });
-      console.log('Firestore initialized for native');
+      };
+
+      // Force long polling on Android to fix connection issues in Expo Go
+      // On iOS, default transport (WebSockets) is usually more reliable
+      if (Platform.OS === 'android') {
+        firestoreSettings.experimentalForceLongPolling = true;
+      }
+
+      firestore = initializeFirestore(app, firestoreSettings);
+      console.log(`Firestore initialized for ${Platform.OS}`);
     }
     
     // enableNetwork is automatically handled by Firestore. 
