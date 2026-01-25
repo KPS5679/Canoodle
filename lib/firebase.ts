@@ -35,10 +35,12 @@ export function initializeFirebase() {
         cacheSizeBytes: CACHE_SIZE_UNLIMITED,
       };
 
-      // Force long polling on Android to fix connection issues in Expo Go
-      // On iOS, default transport (WebSockets) is usually more reliable
-      if (Platform.OS === 'android') {
+      // Force long polling on both Android and iOS to fix persistent connection issues
+      // This helps with "client is offline" errors in Expo Go and restricted networks
+      if (Platform.OS !== 'web') {
         firestoreSettings.experimentalForceLongPolling = true;
+        // Increase timeout for initial connection
+        firestoreSettings.experimentalAutoDetectLongPolling = false; 
       }
 
       firestore = initializeFirestore(app, firestoreSettings);
