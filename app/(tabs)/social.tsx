@@ -1,60 +1,13 @@
-import React, { useState } from 'react';
-import { View, StyleSheet, Text, TextInput, TouchableOpacity, ScrollView, Image, Alert } from 'react-native';
+import React from 'react';
+import { View, StyleSheet, Text, TouchableOpacity, ScrollView, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import * as ImagePicker from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
-import { ImagePlus, Send, Heart, MessageCircle, Camera } from 'lucide-react-native';
+import { Heart, MessageCircle, Users, Plus } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
 import { router } from 'expo-router';
 
 export default function SocialScreen() {
-  const { theme, posts, addPost, currentUser, likePost } = useApp();
-  const [postContent, setPostContent] = useState('');
-  const [selectedImage, setSelectedImage] = useState<string | null>(null);
-
-  const pickImage = async () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      allowsEditing: true,
-      aspect: [4, 3],
-      quality: 0.8,
-    });
-
-    if (!result.canceled) {
-      setSelectedImage(result.assets[0].uri);
-    }
-  };
-
-  const takePhoto = async () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    const { status } = await ImagePicker.requestCameraPermissionsAsync();
-    if (status !== 'granted') {
-      Alert.alert('Permission needed', 'Camera access is required to take photos.');
-      return;
-    }
-    const result = await ImagePicker.launchCameraAsync({
-      allowsEditing: true,
-      aspect: [4, 3],
-      quality: 0.8,
-    });
-    if (!result.canceled) {
-      setSelectedImage(result.assets[0].uri);
-    }
-  };
-
-  const handlePost = async () => {
-    if (!postContent.trim() && !selectedImage) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      Alert.alert('Empty post', 'Please add some content or an image');
-      return;
-    }
-
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    addPost(postContent, selectedImage);
-    setPostContent('');
-    setSelectedImage(null);
-  };
+  const { theme, posts, currentUser, likePost } = useApp();
 
   const formatTime = (timestamp: number) => {
     const now = Date.now();
@@ -73,119 +26,107 @@ export default function SocialScreen() {
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
       <View style={[styles.header, { backgroundColor: theme.cardBg, borderBottomColor: theme.border }]}>
         <Text style={[styles.headerTitle, { color: theme.primary }]}>Social Feed</Text>
+        <TouchableOpacity
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+            router.push('/friends');
+          }}
+          style={[styles.friendsHeaderButton, { backgroundColor: theme.secondary }]}
+        >
+          <Users color={theme.primary} size={20} />
+        </TouchableOpacity>
       </View>
 
-      <View style={[styles.createPost, { backgroundColor: theme.cardBg, borderBottomColor: theme.border }]}>
-        <View style={styles.createPostHeader}>
-          <View style={[styles.avatar, { backgroundColor: theme.secondary }]}>
-            {currentUser?.profileImage ? (
-              <Image source={{ uri: currentUser.profileImage }} style={styles.avatarImage} />
-            ) : (
-              <Text style={[styles.avatarText, { color: theme.primary }]}>
-                {currentUser?.username[0].toUpperCase()}
-              </Text>
-            )}
+      <ScrollView style={styles.feed} showsVerticalScrollIndicator={false} contentContainerStyle={styles.feedContent}>
+        {posts.length === 0 && (
+          <View style={styles.emptyState}>
+            <Text style={[styles.emptyTitle, { color: theme.text }]}>No posts yet</Text>
+            <Text style={[styles.emptySubtitle, { color: theme.textSecondary }]}>
+              Tap the + button to share something
+            </Text>
           </View>
-          <TextInput
-            style={[styles.input, { color: theme.text, borderColor: theme.border }]}
-            placeholder="Share your thoughts..."
-            placeholderTextColor={theme.textSecondary}
-            value={postContent}
-            onChangeText={setPostContent}
-            multiline
-          />
-        </View>
-        {selectedImage && (
-          <Image source={{ uri: selectedImage }} style={styles.selectedImage} />
         )}
-        <View style={styles.postActions}>
-          <View style={styles.mediaIconRow}>
-            <TouchableOpacity onPress={takePhoto} style={styles.iconButton}>
-              <Camera color={theme.primary} size={24} />
-            </TouchableOpacity>
-            <TouchableOpacity onPress={pickImage} style={styles.iconButton}>
-              <ImagePlus color={theme.primary} size={24} />
-            </TouchableOpacity>
-          </View>
-          <TouchableOpacity
-            onPress={handlePost}
-            style={[styles.postButton, { backgroundColor: theme.primary }]}
-          >
-            <Send color="#FFFFFF" size={18} />
-            <Text style={styles.postButtonText}>Post</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-
-      <ScrollView style={styles.feed} showsVerticalScrollIndicator={false}>
         {posts.map((post) => {
           const hasLiked = currentUser ? (post.likedBy || []).includes(currentUser.id) : false;
           return (
-          <TouchableOpacity 
-            key={post.id} 
-            style={[styles.postCard, { backgroundColor: theme.cardBg }]}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              router.push(`/post/${post.id}`);
-            }}
-            activeOpacity={0.7}
-          >
-            <View style={styles.postHeader}>
-              <View style={[styles.postAvatar, { backgroundColor: theme.secondary }]}>
-                {post.profileImage ? (
-                  <Image source={{ uri: post.profileImage }} style={styles.avatarImage} />
-                ) : (
-                  <Text style={[styles.avatarText, { color: theme.primary }]}>
-                    {post.username[0].toUpperCase()}
+            <TouchableOpacity
+              key={post.id}
+              style={[styles.postCard, { backgroundColor: theme.cardBg }]}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                router.push(`/post/${post.id}`);
+              }}
+              activeOpacity={0.7}
+            >
+              <View style={styles.postHeader}>
+                <View style={[styles.postAvatar, { backgroundColor: theme.secondary }]}>
+                  {post.profileImage ? (
+                    <Image source={{ uri: post.profileImage }} style={styles.avatarImage} />
+                  ) : (
+                    <Text style={[styles.avatarText, { color: theme.primary }]}>
+                      {post.username[0].toUpperCase()}
+                    </Text>
+                  )}
+                </View>
+                <View style={styles.postInfo}>
+                  <Text style={[styles.postUsername, { color: theme.text }]}>{post.username}</Text>
+                  <Text style={[styles.postTime, { color: theme.textSecondary }]}>
+                    {formatTime(post.timestamp)}
                   </Text>
-                )}
+                </View>
               </View>
-              <View style={styles.postInfo}>
-                <Text style={[styles.postUsername, { color: theme.text }]}>{post.username}</Text>
-                <Text style={[styles.postTime, { color: theme.textSecondary }]}>
-                  {formatTime(post.timestamp)}
-                </Text>
+              {post.content && (
+                <Text style={[styles.postContent, { color: theme.text }]}>{post.content}</Text>
+              )}
+              {post.image && <Image source={{ uri: post.image }} style={styles.postImage} />}
+              <View style={styles.postFooter}>
+                <TouchableOpacity
+                  style={styles.footerButton}
+                  onPress={(e) => {
+                    e.stopPropagation();
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                    likePost(post.id);
+                  }}
+                >
+                  <Heart
+                    color={hasLiked ? theme.primary : theme.textSecondary}
+                    size={20}
+                    fill={hasLiked ? theme.primary : 'none'}
+                  />
+                  <Text style={[styles.footerButtonText, { color: hasLiked ? theme.primary : theme.textSecondary }]}>
+                    {post.likes}
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.footerButton}
+                  onPress={(e) => {
+                    e.stopPropagation();
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    router.push(`/post/${post.id}`);
+                  }}
+                >
+                  <MessageCircle color={theme.primary} size={20} />
+                  <Text style={[styles.footerButtonText, { color: theme.textSecondary }]}>
+                    {(post.comments || []).length}
+                  </Text>
+                </TouchableOpacity>
               </View>
-            </View>
-            {post.content && (
-              <Text style={[styles.postContent, { color: theme.text }]}>{post.content}</Text>
-            )}
-            {post.image && <Image source={{ uri: post.image }} style={styles.postImage} />}
-            <View style={styles.postFooter}>
-              <TouchableOpacity 
-                style={styles.footerButton} 
-                onPress={(e) => {
-                  e.stopPropagation();
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                  likePost(post.id);
-                }}
-              >
-                <Heart 
-                  color={hasLiked ? theme.primary : theme.textSecondary} 
-                  size={20} 
-                  fill={hasLiked ? theme.primary : 'none'}
-                />
-                <Text style={[styles.footerButtonText, { color: hasLiked ? theme.primary : theme.textSecondary }]}>
-                  {post.likes}
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity 
-                style={styles.footerButton} 
-                onPress={(e) => {
-                  e.stopPropagation();
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  router.push(`/post/${post.id}`);
-                }}
-              >
-                <MessageCircle color={theme.primary} size={20} />
-                <Text style={[styles.footerButtonText, { color: theme.textSecondary }]}>
-                  {(post.comments || []).length}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </TouchableOpacity>
-        );})}
+            </TouchableOpacity>
+          );
+        })}
+        <View style={styles.feedBottomSpacer} />
       </ScrollView>
+
+      <TouchableOpacity
+        style={[styles.fab, { backgroundColor: theme.primary }]}
+        onPress={() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+          router.push('/create-post');
+        }}
+        activeOpacity={0.85}
+      >
+        <Plus color="#FFFFFF" size={28} strokeWidth={2.5} />
+      </TouchableOpacity>
     </SafeAreaView>
   );
 }
@@ -195,6 +136,9 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     paddingHorizontal: 20,
     paddingVertical: 16,
     borderBottomWidth: 1,
@@ -203,73 +147,34 @@ const styles = StyleSheet.create({
     fontSize: 28,
     fontWeight: '800',
   },
-  createPost: {
-    padding: 16,
-    borderBottomWidth: 1,
-  },
-  createPostHeader: {
-    flexDirection: 'row',
-    gap: 12,
-    marginBottom: 12,
-  },
-  avatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+  friendsHeaderButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  avatarImage: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-  },
-  avatarText: {
-    fontSize: 18,
-    fontWeight: '700',
-  },
-  input: {
-    flex: 1,
-    minHeight: 44,
-    borderWidth: 1,
-    borderRadius: 16,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    fontSize: 15,
-  },
-  selectedImage: {
-    width: '100%',
-    height: 200,
-    borderRadius: 16,
-    marginBottom: 12,
-  },
-  postActions: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  iconButton: {
-    padding: 8,
-  },
-  mediaIconRow: {
-    flexDirection: 'row',
-    gap: 4,
-  },
-  postButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: 20,
-  },
-  postButtonText: {
-    color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '700',
-  },
   feed: {
     flex: 1,
+  },
+  feedContent: {
+    paddingBottom: 80,
+  },
+  feedBottomSpacer: {
+    height: 20,
+  },
+  emptyState: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingTop: 80,
+    gap: 8,
+  },
+  emptyTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+  },
+  emptySubtitle: {
+    fontSize: 15,
   },
   postCard: {
     marginHorizontal: 16,
@@ -293,6 +198,15 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  avatarImage: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+  },
+  avatarText: {
+    fontSize: 18,
+    fontWeight: '700',
   },
   postInfo: {
     flex: 1,
@@ -329,5 +243,20 @@ const styles = StyleSheet.create({
   footerButtonText: {
     fontSize: 14,
     fontWeight: '600',
+  },
+  fab: {
+    position: 'absolute',
+    bottom: 24,
+    right: 20,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    elevation: 6,
   },
 });

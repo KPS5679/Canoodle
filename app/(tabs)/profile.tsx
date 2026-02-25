@@ -3,7 +3,7 @@ import { View, StyleSheet, Text, TouchableOpacity, ScrollView, Image, TextInput,
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
-import { Camera, Edit2, MapPin, Lock, Unlock, Users, Calendar, LogOut } from 'lucide-react-native';
+import { Camera, Edit2, MapPin, Lock, Unlock, Calendar, LogOut } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { router } from 'expo-router';
@@ -309,14 +309,6 @@ export default function ProfileScreen() {
           <Text style={styles.mapButtonText}>View My Map</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={[styles.friendsButton, { backgroundColor: theme.cardBg }]} onPress={() => {
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-          router.push('/friends');
-        }}>
-          <Users color={theme.primary} size={20} />
-          <Text style={[styles.friendsButtonText, { color: theme.primary }]}>Manage Friends</Text>
-        </TouchableOpacity>
-
         <TouchableOpacity
           style={styles.signOutButton}
           onPress={() => {
@@ -536,20 +528,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700',
   },
-  friendsButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-    marginHorizontal: 16,
-    marginBottom: 32,
-    paddingVertical: 16,
-    borderRadius: 16,
-  },
-  friendsButtonText: {
-    fontSize: 16,
-    fontWeight: '700',
-  },
+
   signOutButton: {
     flexDirection: 'row',
     alignItems: 'center',
