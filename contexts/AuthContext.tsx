@@ -2,6 +2,7 @@ import createContextHook from '@nkzw/create-context-hook';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useState, useEffect, useCallback } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
+import { trpc } from '@/lib/trpc';
 import type { User } from '@/types';
 
 const DEFAULT_USER: User = {
@@ -43,9 +44,14 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
     gcTime: Infinity,
   });
 
+  const upsertUserMutation = trpc.users.upsert.useMutation();
+
   useEffect(() => {
     if (userQuery.data) {
       setUser(userQuery.data);
+      upsertUserMutation.mutate(userQuery.data, {
+        onError: (err) => console.log('Failed to sync user to backend:', err),
+      });
     }
   }, [userQuery.data]);
 
@@ -57,6 +63,9 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
     },
     onSuccess: (updated) => {
       setUser(updated);
+      upsertUserMutation.mutate(updated, {
+        onError: (err) => console.log('Failed to sync profile update:', err),
+      });
     },
   });
 

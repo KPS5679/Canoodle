@@ -6,6 +6,7 @@ import type { User, Pin, Friend, Post, FriendRequest, Message, Conversation, Com
 import { pinkTheme, blueTheme } from '@/constants/colors';
 import { useNotifications } from '@/hooks/useNotifications';
 import { useAuth } from '@/contexts/AuthContext';
+import { trpc } from '@/lib/trpc';
 
 export const [AppProvider, useApp] = createContextHook(() => {
   const { user: authUser, updateProfile: updateAuthProfile } = useAuth();
@@ -112,9 +113,17 @@ export const [AppProvider, useApp] = createContextHook(() => {
     gcTime: Infinity,
   });
 
-
-
-
+  const createPinBackend = trpc.pins.create.useMutation();
+  const createPostBackend = trpc.posts.create.useMutation();
+  const likePostBackend = trpc.posts.like.useMutation();
+  const addCommentBackend = trpc.posts.addComment.useMutation();
+  const sendRequestBackend = trpc.friends.sendRequest.useMutation();
+  const acceptRequestBackend = trpc.friends.acceptRequest.useMutation();
+  const rejectRequestBackend = trpc.friends.rejectRequest.useMutation();
+  const addFriendBackend = trpc.friends.add.useMutation();
+  const removeFriendBackend = trpc.friends.remove.useMutation();
+  const sendMessageBackend = trpc.messages.send.useMutation();
+  const markReadBackend = trpc.messages.markRead.useMutation();
 
   useEffect(() => {
     if (pinsQuery.data) {
@@ -145,10 +154,6 @@ export const [AppProvider, useApp] = createContextHook(() => {
       setMessages(messagesQuery.data);
     }
   }, [messagesQuery.data]);
-
-
-
-
 
   const savePinsMutation = useMutation({
     mutationFn: async (newPins: Pin[]) => {
@@ -185,8 +190,6 @@ export const [AppProvider, useApp] = createContextHook(() => {
     },
   });
 
-
-
   const addPin = (pin: Omit<Pin, 'id' | 'timestamp' | 'image'> & { image?: string | null }) => {
     const newPin: Pin = {
       ...pin,
@@ -195,10 +198,15 @@ export const [AppProvider, useApp] = createContextHook(() => {
       image: pin.image ?? null,
     };
     const updatedPins = [...pins, newPin];
+    setPins(updatedPins);
     savePinsMutation.mutate(updatedPins);
-    pinsQuery.refetch();
 
     if (authUser) {
+      createPinBackend.mutate(
+        { ...newPin, userId: authUser.id },
+        { onError: (err) => console.log('Failed to sync pin to backend:', err) }
+      );
+
       const updates: Partial<User> = {};
       if (pin.isSinglePlayer) {
         updates.singlePlayerCount = (authUser.singlePlayerCount || 0) + 1;
@@ -228,8 +236,12 @@ export const [AppProvider, useApp] = createContextHook(() => {
       comments: [],
     };
     const updatedPosts = [newPost, ...posts];
+    setPosts(updatedPosts);
     savePostsMutation.mutate(updatedPosts);
-    postsQuery.refetch();
+
+    createPostBackend.mutate(newPost, {
+      onError: (err) => console.log('Failed to sync post to backend:', err),
+    });
   };
 
   const likePost = (postId: string) => {
@@ -257,8 +269,13 @@ export const [AppProvider, useApp] = createContextHook(() => {
       }
       return post;
     });
+    setPosts(updatedPosts);
     savePostsMutation.mutate(updatedPosts);
-    postsQuery.refetch();
+
+    likePostBackend.mutate(
+      { postId, userId: authUser.id },
+      { onError: (err) => console.log('Failed to sync like to backend:', err) }
+    );
   };
 
   const addComment = (postId: string, content: string) => {
@@ -283,8 +300,13 @@ export const [AppProvider, useApp] = createContextHook(() => {
       }
       return post;
     });
+    setPosts(updatedPosts);
     savePostsMutation.mutate(updatedPosts);
-    postsQuery.refetch();
+
+    addCommentBackend.mutate(
+      { postId, comment: newComment },
+      { onError: (err) => console.log('Failed to sync comment to backend:', err) }
+    );
   };
 
   const updateProfile = (updates: Partial<User>) => {
@@ -307,9 +329,14 @@ export const [AppProvider, useApp] = createContextHook(() => {
       status: 'pending',
     };
     const updatedRequests = [...friendRequests, newRequest];
+    setFriendRequests(updatedRequests);
     saveFriendRequestsMutation.mutate(updatedRequests);
-    friendRequestsQuery.refetch();
     sendFriendRequestNotification(authUser.username);
+
+    sendRequestBackend.mutate(
+      { ...newRequest, toUserId },
+      { onError: (err) => console.log('Failed to sync friend request to backend:', err) }
+    );
   };
 
   const acceptFriendRequest = (requestId: string) => {
@@ -322,25 +349,46 @@ export const [AppProvider, useApp] = createContextHook(() => {
       profileImage: request.fromProfileImage,
     };
     const updatedFriends = [...friends, newFriend];
+    setFriends(updatedFriends);
     saveFriendsMutation.mutate(updatedFriends);
-    friendsQuery.refetch();
 
     const updatedRequests = friendRequests.filter(r => r.id !== requestId);
+    setFriendRequests(updatedRequests);
     saveFriendRequestsMutation.mutate(updatedRequests);
-    friendRequestsQuery.refetch();
     sendFriendAcceptedNotification(authUser.username);
+
+    acceptRequestBackend.mutate(
+      { requestId },
+      { onError: (err) => console.log('Failed to sync accept to backend:', err) }
+    );
+    addFriendBackend.mutate(
+      { userId: authUser.id, friend: newFriend },
+      { onError: (err) => console.log('Failed to sync friend add to backend:', err) }
+    );
   };
 
   const rejectFriendRequest = (requestId: string) => {
     const updatedRequests = friendRequests.filter(r => r.id !== requestId);
+    setFriendRequests(updatedRequests);
     saveFriendRequestsMutation.mutate(updatedRequests);
-    friendRequestsQuery.refetch();
+
+    rejectRequestBackend.mutate(
+      { requestId },
+      { onError: (err) => console.log('Failed to sync reject to backend:', err) }
+    );
   };
 
   const removeFriend = (friendId: string) => {
     const updatedFriends = friends.filter(f => f.id !== friendId);
+    setFriends(updatedFriends);
     saveFriendsMutation.mutate(updatedFriends);
-    friendsQuery.refetch();
+
+    if (authUser) {
+      removeFriendBackend.mutate(
+        { userId: authUser.id, friendId },
+        { onError: (err) => console.log('Failed to sync friend removal to backend:', err) }
+      );
+    }
   };
 
   const sendMessage = (toUserId: string, content: string) => {
@@ -354,20 +402,29 @@ export const [AppProvider, useApp] = createContextHook(() => {
       read: false,
     };
     const updatedMessages = [...messages, newMessage];
+    setMessages(updatedMessages);
     saveMessagesMutation.mutate(updatedMessages);
-    messagesQuery.refetch();
     sendMessageNotification(authUser.username, toUserId);
+
+    sendMessageBackend.mutate(newMessage, {
+      onError: (err) => console.log('Failed to sync message to backend:', err),
+    });
   };
 
   const markMessagesAsRead = (conversationUserId: string) => {
     if (!authUser) return;
-    const updatedMessages = messages.map(msg => 
+    const updatedMessages = messages.map(msg =>
       msg.fromUserId === conversationUserId && msg.toUserId === authUser.id && !msg.read
         ? { ...msg, read: true }
         : msg
     );
+    setMessages(updatedMessages);
     saveMessagesMutation.mutate(updatedMessages);
-    messagesQuery.refetch();
+
+    markReadBackend.mutate(
+      { userId: authUser.id, conversationUserId },
+      { onError: (err) => console.log('Failed to sync read status to backend:', err) }
+    );
   };
 
   const getConversations = (): Conversation[] => {
@@ -377,7 +434,7 @@ export const [AppProvider, useApp] = createContextHook(() => {
     messages.forEach(msg => {
       const otherUserId = msg.fromUserId === authUser.id ? msg.toUserId : msg.fromUserId;
       const existing = conversationMap.get(otherUserId);
-      
+
       if (!existing || msg.timestamp > existing.timestamp) {
         const friend = friends.find(f => f.id === otherUserId);
         if (friend) {
@@ -406,14 +463,12 @@ export const [AppProvider, useApp] = createContextHook(() => {
   const getMessagesWithUser = (userId: string): Message[] => {
     if (!authUser) return [];
     return messages
-      .filter(msg => 
+      .filter(msg =>
         (msg.fromUserId === authUser.id && msg.toUserId === userId) ||
         (msg.fromUserId === userId && msg.toUserId === authUser.id)
       )
       .sort((a, b) => a.timestamp - b.timestamp);
   };
-
-
 
   const getUserById = (userId: string): User | null => {
     if (authUser?.id === userId) return authUser;
