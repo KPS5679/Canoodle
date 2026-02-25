@@ -1,7 +1,5 @@
 import { initializeApp, getApps } from 'firebase/app';
-import { getAuth, initializeAuth, type Auth } from 'firebase/auth';
-// @ts-ignore - React Native specific export
-import { getReactNativePersistence } from '@firebase/auth/dist/esm/index.rn';
+import { getAuth, initializeAuth, getReactNativePersistence, type Auth } from 'firebase/auth';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 
