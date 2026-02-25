@@ -8,6 +8,7 @@ export interface Pin {
   timestamp: number;
   isSinglePlayer: boolean;
   position: string;
+  image: string | null;
 }
 
 export interface User {

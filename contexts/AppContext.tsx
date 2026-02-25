@@ -187,11 +187,12 @@ export const [AppProvider, useApp] = createContextHook(() => {
 
 
 
-  const addPin = (pin: Omit<Pin, 'id' | 'timestamp'>) => {
+  const addPin = (pin: Omit<Pin, 'id' | 'timestamp' | 'image'> & { image?: string | null }) => {
     const newPin: Pin = {
       ...pin,
       id: 'pin-' + Date.now(),
       timestamp: Date.now(),
+      image: pin.image ?? null,
     };
     const updatedPins = [...pins, newPin];
     savePinsMutation.mutate(updatedPins);

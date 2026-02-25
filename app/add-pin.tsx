@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { View, StyleSheet, Text, TextInput, TouchableOpacity, Modal, Pressable, ScrollView, Alert, Image } from 'react-native';
+import { View, StyleSheet, Text, TextInput, TouchableOpacity, Modal, Pressable, ScrollView, Alert, Image, Platform } from 'react-native';
 import { router } from 'expo-router';
 import * as Location from 'expo-location';
+import * as ImagePicker from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
-import { Star, X } from 'lucide-react-native';
+import { Star, X, Camera, ImagePlus, Trash2 } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
 
 const multiplayerPositions = [
@@ -28,6 +29,7 @@ export default function AddPinModal() {
   const [locationName, setLocationName] = useState('Current Location');
   const [selectedPosition, setSelectedPosition] = useState<string>('');
   const [customPosition, setCustomPosition] = useState('');
+  const [selectedImage, setSelectedImage] = useState<string | null>(null);
 
   useEffect(() => {
     (async () => {
@@ -46,6 +48,43 @@ export default function AddPinModal() {
       }
     })();
   }, []);
+
+  const takePhoto = async () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    if (Platform.OS !== 'web') {
+      const { status } = await ImagePicker.requestCameraPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert('Permission needed', 'Camera access is required to take photos.');
+        return;
+      }
+    }
+    const result = await ImagePicker.launchCameraAsync({
+      allowsEditing: true,
+      aspect: [4, 3],
+      quality: 0.8,
+    });
+    if (!result.canceled) {
+      setSelectedImage(result.assets[0].uri);
+    }
+  };
+
+  const pickFromLibrary = async () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: true,
+      aspect: [4, 3],
+      quality: 0.8,
+    });
+    if (!result.canceled) {
+      setSelectedImage(result.assets[0].uri);
+    }
+  };
+
+  const removeImage = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setSelectedImage(null);
+  };
 
   const handleSubmit = () => {
     if (rating === 0) {
@@ -83,6 +122,7 @@ export default function AddPinModal() {
       locationName,
       isSinglePlayer: isSinglePlayerMode,
       position: selectedPosition === 'other' ? customPosition : selectedPosition,
+      image: selectedImage,
     });
 
     router.back();
@@ -173,6 +213,41 @@ export default function AddPinModal() {
                 multiline
                 numberOfLines={4}
               />
+            </View>
+
+            <View style={styles.section}>
+              <Text style={[styles.label, { color: theme.text }]}>Photo</Text>
+              {selectedImage ? (
+                <View style={styles.imagePreviewContainer}>
+                  <Image source={{ uri: selectedImage }} style={styles.imagePreview} />
+                  <TouchableOpacity
+                    style={[styles.removeImageButton, { backgroundColor: theme.primary }]}
+                    onPress={removeImage}
+                    testID="remove-image-button"
+                  >
+                    <Trash2 color="#FFFFFF" size={18} />
+                  </TouchableOpacity>
+                </View>
+              ) : (
+                <View style={styles.mediaButtons}>
+                  <TouchableOpacity
+                    style={[styles.mediaButton, { backgroundColor: theme.background, borderColor: theme.border }]}
+                    onPress={takePhoto}
+                    testID="take-photo-button"
+                  >
+                    <Camera color={theme.primary} size={24} />
+                    <Text style={[styles.mediaButtonText, { color: theme.text }]}>Camera</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.mediaButton, { backgroundColor: theme.background, borderColor: theme.border }]}
+                    onPress={pickFromLibrary}
+                    testID="pick-image-button"
+                  >
+                    <ImagePlus color={theme.primary} size={24} />
+                    <Text style={[styles.mediaButtonText, { color: theme.text }]}>Gallery</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
             </View>
 
             <TouchableOpacity
@@ -283,5 +358,41 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     marginTop: 4,
     textAlign: 'center',
+  },
+  mediaButtons: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  mediaButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    paddingVertical: 16,
+    borderRadius: 16,
+    borderWidth: 1,
+  },
+  mediaButtonText: {
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  imagePreviewContainer: {
+    position: 'relative',
+  },
+  imagePreview: {
+    width: '100%',
+    height: 200,
+    borderRadius: 16,
+  },
+  removeImageButton: {
+    position: 'absolute',
+    top: 10,
+    right: 10,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

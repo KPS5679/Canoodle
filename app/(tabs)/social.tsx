@@ -3,7 +3,7 @@ import { View, StyleSheet, Text, TextInput, TouchableOpacity, ScrollView, Image,
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
-import { ImagePlus, Send, Heart, MessageCircle } from 'lucide-react-native';
+import { ImagePlus, Send, Heart, MessageCircle, Camera } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
 import { router } from 'expo-router';
 
@@ -15,12 +15,29 @@ export default function SocialScreen() {
   const pickImage = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      mediaTypes: ['images'],
       allowsEditing: true,
       aspect: [4, 3],
       quality: 0.8,
     });
 
+    if (!result.canceled) {
+      setSelectedImage(result.assets[0].uri);
+    }
+  };
+
+  const takePhoto = async () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    const { status } = await ImagePicker.requestCameraPermissionsAsync();
+    if (status !== 'granted') {
+      Alert.alert('Permission needed', 'Camera access is required to take photos.');
+      return;
+    }
+    const result = await ImagePicker.launchCameraAsync({
+      allowsEditing: true,
+      aspect: [4, 3],
+      quality: 0.8,
+    });
     if (!result.canceled) {
       setSelectedImage(result.assets[0].uri);
     }
@@ -82,9 +99,14 @@ export default function SocialScreen() {
           <Image source={{ uri: selectedImage }} style={styles.selectedImage} />
         )}
         <View style={styles.postActions}>
-          <TouchableOpacity onPress={pickImage} style={styles.iconButton}>
-            <ImagePlus color={theme.primary} size={24} />
-          </TouchableOpacity>
+          <View style={styles.mediaIconRow}>
+            <TouchableOpacity onPress={takePhoto} style={styles.iconButton}>
+              <Camera color={theme.primary} size={24} />
+            </TouchableOpacity>
+            <TouchableOpacity onPress={pickImage} style={styles.iconButton}>
+              <ImagePlus color={theme.primary} size={24} />
+            </TouchableOpacity>
+          </View>
           <TouchableOpacity
             onPress={handlePost}
             style={[styles.postButton, { backgroundColor: theme.primary }]}
@@ -228,6 +250,10 @@ const styles = StyleSheet.create({
   },
   iconButton: {
     padding: 8,
+  },
+  mediaIconRow: {
+    flexDirection: 'row',
+    gap: 4,
   },
   postButton: {
     flexDirection: 'row',
