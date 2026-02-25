@@ -5,7 +5,6 @@ import * as ImagePicker from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
 import { ImagePlus, Send, Heart, MessageCircle } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
-import { uploadPostImage } from '@/lib/storage';
 import { router } from 'expo-router';
 
 export default function SocialScreen() {
@@ -34,30 +33,10 @@ export default function SocialScreen() {
       return;
     }
 
-    if (!currentUser?.id) {
-      Alert.alert('Error', 'You must be logged in to post');
-      return;
-    }
-
-    try {
-      let imageUrl: string | null = null;
-      
-      if (selectedImage) {
-        console.log('Uploading post image to Firebase Storage...');
-        const postId = 'post-' + Date.now();
-        imageUrl = await uploadPostImage(currentUser.id, postId, selectedImage);
-        console.log('Post image uploaded successfully:', imageUrl);
-      }
-
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      addPost(postContent, imageUrl);
-      setPostContent('');
-      setSelectedImage(null);
-    } catch (error) {
-      console.error('Error uploading post image:', error);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      Alert.alert('Upload Failed', 'Failed to upload image');
-    }
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    addPost(postContent, selectedImage);
+    setPostContent('');
+    setSelectedImage(null);
   };
 
   const formatTime = (timestamp: number) => {

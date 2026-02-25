@@ -3,10 +3,8 @@ import { View, StyleSheet, Text, TouchableOpacity, ScrollView, Image, TextInput,
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
-import { Camera, Edit2, MapPin, Lock, Unlock, Users, Calendar, LogOut } from 'lucide-react-native';
+import { Camera, Edit2, MapPin, Lock, Unlock, Users, Calendar } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
-import { useAuth } from '@/contexts/AuthContext';
-import { uploadProfileImage } from '@/lib/storage';
 import { router } from 'expo-router';
 
 const positions = [
@@ -19,7 +17,6 @@ const positions = [
 
 export default function ProfileScreen() {
   const { theme, currentUser, updateProfile, pins } = useApp();
-  const { logout } = useAuth();
   const [isEditing, setIsEditing] = useState(false);
   const [username, setUsername] = useState(currentUser?.username || '');
   const [bio, setBio] = useState(currentUser?.bio || '');
@@ -70,8 +67,6 @@ export default function ProfileScreen() {
   };
 
   const pickImage = async () => {
-    if (!currentUser?.id) return;
-    
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
@@ -81,20 +76,9 @@ export default function ProfileScreen() {
     });
 
     if (!result.canceled) {
-      try {
-        console.log('Uploading profile image to Firebase Storage...');
-        const imageUrl = await uploadProfileImage(
-          currentUser.id,
-          result.assets[0].uri
-        );
-        console.log('Profile image uploaded successfully:', imageUrl);
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        updateProfile({ profileImage: imageUrl });
-      } catch (error) {
-        console.error('Error uploading profile image:', error);
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-        Alert.alert('Upload Failed', 'Failed to upload profile image');
-      }
+      const imageUri = result.assets[0].uri;
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      updateProfile({ profileImage: imageUri });
     }
   };
 
@@ -112,28 +96,6 @@ export default function ProfileScreen() {
   const togglePrivacy = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     updateProfile({ isPrivate: !currentUser?.isPrivate });
-  };
-
-  const handleLogout = () => {
-    Alert.alert(
-      'Logout',
-      'Are you sure you want to logout?',
-      [
-        {
-          text: 'Cancel',
-          style: 'cancel',
-          onPress: () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light),
-        },
-        {
-          text: 'Logout',
-          style: 'destructive',
-          onPress: async () => {
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-            await logout();
-          },
-        },
-      ]
-    );
   };
 
   return (
@@ -282,10 +244,6 @@ export default function ProfileScreen() {
           <Text style={[styles.friendsButtonText, { color: theme.primary }]}>Manage Friends</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
-          <LogOut color="#FF3B30" size={20} />
-          <Text style={styles.logoutButtonText}>Logout</Text>
-        </TouchableOpacity>
 
         {totalPositionCount > 0 && (
           <View style={[styles.positionAnalyticsCard, { backgroundColor: theme.cardBg }]}>
@@ -577,24 +535,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700',
   },
-  logoutButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-    marginHorizontal: 16,
-    marginBottom: 32,
-    paddingVertical: 16,
-    borderRadius: 16,
-    backgroundColor: '#FFF5F5',
-    borderWidth: 2,
-    borderColor: '#FF3B30',
-  },
-  logoutButtonText: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#FF3B30',
-  },
+
   positionAnalyticsCard: {
     marginHorizontal: 16,
     marginBottom: 16,

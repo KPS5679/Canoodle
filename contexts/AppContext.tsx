@@ -6,10 +6,9 @@ import type { User, Pin, Friend, Post, FriendRequest, Message, Conversation, Com
 import { pinkTheme, blueTheme } from '@/constants/colors';
 import { useNotifications } from '@/hooks/useNotifications';
 import { useAuth } from '@/contexts/AuthContext';
-import { updateDocument } from '@/lib/firestore';
 
 export const [AppProvider, useApp] = createContextHook(() => {
-  const { user: authUser } = useAuth();
+  const { user: authUser, updateProfile: updateAuthProfile } = useAuth();
   const [isSinglePlayerMode, setIsSinglePlayerMode] = useState(false);
   const [pins, setPins] = useState<Pin[]>([]);
   const [friends, setFriends] = useState<Friend[]>([]);
@@ -149,14 +148,7 @@ export const [AppProvider, useApp] = createContextHook(() => {
 
 
 
-  const updateUserMutation = useMutation({
-    mutationFn: async (updates: Partial<User>) => {
-      if (!authUser?.id) throw new Error('No user logged in');
-      console.log('Updating user profile in Firestore:', updates);
-      await updateDocument('users', authUser.id, updates);
-      return updates;
-    },
-  });
+
 
   const savePinsMutation = useMutation({
     mutationFn: async (newPins: Pin[]) => {
@@ -216,7 +208,7 @@ export const [AppProvider, useApp] = createContextHook(() => {
       const newStarRatings = { ...authUser.starRatings };
       newStarRatings[ratingKey] = (newStarRatings[ratingKey] || 0) + 1;
       updates.starRatings = newStarRatings;
-      updateUserMutation.mutate(updates);
+      updateAuthProfile(updates);
     }
   };
 
@@ -296,7 +288,7 @@ export const [AppProvider, useApp] = createContextHook(() => {
 
   const updateProfile = (updates: Partial<User>) => {
     if (!authUser) return;
-    updateUserMutation.mutate(updates);
+    updateAuthProfile(updates);
   };
 
   const toggleSinglePlayerMode = () => {
