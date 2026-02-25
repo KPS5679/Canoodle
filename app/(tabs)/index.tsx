@@ -104,7 +104,7 @@ export default function MapScreen() {
           }}
         >
           <Power color="#FFFFFF" size={20} />
-          <Text style={styles.modeButtonText}>Single Player</Text>
+          <Text style={styles.modeButtonText}>{isSinglePlayerMode ? 'Multiplayer' : 'Single Player'}</Text>
         </TouchableOpacity>
       </View>
 
