@@ -129,7 +129,10 @@ export default function LoginScreen() {
   const handleAppleSignIn = async () => {
     setIsLoading(true);
     try {
-      const nonce = Math.random().toString(36).substring(2, 10);
+      const randomBytes = await Crypto.getRandomBytesAsync(32);
+      const nonce = Array.from(randomBytes)
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('');
       const hashedNonce = await Crypto.digestStringAsync(
         Crypto.CryptoDigestAlgorithm.SHA256,
         nonce
@@ -170,12 +173,15 @@ export default function LoginScreen() {
       console.log('Apple Sign In successful');
     } catch (error: unknown) {
       const appleError = error as { code?: string; message?: string };
-      if (appleError.code === 'ERR_REQUEST_CANCELED') {
-        console.log('Apple Sign In cancelled');
+      console.log('Apple Sign In error code:', appleError.code);
+      console.log('Apple Sign In error message:', appleError.message);
+      console.log('Apple Sign In full error:', JSON.stringify(error, null, 2));
+      if (appleError.code === 'ERR_REQUEST_CANCELED' || appleError.code === 'ERR_CANCELED') {
+        console.log('Apple Sign In cancelled by user');
       } else {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-        console.log('Apple Sign In error:', appleError);
-        Alert.alert('Sign In Error', 'Apple Sign In failed. Please try again.');
+        const displayMsg = appleError.message || 'Apple Sign In failed. Please try again.';
+        Alert.alert('Sign In Error', displayMsg);
       }
     } finally {
       setIsLoading(false);
