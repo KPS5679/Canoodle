@@ -227,40 +227,6 @@ export default function ProfileScreen() {
           </View>
         </View>
 
-        <TouchableOpacity
-          style={[styles.mapButton, { backgroundColor: theme.primary }]}
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-            router.push('/');
-          }}
-        >
-          <MapPin color="#FFFFFF" size={20} />
-          <Text style={styles.mapButtonText}>View My Map</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity style={[styles.friendsButton, { backgroundColor: theme.cardBg }]} onPress={() => {
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-          router.push('/friends');
-        }}>
-          <Users color={theme.primary} size={20} />
-          <Text style={[styles.friendsButtonText, { color: theme.primary }]}>Manage Friends</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.signOutButton}
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-            Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
-              { text: 'Cancel', style: 'cancel' },
-              { text: 'Sign Out', style: 'destructive', onPress: signOut },
-            ]);
-          }}
-        >
-          <LogOut color="#E74C3C" size={20} />
-          <Text style={styles.signOutText}>Sign Out</Text>
-        </TouchableOpacity>
-
-
         {totalPositionCount > 0 && (
           <View style={[styles.positionAnalyticsCard, { backgroundColor: theme.cardBg }]}>
             <Text style={[styles.statsTitle, { color: theme.text }]}>Position Analytics</Text>
@@ -331,6 +297,39 @@ export default function ProfileScreen() {
             ))}
           </View>
         )}
+
+        <TouchableOpacity
+          style={[styles.mapButton, { backgroundColor: theme.primary }]}
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+            router.push('/');
+          }}
+        >
+          <MapPin color="#FFFFFF" size={20} />
+          <Text style={styles.mapButtonText}>View My Map</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity style={[styles.friendsButton, { backgroundColor: theme.cardBg }]} onPress={() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+          router.push('/friends');
+        }}>
+          <Users color={theme.primary} size={20} />
+          <Text style={[styles.friendsButtonText, { color: theme.primary }]}>Manage Friends</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.signOutButton}
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+            Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
+              { text: 'Cancel', style: 'cancel' },
+              { text: 'Sign Out', style: 'destructive', onPress: signOut },
+            ]);
+          }}
+        >
+          <LogOut color="#E74C3C" size={20} />
+          <Text style={styles.signOutText}>Sign Out</Text>
+        </TouchableOpacity>
       </ScrollView>
     </SafeAreaView>
   );
