@@ -9,7 +9,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { trpc } from '@/lib/trpc';
 
 export const [AppProvider, useApp] = createContextHook(() => {
-  const { user: authUser, updateProfile: updateAuthProfile } = useAuth();
+  const { user: authUser, updateProfile: updateAuthProfile, isAuthenticated } = useAuth();
   const [isSinglePlayerMode, setIsSinglePlayerMode] = useState(false);
   const [pins, setPins] = useState<Pin[]>([]);
   const [friends, setFriends] = useState<Friend[]>([]);

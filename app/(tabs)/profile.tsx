@@ -3,8 +3,9 @@ import { View, StyleSheet, Text, TouchableOpacity, ScrollView, Image, TextInput,
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
-import { Camera, Edit2, MapPin, Lock, Unlock, Users, Calendar } from 'lucide-react-native';
+import { Camera, Edit2, MapPin, Lock, Unlock, Users, Calendar, LogOut } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
+import { useAuth } from '@/contexts/AuthContext';
 import { router } from 'expo-router';
 
 const positions = [
@@ -17,6 +18,7 @@ const positions = [
 
 export default function ProfileScreen() {
   const { theme, currentUser, updateProfile, pins } = useApp();
+  const { signOut } = useAuth();
   const [isEditing, setIsEditing] = useState(false);
   const [username, setUsername] = useState(currentUser?.username || '');
   const [bio, setBio] = useState(currentUser?.bio || '');
@@ -242,6 +244,20 @@ export default function ProfileScreen() {
         }}>
           <Users color={theme.primary} size={20} />
           <Text style={[styles.friendsButtonText, { color: theme.primary }]}>Manage Friends</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.signOutButton}
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+            Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
+              { text: 'Cancel', style: 'cancel' },
+              { text: 'Sign Out', style: 'destructive', onPress: signOut },
+            ]);
+          }}
+        >
+          <LogOut color="#E74C3C" size={20} />
+          <Text style={styles.signOutText}>Sign Out</Text>
         </TouchableOpacity>
 
 
@@ -534,6 +550,23 @@ const styles = StyleSheet.create({
   friendsButtonText: {
     fontSize: 16,
     fontWeight: '700',
+  },
+  signOutButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    marginHorizontal: 16,
+    marginBottom: 32,
+    paddingVertical: 16,
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderColor: '#E74C3C',
+  },
+  signOutText: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#E74C3C',
   },
 
   positionAnalyticsCard: {
