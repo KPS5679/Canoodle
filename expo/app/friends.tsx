@@ -1,11 +1,11 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { View, StyleSheet, Text, TextInput, TouchableOpacity, ScrollView, Image, Alert, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { Search, UserPlus, Check, X, Trash2, ArrowLeft, UserCheck } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
-import { trpc } from '@/lib/trpc';
+import { searchUsers } from '@/lib/firestore-users';
 
 interface SearchUser {
   id: string;
@@ -40,21 +40,43 @@ export default function FriendsScreen() {
     };
   }, [searchQuery]);
 
-  const excludeIds = [
+  const excludeIds = useMemo(() => [
     currentUser?.id ?? '',
     ...friends.map(f => f.id),
-  ].filter(Boolean);
+  ].filter(Boolean), [currentUser?.id, friends]);
 
-  const searchResults = trpc.users.search.useQuery(
-    { query: debouncedQuery, excludeIds },
-    {
-      enabled: debouncedQuery.length >= 1,
-      staleTime: 10000,
+  const [searchResultsData, setSearchResultsData] = useState<SearchUser[]>([]);
+  const [searchLoading, setSearchLoading] = useState(false);
+
+  useEffect(() => {
+    if (debouncedQuery.length < 1) {
+      setSearchResultsData([]);
+      return;
     }
-  );
+    let cancelled = false;
+    setSearchLoading(true);
+    searchUsers(debouncedQuery, excludeIds)
+      .then((results) => {
+        if (!cancelled) {
+          setSearchResultsData(results);
+        }
+      })
+      .catch((err) => {
+        console.error('Firestore user search error:', err);
+        if (!cancelled) {
+          setSearchResultsData([]);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setSearchLoading(false);
+        }
+      });
+    return () => { cancelled = true; };
+  }, [debouncedQuery, excludeIds]);
 
-  const isSearching = debouncedQuery.length >= 1 && searchResults.isLoading;
-  const results: SearchUser[] = searchResults.data ?? [];
+  const isSearching = debouncedQuery.length >= 1 && searchLoading;
+  const results: SearchUser[] = searchResultsData;
   const showResults = debouncedQuery.length >= 1;
 
   const handleSendRequest = useCallback((userId: string, username: string) => {

@@ -1,22 +1,38 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, StyleSheet, Text, TouchableOpacity, ScrollView, Image, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { ArrowLeft, MapPin, MessageCircle, Lock, UserPlus } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
-import { trpc } from '@/lib/trpc';
+import { getUserProfile } from '@/lib/firestore-users';
 
 export default function UserProfileScreen() {
   const { userId } = useLocalSearchParams<{ userId: string }>();
   const { theme, friends, sendFriendRequest, currentUser } = useApp();
 
-  const userQuery = trpc.users.get.useQuery(
-    { id: userId ?? '' },
-    { enabled: !!userId }
-  );
+  const [fetchedUser, setFetchedUser] = useState<import('@/types').User | null>(null);
+  const [isLoadingUser, setIsLoadingUser] = useState(true);
 
-  const fetchedUser = userQuery.data;
+  useEffect(() => {
+    if (!userId) {
+      setIsLoadingUser(false);
+      return;
+    }
+    let cancelled = false;
+    setIsLoadingUser(true);
+    getUserProfile(userId)
+      .then((profile) => {
+        if (!cancelled) setFetchedUser(profile);
+      })
+      .catch((err) => {
+        console.error('Error fetching user profile from Firestore:', err);
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingUser(false);
+      });
+    return () => { cancelled = true; };
+  }, [userId]);
   const friend = friends.find(f => f.id === userId);
   const isFriend = !!friend;
 
@@ -31,7 +47,7 @@ export default function UserProfileScreen() {
     id: friend.id,
   } : null);
 
-  if (userQuery.isLoading) {
+  if (isLoadingUser) {
     return (
       <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
         <View style={[styles.header, { backgroundColor: theme.cardBg, borderBottomColor: theme.border }]}>

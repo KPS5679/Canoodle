@@ -1,13 +1,10 @@
 import createContextHook from '@nkzw/create-context-hook';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { onAuthStateChanged, signOut as firebaseSignOut, type User as FirebaseUser } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
-import { trpc } from '@/lib/trpc';
+import { saveUserProfile, getUserProfile } from '@/lib/firestore-users';
 import type { User } from '@/types';
-
-const STORAGE_KEY = 'local_user_profile';
 
 function buildUserFromFirebase(firebaseUser: FirebaseUser): User {
   return {
@@ -39,38 +36,32 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
   }, []);
 
   const userQuery = useQuery({
-    queryKey: ['localUser', firebaseUser?.uid],
+    queryKey: ['firestoreUser', firebaseUser?.uid],
     queryFn: async () => {
       if (!firebaseUser) return null;
       try {
-        const stored = await AsyncStorage.getItem(`${STORAGE_KEY}_${firebaseUser.uid}`);
-        if (stored) {
-          const parsed = JSON.parse(stored) as User;
-          console.log('Loaded local user profile:', parsed.username);
-          return parsed;
+        const firestoreProfile = await getUserProfile(firebaseUser.uid);
+        if (firestoreProfile) {
+          console.log('Loaded user profile from Firestore:', firestoreProfile.username);
+          return firestoreProfile;
         }
         const newUser = buildUserFromFirebase(firebaseUser);
-        console.log('Created new user profile from Firebase:', newUser.username);
-        await AsyncStorage.setItem(`${STORAGE_KEY}_${firebaseUser.uid}`, JSON.stringify(newUser));
+        console.log('No Firestore profile found, creating new one for:', newUser.username);
+        await saveUserProfile(newUser);
         return newUser;
       } catch (error) {
-        console.error('Error loading local user profile:', error);
+        console.error('Error loading Firestore user profile:', error);
         return buildUserFromFirebase(firebaseUser);
       }
     },
     enabled: !!firebaseUser,
-    staleTime: Infinity,
+    staleTime: 30000,
     gcTime: Infinity,
   });
-
-  const upsertUserMutation = trpc.users.upsert.useMutation();
 
   useEffect(() => {
     if (userQuery.data) {
       setUser(userQuery.data);
-      upsertUserMutation.mutate(userQuery.data, {
-        onError: (err) => console.log('Failed to sync user to backend:', err),
-      });
     }
   }, [userQuery.data]);
 
@@ -84,14 +75,15 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
     mutationFn: async (updates: Partial<User>) => {
       if (!user || !firebaseUser) throw new Error('No user');
       const updated = { ...user, ...updates };
-      await AsyncStorage.setItem(`${STORAGE_KEY}_${firebaseUser.uid}`, JSON.stringify(updated));
+      await saveUserProfile(updated);
       return updated;
     },
     onSuccess: (updated) => {
       setUser(updated);
-      upsertUserMutation.mutate(updated, {
-        onError: (err) => console.log('Failed to sync profile update:', err),
-      });
+      console.log('Profile updated in Firestore successfully');
+    },
+    onError: (err) => {
+      console.error('Failed to update profile in Firestore:', err);
     },
   });
 
@@ -117,7 +109,7 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
     signOutMutation.mutate();
   }, [signOutMutation]);
 
-  return {
+  return useMemo(() => ({
     user,
     firebaseUser,
     isAuthReady,
@@ -125,5 +117,5 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
     isLoading: userQuery.isLoading || !isAuthReady,
     updateProfile,
     signOut,
-  };
+  }), [user, firebaseUser, isAuthReady, userQuery.isLoading, updateProfile, signOut]);
 });
