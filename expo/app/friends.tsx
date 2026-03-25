@@ -58,20 +58,20 @@ export default function FriendsScreen() {
   const showResults = debouncedQuery.length >= 1;
 
   const handleSendRequest = useCallback((userId: string, username: string) => {
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     sendFriendRequest(userId, username);
     setSentRequests(prev => new Set(prev).add(userId));
     Alert.alert('Request Sent', `Friend request sent to ${username}`);
   }, [sendFriendRequest]);
 
   const handleAccept = useCallback((requestId: string) => {
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     acceptFriendRequest(requestId);
     Alert.alert('Success', 'Friend request accepted');
   }, [acceptFriendRequest]);
 
   const handleReject = useCallback((requestId: string) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     rejectFriendRequest(requestId);
   }, [rejectFriendRequest]);
 
@@ -97,7 +97,7 @@ export default function FriendsScreen() {
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
       <View style={[styles.header, { backgroundColor: theme.cardBg, borderBottomColor: theme.border }]}>
         <TouchableOpacity onPress={() => {
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
           router.back();
         }}>
           <ArrowLeft color={theme.primary} size={24} />
@@ -145,7 +145,7 @@ export default function FriendsScreen() {
                       key={user.id}
                       style={[styles.searchResultItem, { borderBottomColor: theme.border }]}
                       onPress={() => {
-                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                         router.push(`/user/${user.id}` as any);
                       }}
                       activeOpacity={0.7}
@@ -204,7 +204,7 @@ export default function FriendsScreen() {
         <TouchableOpacity
           style={[styles.tab, activeTab === 'friends' && { borderBottomColor: theme.primary, borderBottomWidth: 3 }]}
           onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
             setActiveTab('friends');
           }}
         >
@@ -215,7 +215,7 @@ export default function FriendsScreen() {
         <TouchableOpacity
           style={[styles.tab, activeTab === 'requests' && { borderBottomColor: theme.primary, borderBottomWidth: 3 }]}
           onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
             setActiveTab('requests');
           }}
         >

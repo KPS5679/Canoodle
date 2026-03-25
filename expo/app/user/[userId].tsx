@@ -86,7 +86,7 @@ export default function UserProfileScreen() {
 
   const handleAddFriend = () => {
     if (!userId || !displayUser.username) return;
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     sendFriendRequest(userId, displayUser.username);
   };
 
