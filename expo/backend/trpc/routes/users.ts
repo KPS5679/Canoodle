@@ -57,4 +57,26 @@ export const usersRouter = createTRPCRouter({
   list: publicProcedure.query(() => {
     return users;
   }),
+
+  search: publicProcedure
+    .input(z.object({ query: z.string(), excludeIds: z.array(z.string()).optional() }))
+    .query(({ input }) => {
+      const q = input.query.toLowerCase().trim();
+      if (!q) return [];
+      const excludeSet = new Set(input.excludeIds ?? []);
+      return users
+        .filter(
+          (u) =>
+            !excludeSet.has(u.id) &&
+            (u.username.toLowerCase().includes(q) ||
+              u.email.toLowerCase().includes(q))
+        )
+        .slice(0, 20)
+        .map((u) => ({
+          id: u.id,
+          username: u.username,
+          profileImage: u.profileImage,
+          bio: u.bio,
+        }));
+    }),
 });

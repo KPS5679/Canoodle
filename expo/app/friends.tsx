@@ -1,49 +1,81 @@
-import React, { useState } from 'react';
-import { View, StyleSheet, Text, TextInput, TouchableOpacity, ScrollView, Image, Alert } from 'react-native';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { View, StyleSheet, Text, TextInput, TouchableOpacity, ScrollView, Image, Alert, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { Search, UserPlus, Check, X, Trash2, ArrowLeft } from 'lucide-react-native';
+import { Search, UserPlus, Check, X, Trash2, ArrowLeft, UserCheck } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
+import { trpc } from '@/lib/trpc';
+
+interface SearchUser {
+  id: string;
+  username: string;
+  profileImage: string | null;
+  bio: string;
+}
 
 export default function FriendsScreen() {
   const { theme, friends, friendRequests, acceptFriendRequest, rejectFriendRequest, removeFriend, sendFriendRequest, currentUser } = useApp();
   const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
   const [activeTab, setActiveTab] = useState<'friends' | 'requests'>('friends');
+  const [sentRequests, setSentRequests] = useState<Set<string>>(new Set());
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const mockUsers = [
-    { id: 'user-1', username: 'sarah_jones', profileImage: null },
-    { id: 'user-2', username: 'mike_wilson', profileImage: null },
-    { id: 'user-3', username: 'emma_davis', profileImage: null },
-    { id: 'user-4', username: 'alex_brown', profileImage: null },
-  ];
+  useEffect(() => {
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+    }
+    if (searchQuery.trim().length === 0) {
+      setDebouncedQuery('');
+      return;
+    }
+    debounceTimerRef.current = setTimeout(() => {
+      setDebouncedQuery(searchQuery.trim());
+    }, 400);
+    return () => {
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+      }
+    };
+  }, [searchQuery]);
 
-  const searchResults = mockUsers.filter(
-    user => 
-      user.username?.toLowerCase().includes(searchQuery.toLowerCase()) &&
-      user.id !== currentUser?.id &&
-      !friends.some(f => f.id === user.id)
+  const excludeIds = [
+    currentUser?.id ?? '',
+    ...friends.map(f => f.id),
+  ].filter(Boolean);
+
+  const searchResults = trpc.users.search.useQuery(
+    { query: debouncedQuery, excludeIds },
+    {
+      enabled: debouncedQuery.length >= 1,
+      staleTime: 10000,
+    }
   );
 
-  const handleSendRequest = (userId: string, username: string) => {
+  const isSearching = debouncedQuery.length >= 1 && searchResults.isLoading;
+  const results: SearchUser[] = searchResults.data ?? [];
+  const showResults = debouncedQuery.length >= 1;
+
+  const handleSendRequest = useCallback((userId: string, username: string) => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     sendFriendRequest(userId, username);
-    Alert.alert('Success', `Friend request sent to ${username}`);
-    setSearchQuery('');
-  };
+    setSentRequests(prev => new Set(prev).add(userId));
+    Alert.alert('Request Sent', `Friend request sent to ${username}`);
+  }, [sendFriendRequest]);
 
-  const handleAccept = (requestId: string) => {
+  const handleAccept = useCallback((requestId: string) => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     acceptFriendRequest(requestId);
     Alert.alert('Success', 'Friend request accepted');
-  };
+  }, [acceptFriendRequest]);
 
-  const handleReject = (requestId: string) => {
+  const handleReject = useCallback((requestId: string) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     rejectFriendRequest(requestId);
-  };
+  }, [rejectFriendRequest]);
 
-  const handleRemove = (friendId: string, username: string) => {
+  const handleRemove = useCallback((friendId: string, username: string) => {
     Alert.alert(
       'Remove Friend',
       `Are you sure you want to remove ${username}?`,
@@ -52,9 +84,14 @@ export default function FriendsScreen() {
         { text: 'Remove', style: 'destructive', onPress: () => removeFriend(friendId) },
       ]
     );
-  };
+  }, [removeFriend]);
 
   const pendingRequests = friendRequests.filter(r => r.status === 'pending');
+
+  const handleClearSearch = useCallback(() => {
+    setSearchQuery('');
+    setDebouncedQuery('');
+  }, []);
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
@@ -74,37 +111,92 @@ export default function FriendsScreen() {
           <Search color={theme.textSecondary} size={20} />
           <TextInput
             style={[styles.searchInput, { color: theme.text }]}
-            placeholder="Search username..."
+            placeholder="Search for users..."
             placeholderTextColor={theme.textSecondary}
             value={searchQuery}
             onChangeText={setSearchQuery}
+            autoCapitalize="none"
+            autoCorrect={false}
+            returnKeyType="search"
+            testID="user-search-input"
           />
+          {searchQuery.length > 0 && (
+            <TouchableOpacity onPress={handleClearSearch} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+              <X color={theme.textSecondary} size={18} />
+            </TouchableOpacity>
+          )}
         </View>
-        {searchQuery.length > 0 && searchResults.length > 0 && (
-          <ScrollView style={styles.searchResults} showsVerticalScrollIndicator={false}>
-            {searchResults.map(user => (
-              <View key={user.id} style={[styles.searchResultItem, { borderBottomColor: theme.border }]}>
-                <View style={styles.searchResultLeft}>
-                  <View style={[styles.avatar, { backgroundColor: theme.secondary }]}>
-                    {user.profileImage ? (
-                      <Image source={{ uri: user.profileImage }} style={styles.avatarImage} />
-                    ) : (
-                      <Text style={[styles.avatarText, { color: theme.primary }]}>
-                        {user.username[0].toUpperCase()}
-                      </Text>
-                    )}
-                  </View>
-                  <Text style={[styles.username, { color: theme.text }]}>{user.username}</Text>
-                </View>
-                <TouchableOpacity
-                  style={[styles.addButton, { backgroundColor: theme.primary }]}
-                  onPress={() => handleSendRequest(user.id, user.username)}
-                >
-                  <UserPlus color="#FFFFFF" size={18} />
-                </TouchableOpacity>
+
+        {showResults && (
+          <View style={styles.searchResultsContainer}>
+            {isSearching ? (
+              <View style={styles.searchLoadingContainer}>
+                <ActivityIndicator size="small" color={theme.primary} />
+                <Text style={[styles.searchLoadingText, { color: theme.textSecondary }]}>
+                  Searching users...
+                </Text>
               </View>
-            ))}
-          </ScrollView>
+            ) : results.length > 0 ? (
+              <ScrollView style={styles.searchResults} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+                {results.map(user => {
+                  const alreadySent = sentRequests.has(user.id);
+                  return (
+                    <TouchableOpacity
+                      key={user.id}
+                      style={[styles.searchResultItem, { borderBottomColor: theme.border }]}
+                      onPress={() => {
+                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                        router.push(`/user/${user.id}` as any);
+                      }}
+                      activeOpacity={0.7}
+                    >
+                      <View style={styles.searchResultLeft}>
+                        <View style={[styles.avatar, { backgroundColor: theme.secondary }]}>
+                          {user.profileImage ? (
+                            <Image source={{ uri: user.profileImage }} style={styles.avatarImage} />
+                          ) : (
+                            <Text style={[styles.avatarText, { color: theme.primary }]}>
+                              {user.username[0].toUpperCase()}
+                            </Text>
+                          )}
+                        </View>
+                        <View style={styles.searchResultInfo}>
+                          <Text style={[styles.username, { color: theme.text }]}>{user.username}</Text>
+                          {user.bio ? (
+                            <Text style={[styles.userBio, { color: theme.textSecondary }]} numberOfLines={1}>
+                              {user.bio}
+                            </Text>
+                          ) : null}
+                        </View>
+                      </View>
+                      {alreadySent ? (
+                        <View style={[styles.sentButton, { backgroundColor: theme.background }]}>
+                          <UserCheck color={theme.textSecondary} size={18} />
+                        </View>
+                      ) : (
+                        <TouchableOpacity
+                          style={[styles.addButton, { backgroundColor: theme.primary }]}
+                          onPress={(e) => {
+                            e.stopPropagation();
+                            handleSendRequest(user.id, user.username);
+                          }}
+                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        >
+                          <UserPlus color="#FFFFFF" size={18} />
+                        </TouchableOpacity>
+                      )}
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            ) : (
+              <View style={styles.noResultsContainer}>
+                <Text style={[styles.noResultsText, { color: theme.textSecondary }]}>
+                  No users found matching "{debouncedQuery}"
+                </Text>
+              </View>
+            )}
+          </View>
         )}
       </View>
 
@@ -227,7 +319,7 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontSize: 20,
-    fontWeight: '800',
+    fontWeight: '800' as const,
   },
   searchContainer: {
     padding: 16,
@@ -245,9 +337,22 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 15,
   },
-  searchResults: {
-    maxHeight: 200,
+  searchResultsContainer: {
     marginTop: 8,
+  },
+  searchLoadingContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    paddingVertical: 20,
+  },
+  searchLoadingText: {
+    fontSize: 14,
+    fontWeight: '500' as const,
+  },
+  searchResults: {
+    maxHeight: 280,
   },
   searchResultItem: {
     flexDirection: 'row',
@@ -260,6 +365,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
+    flex: 1,
+  },
+  searchResultInfo: {
     flex: 1,
   },
   avatar: {
@@ -276,11 +384,15 @@ const styles = StyleSheet.create({
   },
   avatarText: {
     fontSize: 18,
-    fontWeight: '700',
+    fontWeight: '700' as const,
   },
   username: {
     fontSize: 16,
-    fontWeight: '600',
+    fontWeight: '600' as const,
+  },
+  userBio: {
+    fontSize: 13,
+    marginTop: 2,
   },
   addButton: {
     width: 36,
@@ -288,6 +400,22 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  sentButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  noResultsContainer: {
+    paddingVertical: 20,
+    alignItems: 'center',
+  },
+  noResultsText: {
+    fontSize: 14,
+    fontWeight: '500' as const,
+    textAlign: 'center',
   },
   tabs: {
     flexDirection: 'row',
@@ -300,7 +428,7 @@ const styles = StyleSheet.create({
   },
   tabText: {
     fontSize: 15,
-    fontWeight: '700',
+    fontWeight: '700' as const,
   },
   content: {
     flex: 1,
@@ -312,7 +440,7 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     fontSize: 16,
-    fontWeight: '600',
+    fontWeight: '600' as const,
     textAlign: 'center',
   },
   listItem: {
@@ -348,11 +476,11 @@ const styles = StyleSheet.create({
   },
   listAvatarText: {
     fontSize: 20,
-    fontWeight: '700',
+    fontWeight: '700' as const,
   },
   listUsername: {
     fontSize: 17,
-    fontWeight: '600',
+    fontWeight: '600' as const,
   },
   removeButton: {
     width: 36,

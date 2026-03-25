@@ -1,22 +1,62 @@
 import React from 'react';
-import { View, StyleSheet, Text, TouchableOpacity, ScrollView, Image } from 'react-native';
+import { View, StyleSheet, Text, TouchableOpacity, ScrollView, Image, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ArrowLeft, MapPin, MessageCircle, Lock } from 'lucide-react-native';
+import * as Haptics from 'expo-haptics';
+import { ArrowLeft, MapPin, MessageCircle, Lock, UserPlus } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
+import { trpc } from '@/lib/trpc';
 
 export default function UserProfileScreen() {
   const { userId } = useLocalSearchParams<{ userId: string }>();
-  const { theme, friends } = useApp();
+  const { theme, friends, sendFriendRequest, currentUser } = useApp();
 
+  const userQuery = trpc.users.get.useQuery(
+    { id: userId ?? '' },
+    { enabled: !!userId }
+  );
+
+  const fetchedUser = userQuery.data;
   const friend = friends.find(f => f.id === userId);
-  if (!friend) {
+  const isFriend = !!friend;
+
+  const displayUser = fetchedUser ?? (friend ? {
+    ...friend,
+    bio: '',
+    shagsCount: 0,
+    singlePlayerCount: 0,
+    starRatings: { one: 0, two: 0, three: 0, four: 0, five: 0 },
+    isPrivate: false,
+    email: '',
+    id: friend.id,
+  } : null);
+
+  if (userQuery.isLoading) {
     return (
       <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
         <View style={[styles.header, { backgroundColor: theme.cardBg, borderBottomColor: theme.border }]}>
           <TouchableOpacity onPress={() => router.back()}>
             <ArrowLeft color={theme.primary} size={24} />
           </TouchableOpacity>
+          <Text style={[styles.headerTitle, { color: theme.primary }]}>Profile</Text>
+          <View style={{ width: 24 }} />
+        </View>
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color={theme.primary} />
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (!displayUser) {
+    return (
+      <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
+        <View style={[styles.header, { backgroundColor: theme.cardBg, borderBottomColor: theme.border }]}>
+          <TouchableOpacity onPress={() => router.back()}>
+            <ArrowLeft color={theme.primary} size={24} />
+          </TouchableOpacity>
+          <Text style={[styles.headerTitle, { color: theme.primary }]}>Profile</Text>
+          <View style={{ width: 24 }} />
         </View>
         <View style={styles.errorContainer}>
           <Text style={[styles.errorText, { color: theme.textSecondary }]}>User not found</Text>
@@ -25,17 +65,8 @@ export default function UserProfileScreen() {
     );
   }
 
-  const mockUser = {
-    ...friend,
-    bio: 'Living life to the fullest!',
-    shagsCount: 12,
-    singlePlayerCount: 8,
-    starRatings: { one: 1, two: 2, three: 4, four: 8, five: 5 },
-    isPrivate: false,
-  };
-
-  const totalExperiences = mockUser.shagsCount + mockUser.singlePlayerCount;
-  const totalRatings = mockUser.starRatings.one + mockUser.starRatings.two + mockUser.starRatings.three + mockUser.starRatings.four + mockUser.starRatings.five;
+  const totalExperiences = displayUser.shagsCount + displayUser.singlePlayerCount;
+  const totalRatings = displayUser.starRatings.one + displayUser.starRatings.two + displayUser.starRatings.three + displayUser.starRatings.four + displayUser.starRatings.five;
 
   const getStarPercentage = (count: number) => {
     if (totalRatings === 0) return 0;
@@ -43,7 +74,7 @@ export default function UserProfileScreen() {
   };
 
   const handleViewMap = () => {
-    if (mockUser.isPrivate && !friends.some(f => f.id === userId)) {
+    if (displayUser.isPrivate && !isFriend) {
       return;
     }
     router.push(`/user-map/${userId}` as any);
@@ -52,6 +83,14 @@ export default function UserProfileScreen() {
   const handleMessage = () => {
     router.push(`/messages/${userId}` as any);
   };
+
+  const handleAddFriend = () => {
+    if (!userId || !displayUser.username) return;
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    sendFriendRequest(userId, displayUser.username);
+  };
+
+  const isOwnProfile = currentUser?.id === userId;
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
@@ -66,19 +105,19 @@ export default function UserProfileScreen() {
       <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
         <View style={[styles.profileCard, { backgroundColor: theme.cardBg }]}>
           <View style={[styles.avatar, { backgroundColor: theme.secondary }]}>
-            {mockUser.profileImage ? (
-              <Image source={{ uri: mockUser.profileImage }} style={styles.avatarImage} />
+            {displayUser.profileImage ? (
+              <Image source={{ uri: displayUser.profileImage }} style={styles.avatarImage} />
             ) : (
               <Text style={[styles.avatarText, { color: theme.primary }]}>
-                {mockUser.username[0].toUpperCase()}
+                {displayUser.username[0].toUpperCase()}
               </Text>
             )}
           </View>
-          <Text style={[styles.username, { color: theme.text }]}>{mockUser.username}</Text>
-          {mockUser.bio && (
-            <Text style={[styles.bio, { color: theme.textSecondary }]}>{mockUser.bio}</Text>
-          )}
-          {mockUser.isPrivate && !friends.some(f => f.id === userId) && (
+          <Text style={[styles.username, { color: theme.text }]}>{displayUser.username}</Text>
+          {displayUser.bio ? (
+            <Text style={[styles.bio, { color: theme.textSecondary }]}>{displayUser.bio}</Text>
+          ) : null}
+          {displayUser.isPrivate && !isFriend && (
             <View style={[styles.privateBadge, { backgroundColor: theme.background }]}>
               <Lock color={theme.textSecondary} size={16} />
               <Text style={[styles.privateText, { color: theme.textSecondary }]}>Private Profile</Text>
@@ -94,22 +133,22 @@ export default function UserProfileScreen() {
               <Text style={[styles.statLabel, { color: theme.textSecondary }]}>Total</Text>
             </View>
             <View style={[styles.statItem, { backgroundColor: theme.background }]}>
-              <Text style={[styles.statValue, { color: theme.primary }]}>{mockUser.shagsCount}</Text>
+              <Text style={[styles.statValue, { color: theme.primary }]}>{displayUser.shagsCount}</Text>
               <Text style={[styles.statLabel, { color: theme.textSecondary }]}>Shags</Text>
             </View>
             <View style={[styles.statItem, { backgroundColor: theme.background }]}>
-              <Text style={[styles.statValue, { color: theme.primary }]}>{mockUser.singlePlayerCount}</Text>
+              <Text style={[styles.statValue, { color: theme.primary }]}>{displayUser.singlePlayerCount}</Text>
               <Text style={[styles.statLabel, { color: theme.textSecondary }]}>Single Player</Text>
             </View>
           </View>
 
-          {!mockUser.isPrivate || friends.some(f => f.id === userId) ? (
+          {!displayUser.isPrivate || isFriend ? (
             <View style={styles.ratingsContainer}>
               <Text style={[styles.ratingsTitle, { color: theme.text }]}>Star Ratings</Text>
               {[5, 4, 3, 2, 1].map((stars) => {
                 const keys = ['one', 'two', 'three', 'four', 'five'] as const;
                 const key = keys[stars - 1];
-                const count = mockUser.starRatings[key] || 0;
+                const count = displayUser.starRatings[key] || 0;
                 const percentage = getStarPercentage(count);
                 return (
                   <View key={stars} style={styles.ratingRow}>
@@ -132,24 +171,36 @@ export default function UserProfileScreen() {
         </View>
 
         <View style={styles.actions}>
+          {!isOwnProfile && !isFriend && (
+            <TouchableOpacity
+              style={[styles.actionButton, { backgroundColor: theme.primary }]}
+              onPress={handleAddFriend}
+            >
+              <UserPlus color="#FFFFFF" size={20} />
+              <Text style={styles.actionButtonText}>Add Friend</Text>
+            </TouchableOpacity>
+          )}
+
           <TouchableOpacity
-            style={[styles.actionButton, { backgroundColor: theme.primary }]}
+            style={[styles.actionButton, { backgroundColor: isFriend || !displayUser.isPrivate ? theme.primary : theme.border }]}
             onPress={handleViewMap}
-            disabled={mockUser.isPrivate && !friends.some(f => f.id === userId)}
+            disabled={displayUser.isPrivate && !isFriend}
           >
             <MapPin color="#FFFFFF" size={20} />
             <Text style={styles.actionButtonText}>
-              {mockUser.isPrivate && !friends.some(f => f.id === userId) ? 'Map Locked' : 'View Map'}
+              {displayUser.isPrivate && !isFriend ? 'Map Locked' : 'View Map'}
             </Text>
           </TouchableOpacity>
 
-          <TouchableOpacity
-            style={[styles.actionButton, { backgroundColor: theme.cardBg }]}
-            onPress={handleMessage}
-          >
-            <MessageCircle color={theme.primary} size={20} />
-            <Text style={[styles.actionButtonTextAlt, { color: theme.primary }]}>Message</Text>
-          </TouchableOpacity>
+          {!isOwnProfile && (
+            <TouchableOpacity
+              style={[styles.actionButton, { backgroundColor: theme.cardBg }]}
+              onPress={handleMessage}
+            >
+              <MessageCircle color={theme.primary} size={20} />
+              <Text style={[styles.actionButtonTextAlt, { color: theme.primary }]}>Message</Text>
+            </TouchableOpacity>
+          )}
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -170,10 +221,15 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontSize: 20,
-    fontWeight: '800',
+    fontWeight: '800' as const,
   },
   content: {
     flex: 1,
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   errorContainer: {
     flex: 1,
@@ -182,7 +238,7 @@ const styles = StyleSheet.create({
   },
   errorText: {
     fontSize: 16,
-    fontWeight: '600',
+    fontWeight: '600' as const,
   },
   profileCard: {
     margin: 16,
@@ -210,11 +266,11 @@ const styles = StyleSheet.create({
   },
   avatarText: {
     fontSize: 40,
-    fontWeight: '700',
+    fontWeight: '700' as const,
   },
   username: {
     fontSize: 24,
-    fontWeight: '800',
+    fontWeight: '800' as const,
     marginBottom: 8,
   },
   bio: {
@@ -233,7 +289,7 @@ const styles = StyleSheet.create({
   },
   privateText: {
     fontSize: 14,
-    fontWeight: '600',
+    fontWeight: '600' as const,
   },
   statsCard: {
     marginHorizontal: 16,
@@ -248,7 +304,7 @@ const styles = StyleSheet.create({
   },
   statsTitle: {
     fontSize: 20,
-    fontWeight: '800',
+    fontWeight: '800' as const,
     marginBottom: 16,
   },
   statsGrid: {
@@ -264,19 +320,19 @@ const styles = StyleSheet.create({
   },
   statValue: {
     fontSize: 28,
-    fontWeight: '800',
+    fontWeight: '800' as const,
     marginBottom: 4,
   },
   statLabel: {
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '600' as const,
   },
   ratingsContainer: {
     gap: 12,
   },
   ratingsTitle: {
     fontSize: 16,
-    fontWeight: '700',
+    fontWeight: '700' as const,
     marginBottom: 8,
   },
   ratingRow: {
@@ -300,7 +356,7 @@ const styles = StyleSheet.create({
   },
   ratingPercentage: {
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '600' as const,
     width: 40,
     textAlign: 'right',
   },
@@ -320,10 +376,10 @@ const styles = StyleSheet.create({
   actionButtonText: {
     color: '#FFFFFF',
     fontSize: 16,
-    fontWeight: '700',
+    fontWeight: '700' as const,
   },
   actionButtonTextAlt: {
     fontSize: 16,
-    fontWeight: '700',
+    fontWeight: '700' as const,
   },
 });
