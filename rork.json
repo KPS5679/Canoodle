@@ -4,12 +4,6 @@
       "name": "Expo",
       "path": "expo",
       "framework": "react-native"
-    },
-    {
-      "name": "ShagMaps",
-      "path": "ios",
-      "framework": "swift"
     }
-  ],
-  "$schema": "https://rork.com/schema/rork.json"
+  ]
 }
