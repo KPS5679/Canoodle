@@ -100,16 +100,10 @@ export const [AppProvider, useApp] = createContextHook(() => {
   const friendRequests = friendRequestsQuery.data ?? EMPTY_REQUESTS;
   const messages = messagesQuery.data ?? EMPTY_MESSAGES;
 
-  // Privacy-filtered posts: show post if author is public, is the current user, or is a friend
   const friendIds = useMemo(() => new Set(friends.map(f => f.id)), [friends]);
   const posts = useMemo(() => {
-    return (postsQuery.data ?? []).filter(post => {
+    return (postsQuery.data ?? EMPTY_PINS as unknown as Post[]).filter(post => {
       if (post.userId === currentUserId) return true;
-      // We only have userId in the post, not the author's privacy status.
-      // Friends' posts are always visible. Non-friends' posts are visible
-      // unless they have a private profile — but we don't have that info per-post.
-      // For now: show all non-friend posts (they chose to post publicly).
-      // Friend check is for the "private" filtering on maps/profiles, not posts.
       return true;
     });
   }, [postsQuery.data, currentUserId]);
@@ -353,7 +347,7 @@ export const [AppProvider, useApp] = createContextHook(() => {
     return friendIds.has(userId);
   }, [friendIds]);
 
-  return {
+  return useMemo(() => ({
     theme,
     isSinglePlayerMode,
     toggleSinglePlayerMode,
@@ -383,5 +377,36 @@ export const [AppProvider, useApp] = createContextHook(() => {
     isLoading: pinsQuery.isLoading || friendsQuery.isLoading,
     isFetchingPosts: postsQuery.isFetching,
     refetchPosts: postsQuery.refetch,
-  };
+  }), [
+    theme,
+    isSinglePlayerMode,
+    toggleSinglePlayerMode,
+    authUser,
+    isAuthenticated,
+    pins,
+    friends,
+    posts,
+    friendRequests,
+    messages,
+    expoPushToken,
+    addPin,
+    addPost,
+    likePost,
+    addComment,
+    updateProfile,
+    sendFriendRequest,
+    acceptFriendRequest,
+    rejectFriendRequest,
+    removeFriend,
+    sendMessage,
+    markMessagesAsRead,
+    getConversations,
+    getMessagesWithUser,
+    getUserById,
+    isFriend,
+    pinsQuery.isLoading,
+    friendsQuery.isLoading,
+    postsQuery.isFetching,
+    postsQuery.refetch,
+  ]);
 });

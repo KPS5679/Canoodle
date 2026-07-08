@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
 import { Platform } from 'react-native';
@@ -61,7 +61,7 @@ export function useNotifications() {
     };
   }, []);
 
-  const schedulePushNotification = async (
+  const schedulePushNotification = useCallback(async (
     title: string,
     body: string,
     data?: Record<string, any>
@@ -76,47 +76,47 @@ export function useNotifications() {
       },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 1 },
     });
-  };
+  }, []);
 
-  const sendMessageNotification = async (fromUsername: string, userId: string) => {
-    await schedulePushNotification(
+  const sendMessageNotification = useCallback((fromUsername: string, _userId: string) => {
+    void schedulePushNotification(
       `New message from ${fromUsername}`,
       'Tap to view',
-      { type: 'message', userId }
+      { type: 'message', userId: _userId }
     );
-  };
+  }, [schedulePushNotification]);
 
-  const sendFriendRequestNotification = async (fromUsername: string) => {
-    await schedulePushNotification(
+  const sendFriendRequestNotification = useCallback((fromUsername: string) => {
+    void schedulePushNotification(
       'New Friend Request',
       `${fromUsername} wants to be your friend`,
       { type: 'friendRequest' }
     );
-  };
+  }, [schedulePushNotification]);
 
-  const sendFriendAcceptedNotification = async (username: string) => {
-    await schedulePushNotification(
+  const sendFriendAcceptedNotification = useCallback((username: string) => {
+    void schedulePushNotification(
       'Friend Request Accepted',
       `${username} accepted your friend request`,
       { type: 'friendRequest' }
     );
-  };
+  }, [schedulePushNotification]);
 
-  const sendPostLikeNotification = async (username: string, postId: string) => {
-    await schedulePushNotification(
+  const sendPostLikeNotification = useCallback((username: string, postId: string) => {
+    void schedulePushNotification(
       'New Like',
       `${username} liked your post`,
       { type: 'post', postId }
     );
-  };
+  }, [schedulePushNotification]);
 
-  const sendPostCommentNotification = async (username: string, postId: string) => {
-    await schedulePushNotification(
+  const sendPostCommentNotification = useCallback((username: string, postId: string) => {
+    void schedulePushNotification(
       'New Comment',
       `${username} commented on your post`,
       { type: 'post', postId }
     );
-  };
+  }, [schedulePushNotification]);
 
   return {
     expoPushToken,
