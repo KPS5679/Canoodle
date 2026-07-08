@@ -2,7 +2,6 @@ import { initializeApp, getApps } from 'firebase/app';
 import { getAuth, initializeAuth, type Auth } from 'firebase/auth';
 // @ts-ignore - getReactNativePersistence exists at runtime in React Native
 import { getReactNativePersistence } from 'firebase/auth';
-import { getFirestore } from 'firebase/firestore';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 
@@ -31,6 +30,4 @@ if (Platform.OS === 'web') {
   }
 }
 
-const db = getFirestore(app);
-
-export { app, auth, db };
+export { app, auth };

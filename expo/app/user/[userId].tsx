@@ -5,7 +5,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { ArrowLeft, MapPin, MessageCircle, Lock, UserPlus } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
-import { getUserProfile } from '@/lib/firestore-users';
+import { getUserProfile } from '@/lib/supabase-users';
 
 export default function UserProfileScreen() {
   const { userId } = useLocalSearchParams<{ userId: string }>();
@@ -26,7 +26,7 @@ export default function UserProfileScreen() {
         if (!cancelled) setFetchedUser(profile);
       })
       .catch((err) => {
-        console.error('Error fetching user profile from Firestore:', err);
+        console.error('Error fetching user profile from Supabase:', err);
       })
       .finally(() => {
         if (!cancelled) setIsLoadingUser(false);

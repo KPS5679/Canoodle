@@ -5,7 +5,7 @@ import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { Search, UserPlus, Check, X, Trash2, ArrowLeft, UserCheck } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
-import { searchUsers } from '@/lib/firestore-users';
+import { searchUsers } from '@/lib/supabase-users';
 
 interface SearchUser {
   id: string;

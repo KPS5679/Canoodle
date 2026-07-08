@@ -3,7 +3,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { onAuthStateChanged, signOut as firebaseSignOut, type User as FirebaseUser } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
-import { saveUserProfile, getUserProfile } from '@/lib/firestore-users';
+import { saveUserProfile, getUserProfile } from '@/lib/supabase-users';
 import type { User } from '@/types';
 
 function buildUserFromFirebase(firebaseUser: FirebaseUser): User {
@@ -36,21 +36,21 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
   }, []);
 
   const userQuery = useQuery({
-    queryKey: ['firestoreUser', firebaseUser?.uid],
+    queryKey: ['supabaseUser', firebaseUser?.uid],
     queryFn: async () => {
       if (!firebaseUser) return null;
       try {
-        const firestoreProfile = await getUserProfile(firebaseUser.uid);
-        if (firestoreProfile) {
-          console.log('Loaded user profile from Firestore:', firestoreProfile.username);
-          return firestoreProfile;
+        const profile = await getUserProfile(firebaseUser.uid);
+        if (profile) {
+          console.log('Loaded user profile from Supabase:', profile.username);
+          return profile;
         }
         const newUser = buildUserFromFirebase(firebaseUser);
-        console.log('No Firestore profile found, creating new one for:', newUser.username);
+        console.log('No Supabase profile found, creating new one for:', newUser.username);
         await saveUserProfile(newUser);
         return newUser;
       } catch (error) {
-        console.error('Error loading Firestore user profile:', error);
+        console.error('Error loading Supabase user profile:', error);
         return buildUserFromFirebase(firebaseUser);
       }
     },
@@ -80,10 +80,10 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
     },
     onSuccess: (updated) => {
       setUser(updated);
-      console.log('Profile updated in Firestore successfully');
+      console.log('Profile updated in Supabase successfully');
     },
     onError: (err) => {
-      console.error('Failed to update profile in Firestore:', err);
+      console.error('Failed to update profile in Supabase:', err);
     },
   });
 
