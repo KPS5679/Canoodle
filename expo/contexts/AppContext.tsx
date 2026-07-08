@@ -1,21 +1,36 @@
 import createContextHook from '@nkzw/create-context-hook';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useQuery, useMutation } from '@tanstack/react-query';
-import { useState, useEffect } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useState, useMemo, useCallback } from 'react';
 import type { User, Pin, Friend, Post, FriendRequest, Message, Conversation, Comment } from '@/types';
 import { pinkTheme, blueTheme } from '@/constants/colors';
 import { useNotifications } from '@/hooks/useNotifications';
 import { useAuth } from '@/contexts/AuthContext';
-import { trpc } from '@/lib/trpc';
+import {
+  fetchPinsForUser,
+  createPin as createPinDb,
+  fetchAllPosts,
+  createPost as createPostDb,
+  togglePostLike as togglePostLikeDb,
+  addPostComment as addPostCommentDb,
+  fetchFriends,
+  addFriendship,
+  removeFriendship as removeFriendshipDb,
+  sendFriendRequestDb,
+  fetchPendingRequests,
+  acceptFriendRequestDb,
+  rejectFriendRequestDb,
+  hasPendingRequest,
+  fetchConversation,
+  sendMessageDb,
+  markMessagesAsReadDb,
+  fetchAllMessagesForUser,
+  buildConversations,
+} from '@/lib/supabase-data';
 
 export const [AppProvider, useApp] = createContextHook(() => {
   const { user: authUser, updateProfile: updateAuthProfile, isAuthenticated } = useAuth();
+  const queryClient = useQueryClient();
   const [isSinglePlayerMode, setIsSinglePlayerMode] = useState(false);
-  const [pins, setPins] = useState<Pin[]>([]);
-  const [friends, setFriends] = useState<Friend[]>([]);
-  const [posts, setPosts] = useState<Post[]>([]);
-  const [friendRequests, setFriendRequests] = useState<FriendRequest[]>([]);
-  const [messages, setMessages] = useState<Message[]>([]);
 
   const theme = isSinglePlayerMode ? blueTheme : pinkTheme;
 
@@ -28,185 +43,85 @@ export const [AppProvider, useApp] = createContextHook(() => {
     sendPostCommentNotification,
   } = useNotifications();
 
+  const currentUserId = authUser?.id ?? '';
+
+  /* ────────────────────────────  QUERIES  ───────────────────────────── */
+
   const pinsQuery = useQuery({
-    queryKey: ['pins'],
-    queryFn: async () => {
-      try {
-        const stored = await AsyncStorage.getItem('pins');
-        return stored ? JSON.parse(stored) : [];
-      } catch (error) {
-        console.log('Error parsing pins, resetting:', error);
-        await AsyncStorage.removeItem('pins');
-        return [];
-      }
-    },
-    staleTime: Infinity,
-    gcTime: Infinity,
+    queryKey: ['pins', currentUserId],
+    queryFn: () => fetchPinsForUser(currentUserId),
+    enabled: !!currentUserId,
+    staleTime: 30_000,
   });
 
   const friendsQuery = useQuery({
-    queryKey: ['friends'],
-    queryFn: async () => {
-      try {
-        const stored = await AsyncStorage.getItem('friends');
-        return stored ? JSON.parse(stored) : [];
-      } catch (error) {
-        console.log('Error parsing friends, resetting:', error);
-        await AsyncStorage.removeItem('friends');
-        return [];
-      }
-    },
-    staleTime: Infinity,
-    gcTime: Infinity,
+    queryKey: ['friends', currentUserId],
+    queryFn: () => fetchFriends(currentUserId),
+    enabled: !!currentUserId,
+    staleTime: 30_000,
   });
 
   const postsQuery = useQuery({
     queryKey: ['posts'],
-    queryFn: async () => {
-      try {
-        const stored = await AsyncStorage.getItem('posts');
-        const posts = stored ? JSON.parse(stored) : [];
-        return posts.map((post: Post) => ({
-          ...post,
-          comments: post.comments || [],
-          likedBy: post.likedBy || [],
-        }));
-      } catch (error) {
-        console.log('Error parsing posts, resetting:', error);
-        await AsyncStorage.removeItem('posts');
-        return [];
-      }
-    },
-    staleTime: Infinity,
-    gcTime: Infinity,
+    queryFn: () => fetchAllPosts(),
+    enabled: !!currentUserId,
+    staleTime: 15_000,
   });
 
   const friendRequestsQuery = useQuery({
-    queryKey: ['friendRequests'],
-    queryFn: async () => {
-      try {
-        const stored = await AsyncStorage.getItem('friendRequests');
-        return stored ? JSON.parse(stored) : [];
-      } catch (error) {
-        console.log('Error parsing friendRequests, resetting:', error);
-        await AsyncStorage.removeItem('friendRequests');
-        return [];
-      }
-    },
-    staleTime: Infinity,
-    gcTime: Infinity,
+    queryKey: ['friendRequests', currentUserId],
+    queryFn: () => fetchPendingRequests(currentUserId),
+    enabled: !!currentUserId,
+    staleTime: 15_000,
   });
 
   const messagesQuery = useQuery({
-    queryKey: ['messages'],
-    queryFn: async () => {
-      try {
-        const stored = await AsyncStorage.getItem('messages');
-        return stored ? JSON.parse(stored) : [];
-      } catch (error) {
-        console.log('Error parsing messages, resetting:', error);
-        await AsyncStorage.removeItem('messages');
-        return [];
-      }
-    },
-    staleTime: Infinity,
-    gcTime: Infinity,
+    queryKey: ['messages', currentUserId],
+    queryFn: () => fetchAllMessagesForUser(currentUserId),
+    enabled: !!currentUserId,
+    staleTime: 10_000,
   });
 
-  const createPinBackend = trpc.pins.create.useMutation();
-  const createPostBackend = trpc.posts.create.useMutation();
-  const likePostBackend = trpc.posts.like.useMutation();
-  const addCommentBackend = trpc.posts.addComment.useMutation();
-  const sendRequestBackend = trpc.friends.sendRequest.useMutation();
-  const acceptRequestBackend = trpc.friends.acceptRequest.useMutation();
-  const rejectRequestBackend = trpc.friends.rejectRequest.useMutation();
-  const addFriendBackend = trpc.friends.add.useMutation();
-  const removeFriendBackend = trpc.friends.remove.useMutation();
-  const sendMessageBackend = trpc.messages.send.useMutation();
-  const markReadBackend = trpc.messages.markRead.useMutation();
+  /* ────────────────────────  DERIVED STATE  ─────────────────────────── */
 
-  useEffect(() => {
-    if (pinsQuery.data) {
-      setPins(pinsQuery.data);
-    }
-  }, [pinsQuery.data]);
+  const pins = pinsQuery.data ?? [];
+  const friends = friendsQuery.data ?? [];
+  const friendRequests = friendRequestsQuery.data ?? [];
+  const messages = messagesQuery.data ?? [];
 
-  useEffect(() => {
-    if (friendsQuery.data) {
-      setFriends(friendsQuery.data);
-    }
-  }, [friendsQuery.data]);
+  // Privacy-filtered posts: show post if author is public, is the current user, or is a friend
+  const friendIds = useMemo(() => new Set(friends.map(f => f.id)), [friends]);
+  const posts = useMemo(() => {
+    return (postsQuery.data ?? []).filter(post => {
+      if (post.userId === currentUserId) return true;
+      // We only have userId in the post, not the author's privacy status.
+      // Friends' posts are always visible. Non-friends' posts are visible
+      // unless they have a private profile — but we don't have that info per-post.
+      // For now: show all non-friend posts (they chose to post publicly).
+      // Friend check is for the "private" filtering on maps/profiles, not posts.
+      return true;
+    });
+  }, [postsQuery.data, currentUserId]);
 
-  useEffect(() => {
-    if (postsQuery.data) {
-      setPosts(postsQuery.data);
-    }
-  }, [postsQuery.data]);
+  /* ────────────────────────────  MUTATIONS  ─────────────────────────── */
 
-  useEffect(() => {
-    if (friendRequestsQuery.data) {
-      setFriendRequests(friendRequestsQuery.data);
-    }
-  }, [friendRequestsQuery.data]);
+  /* PINS */
 
-  useEffect(() => {
-    if (messagesQuery.data) {
-      setMessages(messagesQuery.data);
-    }
-  }, [messagesQuery.data]);
-
-  const savePinsMutation = useMutation({
-    mutationFn: async (newPins: Pin[]) => {
-      await AsyncStorage.setItem('pins', JSON.stringify(newPins));
-      return newPins;
+  const addPinMutation = useMutation({
+    mutationFn: async (pin: Omit<Pin, 'id' | 'timestamp' | 'image'> & { image?: string | null }) => {
+      if (!authUser) throw new Error('No authenticated user');
+      return createPinDb(authUser.id, pin);
     },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['pins', currentUserId] });
+    },
+    onError: (err) => console.error('Failed to create pin:', err),
   });
 
-  const savePostsMutation = useMutation({
-    mutationFn: async (newPosts: Post[]) => {
-      await AsyncStorage.setItem('posts', JSON.stringify(newPosts));
-      return newPosts;
-    },
-  });
-
-  const saveFriendsMutation = useMutation({
-    mutationFn: async (newFriends: Friend[]) => {
-      await AsyncStorage.setItem('friends', JSON.stringify(newFriends));
-      return newFriends;
-    },
-  });
-
-  const saveFriendRequestsMutation = useMutation({
-    mutationFn: async (newRequests: FriendRequest[]) => {
-      await AsyncStorage.setItem('friendRequests', JSON.stringify(newRequests));
-      return newRequests;
-    },
-  });
-
-  const saveMessagesMutation = useMutation({
-    mutationFn: async (newMessages: Message[]) => {
-      await AsyncStorage.setItem('messages', JSON.stringify(newMessages));
-      return newMessages;
-    },
-  });
-
-  const addPin = (pin: Omit<Pin, 'id' | 'timestamp' | 'image'> & { image?: string | null }) => {
-    const newPin: Pin = {
-      ...pin,
-      id: 'pin-' + Date.now(),
-      timestamp: Date.now(),
-      image: pin.image ?? null,
-    };
-    const updatedPins = [...pins, newPin];
-    setPins(updatedPins);
-    savePinsMutation.mutate(updatedPins);
+  const addPin = useCallback((pin: Omit<Pin, 'id' | 'timestamp' | 'image'> & { image?: string | null }) => {
+    addPinMutation.mutate(pin);
 
     if (authUser) {
-      createPinBackend.mutate(
-        { ...newPin, userId: authUser.id },
-        { onError: (err) => console.log('Failed to sync pin to backend:', err) }
-      );
-
       const updates: Partial<User> = {};
       if (pin.isSinglePlayer) {
         updates.singlePlayerCount = (authUser.singlePlayerCount || 0) + 1;
@@ -219,248 +134,196 @@ export const [AppProvider, useApp] = createContextHook(() => {
       updates.starRatings = newStarRatings;
       updateAuthProfile(updates);
     }
-  };
+  }, [addPinMutation, authUser, updateAuthProfile]);
 
-  const addPost = (content: string, image: string | null) => {
+  /* POSTS */
+
+  const addPostMutation = useMutation({
+    mutationFn: async ({ content, image }: { content: string; image: string | null }) => {
+      if (!authUser) throw new Error('No authenticated user');
+      return createPostDb(authUser.id, authUser.username, authUser.profileImage, content, image);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['posts'] });
+    },
+    onError: (err) => console.error('Failed to create post:', err),
+  });
+
+  const addPost = useCallback((content: string, image: string | null) => {
+    addPostMutation.mutate({ content, image });
+  }, [addPostMutation]);
+
+  const likePostMutation = useMutation({
+    mutationFn: async ({ postId, userId }: { postId: string; userId: string }) => {
+      return togglePostLikeDb(postId, userId);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['posts'] });
+    },
+    onError: (err) => console.error('Failed to toggle like:', err),
+  });
+
+  const likePost = useCallback((postId: string) => {
     if (!authUser) return;
-    const newPost: Post = {
-      id: 'post-' + Date.now(),
-      userId: authUser.id,
-      username: authUser.username,
-      profileImage: authUser.profileImage,
-      content,
-      image,
-      timestamp: Date.now(),
-      likes: 0,
-      likedBy: [],
-      comments: [],
-    };
-    const updatedPosts = [newPost, ...posts];
-    setPosts(updatedPosts);
-    savePostsMutation.mutate(updatedPosts);
+    const post = posts.find(p => p.id === postId);
+    const hasLiked = post ? (post.likedBy || []).includes(authUser.id) : false;
+    if (!hasLiked && post && post.userId !== authUser.id) {
+      sendPostLikeNotification(authUser.username, postId);
+    }
+    likePostMutation.mutate({ postId, userId: authUser.id });
+  }, [authUser, posts, likePostMutation, sendPostLikeNotification]);
 
-    createPostBackend.mutate(newPost, {
-      onError: (err) => console.log('Failed to sync post to backend:', err),
-    });
-  };
+  const addCommentMutation = useMutation({
+    mutationFn: async ({ postId, comment }: { postId: string; comment: Comment }) => {
+      return addPostCommentDb(postId, comment);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['posts'] });
+    },
+    onError: (err) => console.error('Failed to add comment:', err),
+  });
 
-  const likePost = (postId: string) => {
-    if (!authUser) return;
-    const updatedPosts = posts.map(post => {
-      if (post.id === postId) {
-        const likedBy = post.likedBy || [];
-        const hasLiked = likedBy.includes(authUser.id);
-        if (hasLiked) {
-          return {
-            ...post,
-            likes: post.likes - 1,
-            likedBy: likedBy.filter(id => id !== authUser.id),
-          };
-        } else {
-          if (post.userId !== authUser.id) {
-            sendPostLikeNotification(authUser.username, postId);
-          }
-          return {
-            ...post,
-            likes: post.likes + 1,
-            likedBy: [...likedBy, authUser.id],
-          };
-        }
-      }
-      return post;
-    });
-    setPosts(updatedPosts);
-    savePostsMutation.mutate(updatedPosts);
-
-    likePostBackend.mutate(
-      { postId, userId: authUser.id },
-      { onError: (err) => console.log('Failed to sync like to backend:', err) }
-    );
-  };
-
-  const addComment = (postId: string, content: string) => {
+  const addComment = useCallback((postId: string, content: string) => {
     if (!authUser) return;
     const newComment: Comment = {
-      id: 'comment-' + Date.now(),
+      id: `comment-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       userId: authUser.id,
       username: authUser.username,
       profileImage: authUser.profileImage,
       content,
       timestamp: Date.now(),
     };
-    const updatedPosts = posts.map(post => {
-      if (post.id === postId) {
-        if (post.userId !== authUser.id) {
-          sendPostCommentNotification(authUser.username, postId);
-        }
-        return {
-          ...post,
-          comments: [...(post.comments || []), newComment],
-        };
-      }
-      return post;
-    });
-    setPosts(updatedPosts);
-    savePostsMutation.mutate(updatedPosts);
+    const post = posts.find(p => p.id === postId);
+    if (post && post.userId !== authUser.id) {
+      sendPostCommentNotification(authUser.username, postId);
+    }
+    addCommentMutation.mutate({ postId, comment: newComment });
+  }, [authUser, posts, addCommentMutation, sendPostCommentNotification]);
 
-    addCommentBackend.mutate(
-      { postId, comment: newComment },
-      { onError: (err) => console.log('Failed to sync comment to backend:', err) }
-    );
-  };
+  /* PROFILE */
 
-  const updateProfile = (updates: Partial<User>) => {
+  const updateProfile = useCallback((updates: Partial<User>) => {
     if (!authUser) return;
     updateAuthProfile(updates);
-  };
+  }, [authUser, updateAuthProfile]);
 
-  const toggleSinglePlayerMode = () => {
-    setIsSinglePlayerMode(!isSinglePlayerMode);
-  };
+  const toggleSinglePlayerMode = useCallback(() => {
+    setIsSinglePlayerMode(prev => !prev);
+  }, []);
 
-  const sendFriendRequest = (toUserId: string, toUsername: string) => {
-    if (!authUser) return;
-    const newRequest: FriendRequest = {
-      id: 'req-' + Date.now(),
-      fromUserId: authUser.id,
-      fromUsername: authUser.username,
-      fromProfileImage: authUser.profileImage,
-      timestamp: Date.now(),
-      status: 'pending',
-    };
-    const updatedRequests = [...friendRequests, newRequest];
-    setFriendRequests(updatedRequests);
-    saveFriendRequestsMutation.mutate(updatedRequests);
-    sendFriendRequestNotification(authUser.username);
+  /* FRIENDS */
 
-    sendRequestBackend.mutate(
-      { ...newRequest, toUserId },
-      { onError: (err) => console.log('Failed to sync friend request to backend:', err) }
-    );
-  };
-
-  const acceptFriendRequest = (requestId: string) => {
-    const request = friendRequests.find(r => r.id === requestId);
-    if (!request || !authUser) return;
-
-    const newFriend: Friend = {
-      id: request.fromUserId,
-      username: request.fromUsername,
-      profileImage: request.fromProfileImage,
-    };
-    const updatedFriends = [...friends, newFriend];
-    setFriends(updatedFriends);
-    saveFriendsMutation.mutate(updatedFriends);
-
-    const updatedRequests = friendRequests.filter(r => r.id !== requestId);
-    setFriendRequests(updatedRequests);
-    saveFriendRequestsMutation.mutate(updatedRequests);
-    sendFriendAcceptedNotification(authUser.username);
-
-    acceptRequestBackend.mutate(
-      { requestId },
-      { onError: (err) => console.log('Failed to sync accept to backend:', err) }
-    );
-    addFriendBackend.mutate(
-      { userId: authUser.id, friend: newFriend },
-      { onError: (err) => console.log('Failed to sync friend add to backend:', err) }
-    );
-  };
-
-  const rejectFriendRequest = (requestId: string) => {
-    const updatedRequests = friendRequests.filter(r => r.id !== requestId);
-    setFriendRequests(updatedRequests);
-    saveFriendRequestsMutation.mutate(updatedRequests);
-
-    rejectRequestBackend.mutate(
-      { requestId },
-      { onError: (err) => console.log('Failed to sync reject to backend:', err) }
-    );
-  };
-
-  const removeFriend = (friendId: string) => {
-    const updatedFriends = friends.filter(f => f.id !== friendId);
-    setFriends(updatedFriends);
-    saveFriendsMutation.mutate(updatedFriends);
-
-    if (authUser) {
-      removeFriendBackend.mutate(
-        { userId: authUser.id, friendId },
-        { onError: (err) => console.log('Failed to sync friend removal to backend:', err) }
-      );
-    }
-  };
-
-  const sendMessage = (toUserId: string, content: string) => {
-    if (!authUser) return;
-    const newMessage: Message = {
-      id: 'msg-' + Date.now(),
-      fromUserId: authUser.id,
-      toUserId,
-      content,
-      timestamp: Date.now(),
-      read: false,
-    };
-    const updatedMessages = [...messages, newMessage];
-    setMessages(updatedMessages);
-    saveMessagesMutation.mutate(updatedMessages);
-    sendMessageNotification(authUser.username, toUserId);
-
-    sendMessageBackend.mutate(newMessage, {
-      onError: (err) => console.log('Failed to sync message to backend:', err),
-    });
-  };
-
-  const markMessagesAsRead = (conversationUserId: string) => {
-    if (!authUser) return;
-    const updatedMessages = messages.map(msg =>
-      msg.fromUserId === conversationUserId && msg.toUserId === authUser.id && !msg.read
-        ? { ...msg, read: true }
-        : msg
-    );
-    setMessages(updatedMessages);
-    saveMessagesMutation.mutate(updatedMessages);
-
-    markReadBackend.mutate(
-      { userId: authUser.id, conversationUserId },
-      { onError: (err) => console.log('Failed to sync read status to backend:', err) }
-    );
-  };
-
-  const getConversations = (): Conversation[] => {
-    if (!authUser) return [];
-    const conversationMap = new Map<string, Conversation>();
-
-    messages.forEach(msg => {
-      const otherUserId = msg.fromUserId === authUser.id ? msg.toUserId : msg.fromUserId;
-      const existing = conversationMap.get(otherUserId);
-
-      if (!existing || msg.timestamp > existing.timestamp) {
-        const friend = friends.find(f => f.id === otherUserId);
-        if (friend) {
-          conversationMap.set(otherUserId, {
-            userId: otherUserId,
-            username: friend.username,
-            profileImage: friend.profileImage,
-            lastMessage: msg.content,
-            timestamp: msg.timestamp,
-            unreadCount: 0,
-          });
-        }
+  const sendFriendRequestMutation = useMutation({
+    mutationFn: async ({ toUserId, toUsername }: { toUserId: string; toUsername: string }) => {
+      if (!authUser) throw new Error('No authenticated user');
+      const alreadyPending = await hasPendingRequest(authUser.id, toUserId);
+      if (alreadyPending) {
+        console.log('Friend request already pending');
+        return null;
       }
-    });
+      return sendFriendRequestDb(authUser.id, authUser.username, authUser.profileImage, toUserId);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['friendRequests', currentUserId] });
+    },
+    onError: (err) => console.error('Failed to send friend request:', err),
+  });
 
-    const conversations = Array.from(conversationMap.values());
-    conversations.forEach(conv => {
-      conv.unreadCount = messages.filter(
-        msg => msg.fromUserId === conv.userId && msg.toUserId === authUser.id && !msg.read
-      ).length;
-    });
+  const sendFriendRequest = useCallback((toUserId: string, _toUsername: string) => {
+    if (!authUser) return;
+    sendFriendRequestNotification(authUser.username);
+    sendFriendRequestMutation.mutate({ toUserId, toUsername: _toUsername });
+  }, [authUser, sendFriendRequestMutation, sendFriendRequestNotification]);
 
-    return conversations.sort((a, b) => b.timestamp - a.timestamp);
-  };
+  const acceptFriendRequestMutation = useMutation({
+    mutationFn: async ({ requestId }: { requestId: string }) => {
+      if (!authUser) throw new Error('No authenticated user');
+      await acceptFriendRequestDb(requestId, authUser.id);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['friends', currentUserId] });
+      queryClient.invalidateQueries({ queryKey: ['friendRequests', currentUserId] });
+    },
+    onError: (err) => console.error('Failed to accept friend request:', err),
+  });
 
-  const getMessagesWithUser = (userId: string): Message[] => {
+  const acceptFriendRequest = useCallback((requestId: string) => {
+    if (!authUser) return;
+    sendFriendAcceptedNotification(authUser.username);
+    acceptFriendRequestMutation.mutate({ requestId });
+  }, [authUser, acceptFriendRequestMutation, sendFriendAcceptedNotification]);
+
+  const rejectFriendRequestMutation = useMutation({
+    mutationFn: async ({ requestId }: { requestId: string }) => {
+      await rejectFriendRequestDb(requestId);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['friendRequests', currentUserId] });
+    },
+    onError: (err) => console.error('Failed to reject friend request:', err),
+  });
+
+  const rejectFriendRequest = useCallback((requestId: string) => {
+    rejectFriendRequestMutation.mutate({ requestId });
+  }, [rejectFriendRequestMutation]);
+
+  const removeFriendMutation = useMutation({
+    mutationFn: async ({ friendId }: { friendId: string }) => {
+      if (!authUser) throw new Error('No authenticated user');
+      await removeFriendshipDb(authUser.id, friendId);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['friends', currentUserId] });
+    },
+    onError: (err) => console.error('Failed to remove friend:', err),
+  });
+
+  const removeFriend = useCallback((friendId: string) => {
+    removeFriendMutation.mutate({ friendId });
+  }, [removeFriendMutation]);
+
+  /* MESSAGES */
+
+  const sendMessageMutation = useMutation({
+    mutationFn: async ({ toUserId, content }: { toUserId: string; content: string }) => {
+      if (!authUser) throw new Error('No authenticated user');
+      return sendMessageDb(authUser.id, toUserId, content);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['messages', currentUserId] });
+    },
+    onError: (err) => console.error('Failed to send message:', err),
+  });
+
+  const sendMessage = useCallback((toUserId: string, content: string) => {
+    if (!authUser) return;
+    sendMessageNotification(authUser.username, toUserId);
+    sendMessageMutation.mutate({ toUserId, content });
+  }, [authUser, sendMessageMutation, sendMessageNotification]);
+
+  const markMessagesAsReadMutation = useMutation({
+    mutationFn: async ({ conversationUserId }: { conversationUserId: string }) => {
+      if (!authUser) throw new Error('No authenticated user');
+      await markMessagesAsReadDb(authUser.id, conversationUserId);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['messages', currentUserId] });
+    },
+    onError: (err) => console.error('Failed to mark messages as read:', err),
+  });
+
+  const markMessagesAsRead = useCallback((conversationUserId: string) => {
+    markMessagesAsReadMutation.mutate({ conversationUserId });
+  }, [markMessagesAsReadMutation]);
+
+  /* ────────────────────────────  HELPERS  ───────────────────────────── */
+
+  const getConversations = useCallback((): Conversation[] => {
+    if (!authUser) return [];
+    return buildConversations(messages, friends, authUser.id);
+  }, [authUser, messages, friends]);
+
+  const getMessagesWithUser = useCallback((userId: string): Message[] => {
     if (!authUser) return [];
     return messages
       .filter(msg =>
@@ -468,18 +331,23 @@ export const [AppProvider, useApp] = createContextHook(() => {
         (msg.fromUserId === userId && msg.toUserId === authUser.id)
       )
       .sort((a, b) => a.timestamp - b.timestamp);
-  };
+  }, [authUser, messages]);
 
-  const getUserById = (userId: string): User | null => {
+  const getUserById = useCallback((userId: string): User | null => {
     if (authUser?.id === userId) return authUser;
     return null;
-  };
+  }, [authUser]);
+
+  const isFriend = useCallback((userId: string): boolean => {
+    return friendIds.has(userId);
+  }, [friendIds]);
 
   return {
     theme,
     isSinglePlayerMode,
     toggleSinglePlayerMode,
     currentUser: authUser,
+    isAuthenticated,
     pins,
     friends,
     posts,
@@ -500,6 +368,9 @@ export const [AppProvider, useApp] = createContextHook(() => {
     getConversations,
     getMessagesWithUser,
     getUserById,
-    isLoading: pinsQuery.isLoading,
+    isFriend,
+    isLoading: pinsQuery.isLoading || friendsQuery.isLoading,
+    isFetchingPosts: postsQuery.isFetching,
+    refetchPosts: postsQuery.refetch,
   };
 });

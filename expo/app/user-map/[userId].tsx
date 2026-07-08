@@ -1,18 +1,66 @@
-import React from 'react';
-import { View, StyleSheet, Text, TouchableOpacity, Platform } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, StyleSheet, Text, TouchableOpacity, Platform, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ArrowLeft } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
+import { getUserProfile } from '@/lib/supabase-users';
+import { fetchPinsForUser } from '@/lib/supabase-data';
+import type { Pin, User } from '@/types';
 
 export default function UserMapScreen() {
   const { userId } = useLocalSearchParams<{ userId: string }>();
-  const { theme, friends, pins } = useApp();
+  const { theme } = useApp();
 
-  const friend = friends.find(f => f.id === userId);
+  const [user, setUser] = useState<User | null>(null);
+  const [userPins, setUserPins] = useState<Pin[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
 
-  if (!friend) {
+  useEffect(() => {
+    if (!userId) {
+      setIsLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setIsLoading(true);
+
+    Promise.all([
+      getUserProfile(userId),
+      fetchPinsForUser(userId),
+    ])
+      .then(([profile, pins]) => {
+        if (!cancelled) {
+          setUser(profile);
+          setUserPins(pins);
+        }
+      })
+      .catch((err) => {
+        console.error('Error fetching user map data:', err);
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false);
+      });
+
+    return () => { cancelled = true; };
+  }, [userId]);
+
+  if (isLoading) {
+    return (
+      <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
+        <View style={[styles.header, { backgroundColor: theme.cardBg }]}>
+          <TouchableOpacity onPress={() => router.back()}>
+            <ArrowLeft color={theme.primary} size={24} />
+          </TouchableOpacity>
+        </View>
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color={theme.primary} />
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (!user) {
     return (
       <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
         <View style={[styles.header, { backgroundColor: theme.cardBg }]}>
@@ -26,8 +74,6 @@ export default function UserMapScreen() {
       </SafeAreaView>
     );
   }
-
-  const userPins = pins.filter(() => Math.random() > 0.5).slice(0, 3);
 
   const initialRegion = userPins.length > 0
     ? {
@@ -69,7 +115,7 @@ export default function UserMapScreen() {
         <TouchableOpacity onPress={() => router.back()}>
           <ArrowLeft color={theme.primary} size={24} />
         </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: theme.primary }]}>{friend.username}&apos;s Map</Text>
+        <Text style={[styles.headerTitle, { color: theme.primary }]}>{user.username}&apos;s Map</Text>
         <View style={{ width: 24 }} />
       </View>
 
@@ -111,7 +157,12 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontSize: 20,
-    fontWeight: '800',
+    fontWeight: '800' as const,
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   errorContainer: {
     flex: 1,
@@ -120,7 +171,7 @@ const styles = StyleSheet.create({
   },
   errorText: {
     fontSize: 16,
-    fontWeight: '600',
+    fontWeight: '600' as const,
   },
   emptyState: {
     position: 'absolute',
@@ -138,6 +189,6 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     fontSize: 16,
-    fontWeight: '600',
+    fontWeight: '600' as const,
   },
 });
