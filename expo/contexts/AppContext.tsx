@@ -1,10 +1,21 @@
 import createContextHook from '@nkzw/create-context-hook';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, useMemo, useCallback } from 'react';
-import type { User, Pin, Friend, Post, FriendRequest, Message, Conversation, Comment } from '@/types';
+import type { User } from '@/types';
 import { pinkTheme, blueTheme } from '@/constants/colors';
 import { useNotifications } from '@/hooks/useNotifications';
 import { useAuth } from '@/contexts/AuthContext';
+import type { Pin, Friend, Post, FriendRequest, Message, Conversation, Comment } from '@/types';
+
+/* Stable empty arrays so that `query.data ?? EMPTY` returns the same
+ * reference across renders while data is loading.  Without this, each
+ * render creates a new [] which triggers infinite re-render loops in
+ * effects / memos that depend on these values. */
+const EMPTY_PINS: Pin[] = [];
+const EMPTY_FRIENDS: Friend[] = [];
+const EMPTY_REQUESTS: FriendRequest[] = [];
+const EMPTY_MESSAGES: Message[] = [];
+
 import {
   fetchPinsForUser,
   createPin as createPinDb,
@@ -84,10 +95,10 @@ export const [AppProvider, useApp] = createContextHook(() => {
 
   /* ────────────────────────  DERIVED STATE  ─────────────────────────── */
 
-  const pins = pinsQuery.data ?? [];
-  const friends = friendsQuery.data ?? [];
-  const friendRequests = friendRequestsQuery.data ?? [];
-  const messages = messagesQuery.data ?? [];
+  const pins = pinsQuery.data ?? EMPTY_PINS;
+  const friends = friendsQuery.data ?? EMPTY_FRIENDS;
+  const friendRequests = friendRequestsQuery.data ?? EMPTY_REQUESTS;
+  const messages = messagesQuery.data ?? EMPTY_MESSAGES;
 
   // Privacy-filtered posts: show post if author is public, is the current user, or is a friend
   const friendIds = useMemo(() => new Set(friends.map(f => f.id)), [friends]);
