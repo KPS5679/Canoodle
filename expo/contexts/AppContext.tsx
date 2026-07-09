@@ -115,10 +115,34 @@ export const [AppProvider, useApp] = createContextHook(() => {
   const addPinMutation = useMutation({
     mutationFn: async (pin: Omit<Pin, 'id' | 'timestamp' | 'image'> & { image?: string | null }) => {
       if (!authUser) throw new Error('No authenticated user');
-      return createPinDb(authUser.id, pin);
+      const createdPin = await createPinDb(authUser.id, pin);
+
+      // Auto-generate a social feed post from the pin data
+      const positionLabels: { [key: string]: string } = {
+        'missionary': 'Missionary',
+        'doggy': 'Doggy',
+        'cowgirl': 'Cowgirl',
+        '69': '69',
+        'position1': 'Position 1',
+        'position2': 'Position 2',
+        'other': 'Other',
+      };
+      const positionLabel = positionLabels[pin.position?.toLowerCase()] || pin.position || 'Other';
+      const starEmojis = '⭐'.repeat(pin.rating);
+      const modeLabel = pin.isSinglePlayer ? ' 🎮' : '';
+      const postContent = `📍 ${pin.locationName}\n${positionLabel} - ${starEmojis}${modeLabel}\n${pin.description}`;
+
+      try {
+        await createPostDb(authUser.id, authUser.username, authUser.profileImage, postContent, pin.image ?? null);
+      } catch (postErr) {
+        console.error('Failed to auto-create post from pin:', postErr);
+      }
+
+      return createdPin;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['pins', currentUserId] });
+      queryClient.invalidateQueries({ queryKey: ['posts'] });
     },
     onError: (err) => console.error('Failed to create pin:', err),
   });
