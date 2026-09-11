@@ -18,14 +18,7 @@ import * as Haptics from 'expo-haptics';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import * as Crypto from 'expo-crypto';
 import { Mail, Lock, User, Eye, EyeOff, ArrowRight } from 'lucide-react-native';
-import {
-  signInWithEmailAndPassword,
-  createUserWithEmailAndPassword,
-  OAuthProvider,
-  signInWithCredential,
-  updateProfile,
-} from 'firebase/auth';
-import { auth } from '@/lib/firebase';
+import { useAuth } from '@/contexts/AuthContext';
 import { pinkTheme } from '@/constants/colors';
 
 type AuthMode = 'login' | 'signup';
@@ -38,6 +31,7 @@ export default function LoginScreen() {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [appleAvailable, setAppleAvailable] = useState(false);
+  const { signInWithEmail, signUpWithEmail, signInWithApple } = useAuth();
 
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(30)).current;
@@ -80,45 +74,33 @@ export default function LoginScreen() {
     try {
       if (mode === 'login') {
         console.log('Signing in with email:', email);
-        await signInWithEmailAndPassword(auth, email.trim(), password);
+        await signInWithEmail(email.trim(), password);
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         console.log('Email sign in successful');
       } else {
         console.log('Creating account with email:', email);
-        const userCredential = await createUserWithEmailAndPassword(auth, email.trim(), password);
-        if (userCredential.user) {
-          await updateProfile(userCredential.user, { displayName: username.trim() });
-        }
+        await signUpWithEmail(email.trim(), password, username.trim());
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         console.log('Account created successfully');
       }
     } catch (error: unknown) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      const firebaseError = error as { code?: string; message?: string };
-      console.log('Auth error:', firebaseError.code, firebaseError.message);
+      const supabaseError = error as { message?: string };
+      console.log('Auth error:', supabaseError.message);
       let message = 'Something went wrong. Please try again.';
-      switch (firebaseError.code) {
-        case 'auth/user-not-found':
-          message = 'No account found with this email.';
-          break;
-        case 'auth/wrong-password':
-          message = 'Incorrect password.';
-          break;
-        case 'auth/invalid-credential':
-          message = 'Invalid email or password.';
-          break;
-        case 'auth/email-already-in-use':
-          message = 'An account with this email already exists.';
-          break;
-        case 'auth/weak-password':
-          message = 'Password should be at least 6 characters.';
-          break;
-        case 'auth/invalid-email':
-          message = 'Please enter a valid email address.';
-          break;
-        case 'auth/too-many-requests':
-          message = 'Too many attempts. Please try again later.';
-          break;
+      const raw = (supabaseError.message || '').toLowerCase();
+      if (raw.includes('invalid login credentials')) {
+        message = 'Invalid email or password.';
+      } else if (raw.includes('user already registered')) {
+        message = 'An account with this email already exists.';
+      } else if (raw.includes('password') && raw.includes('least')) {
+        message = 'Password should be at least 6 characters.';
+      } else if (raw.includes('email') && raw.includes('invalid')) {
+        message = 'Please enter a valid email address.';
+      } else if (raw.includes('rate limit') || raw.includes('too many')) {
+        message = 'Too many attempts. Please try again later.';
+      } else if (supabaseError.message) {
+        message = supabaseError.message;
       }
       Alert.alert('Authentication Error', message);
     } finally {
@@ -152,22 +134,7 @@ export default function LoginScreen() {
         throw new Error('No identity token received from Apple');
       }
 
-      const provider = new OAuthProvider('apple.com');
-      const oAuthCredential = provider.credential({
-        idToken: identityToken,
-        rawNonce: nonce,
-      });
-
-      const userCredential = await signInWithCredential(auth, oAuthCredential);
-
-      if (credential.fullName && userCredential.user && !userCredential.user.displayName) {
-        const displayName = [credential.fullName.givenName, credential.fullName.familyName]
-          .filter(Boolean)
-          .join(' ');
-        if (displayName) {
-          await updateProfile(userCredential.user, { displayName });
-        }
-      }
+      await signInWithApple(identityToken, nonce);
 
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       console.log('Apple Sign In successful');

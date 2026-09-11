@@ -1,5 +1,4 @@
 import { supabase } from '@/lib/supabase';
-import { getUserProfile } from '@/lib/supabase-users';
 import type { Pin, Post, Comment, Friend, FriendRequest, Message, Conversation } from '@/types';
 
 /* ────────────────────────────────  PINS  ──────────────────────────────── */
@@ -157,11 +156,25 @@ export async function createPost(
   return rowToPost({ ...row });
 }
 
-/** Toggle like on a post (add or remove userId from liked_by). Returns the updated post. */
+/**
+ * Toggle like on a post (add or remove the current user from liked_by).
+ * Goes through the `toggle_post_like` Postgres function (SECURITY DEFINER)
+ * because liking someone else's post means writing to a row you don't own —
+ * a plain RLS-protected `.update()` can't allow that safely, but a function
+ * that only ever adds/removes *your own* id (via auth.uid(), not a
+ * client-supplied value) can. See supabase-migration.sql.
+ * Returns the updated post.
+ */
 export async function togglePostLike(
   postId: string,
-  userId: string,
+  _userId: string,
 ): Promise<Post | null> {
+  const { error: rpcErr } = await supabase.rpc('toggle_post_like', { p_post_id: postId });
+  if (rpcErr) {
+    console.error('Supabase: Error toggling like:', rpcErr.message);
+    throw rpcErr;
+  }
+
   const { data: existing, error: fetchErr } = await supabase
     .from('posts')
     .select('*')
@@ -169,37 +182,34 @@ export async function togglePostLike(
     .maybeSingle();
 
   if (fetchErr) {
-    console.error('Supabase: Error fetching post for like:', fetchErr.message);
+    console.error('Supabase: Error fetching post after like:', fetchErr.message);
     throw fetchErr;
   }
   if (!existing) return null;
 
-  const row = existing as PostRow;
-  const likedBy = row.liked_by ?? [];
-  const hasLiked = likedBy.includes(userId);
-  const newLikedBy = hasLiked
-    ? likedBy.filter(id => id !== userId)
-    : [...likedBy, userId];
-  const newLikes = hasLiked ? Math.max(0, row.likes - 1) : row.likes + 1;
-
-  const { error } = await supabase
-    .from('posts')
-    .update({ likes: newLikes, liked_by: newLikedBy })
-    .eq('id', postId);
-
-  if (error) {
-    console.error('Supabase: Error toggling like:', error.message);
-    throw error;
-  }
-
-  return rowToPost({ ...row, likes: newLikes, liked_by: newLikedBy });
+  return rowToPost(existing as PostRow);
 }
 
-/** Add a comment to a post. Returns the updated post. */
+/**
+ * Add a comment to a post. Goes through the `add_post_comment` Postgres
+ * function (SECURITY DEFINER) for the same reason as togglePostLike above —
+ * commenting writes to a post you don't own. The function verifies the
+ * comment's userId matches the caller's own auth.uid() before appending it.
+ * Returns the updated post.
+ */
 export async function addPostComment(
   postId: string,
   comment: Comment,
 ): Promise<Post | null> {
+  const { error: rpcErr } = await supabase.rpc('add_post_comment', {
+    p_post_id: postId,
+    p_comment: comment as unknown as Record<string, unknown>,
+  });
+  if (rpcErr) {
+    console.error('Supabase: Error adding comment:', rpcErr.message);
+    throw rpcErr;
+  }
+
   const { data: existing, error: fetchErr } = await supabase
     .from('posts')
     .select('*')
@@ -207,26 +217,12 @@ export async function addPostComment(
     .maybeSingle();
 
   if (fetchErr) {
-    console.error('Supabase: Error fetching post for comment:', fetchErr.message);
+    console.error('Supabase: Error fetching post after comment:', fetchErr.message);
     throw fetchErr;
   }
   if (!existing) return null;
 
-  const row = existing as PostRow;
-  const comments = Array.isArray(row.comments) ? (row.comments as Comment[]) : [];
-  const newComments = [...comments, comment];
-
-  const { error } = await supabase
-    .from('posts')
-    .update({ comments: newComments as unknown as Record<string, unknown> })
-    .eq('id', postId);
-
-  if (error) {
-    console.error('Supabase: Error adding comment:', error.message);
-    throw error;
-  }
-
-  return rowToPost({ ...row, comments: newComments as unknown });
+  return rowToPost(existing as PostRow);
 }
 
 /* ────────────────────────────  FRIENDSHIPS  ───────────────────────────── */
@@ -278,64 +274,21 @@ export async function fetchFriends(userId: string): Promise<Friend[]> {
   return Array.from(map.values());
 }
 
-/** Add a friendship (both directions for bidirectional lookup). */
-export async function addFriendship(
-  userId: string,
-  friend: Friend,
-): Promise<void> {
-  const id = `friend-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-  const reverseId = `friend-rev-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-
-  const { error: err1 } = await supabase.from('friendships').insert({
-    id,
-    user_id: userId,
-    friend_id: friend.id,
-    friend_username: friend.username,
-    friend_profile_image: friend.profileImage,
-  });
-  if (err1) {
-    console.error('Supabase: Error adding friendship (direct):', err1.message);
-    throw err1;
-  }
-
-  // Also fetch the current user's profile to store as the reverse friendship
-  const myProfile = await getUserProfile(userId);
-  const { error: err2 } = await supabase.from('friendships').insert({
-    id: reverseId,
-    user_id: friend.id,
-    friend_id: userId,
-    friend_username: myProfile?.username ?? '',
-    friend_profile_image: myProfile?.profileImage ?? null,
-  });
-  if (err2) {
-    console.error('Supabase: Error adding friendship (reverse):', err2.message);
-    throw err2;
-  }
-}
-
-/** Remove a friendship (both directions). */
+/**
+ * Remove a friendship (both directions). Goes through the
+ * `remove_friendship` Postgres function (SECURITY DEFINER) because deleting
+ * the reverse-direction row means deleting a row owned by the *other* user —
+ * see supabase-migration.sql. `userId` is kept as a parameter for call-site
+ * compatibility but the function always acts as the authenticated caller.
+ */
 export async function removeFriendship(
-  userId: string,
+  _userId: string,
   friendId: string,
 ): Promise<void> {
-  const { error: err1 } = await supabase
-    .from('friendships')
-    .delete()
-    .eq('user_id', userId)
-    .eq('friend_id', friendId);
-  if (err1) {
-    console.error('Supabase: Error removing friendship (direct):', err1.message);
-    throw err1;
-  }
-
-  const { error: err2 } = await supabase
-    .from('friendships')
-    .delete()
-    .eq('user_id', friendId)
-    .eq('friend_id', userId);
-  if (err2) {
-    console.error('Supabase: Error removing friendship (reverse):', err2.message);
-    throw err2;
+  const { error } = await supabase.rpc('remove_friendship', { p_other_user_id: friendId });
+  if (error) {
+    console.error('Supabase: Error removing friendship:', error.message);
+    throw error;
   }
 }
 
@@ -427,38 +380,22 @@ export async function hasPendingRequest(
   return !!data;
 }
 
-/** Accept a friend request — update status and create bidirectional friendship. */
+/**
+ * Accept a friend request — updates its status and creates the friendship
+ * row for *both* users in one atomic call via the `accept_friend_request`
+ * Postgres function (SECURITY DEFINER). `currentUserId` is kept for
+ * call-site compatibility but the function verifies the request belongs to
+ * the authenticated caller itself (auth.uid()), not this parameter.
+ */
 export async function acceptFriendRequestDb(
   requestId: string,
-  currentUserId: string,
+  _currentUserId: string,
 ): Promise<void> {
-  // Fetch the request
-  const { data: req, error: fetchErr } = await supabase
-    .from('friend_requests')
-    .select('*')
-    .eq('id', requestId)
-    .maybeSingle();
-
-  if (fetchErr || !req) {
-    throw new Error('Friend request not found');
+  const { error } = await supabase.rpc('accept_friend_request', { p_request_id: requestId });
+  if (error) {
+    console.error('Supabase: Error accepting friend request:', error.message);
+    throw error;
   }
-
-  const request = req as FriendRequestRow;
-
-  // Update status to accepted
-  const { error: updateErr } = await supabase
-    .from('friend_requests')
-    .update({ status: 'accepted' })
-    .eq('id', requestId);
-  if (updateErr) throw updateErr;
-
-  // Create bidirectional friendship
-  const friend: Friend = {
-    id: request.from_user_id,
-    username: request.from_username,
-    profileImage: request.from_profile_image,
-  };
-  await addFriendship(currentUserId, friend);
 }
 
 /** Reject a friend request. */

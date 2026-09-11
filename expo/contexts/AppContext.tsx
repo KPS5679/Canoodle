@@ -4,6 +4,7 @@ import { useState, useMemo, useCallback } from 'react';
 import type { User } from '@/types';
 import { pinkTheme, blueTheme } from '@/constants/colors';
 import { useNotifications } from '@/hooks/useNotifications';
+import { uploadImageIfLocal } from '@/lib/supabase-storage';
 import { useAuth } from '@/contexts/AuthContext';
 import type { Pin, Friend, Post, FriendRequest, Message, Conversation, Comment } from '@/types';
 
@@ -115,7 +116,14 @@ export const [AppProvider, useApp] = createContextHook(() => {
   const addPinMutation = useMutation({
     mutationFn: async (pin: Omit<Pin, 'id' | 'timestamp' | 'image'> & { image?: string | null }) => {
       if (!authUser) throw new Error('No authenticated user');
-      const createdPin = await createPinDb(authUser.id, pin);
+
+      // Images come back from the picker as a local file:// URI, which only
+      // resolves on the device that took the photo. Upload it to Supabase
+      // Storage first so every user/device can load it from a real URL.
+      const uploadedImage = await uploadImageIfLocal(pin.image, 'pins', authUser.id);
+      const pinToSave = { ...pin, image: uploadedImage };
+
+      const createdPin = await createPinDb(authUser.id, pinToSave);
 
       // Auto-generate a social feed post from the pin data
       const positionLabels: { [key: string]: string } = {
@@ -133,7 +141,7 @@ export const [AppProvider, useApp] = createContextHook(() => {
       const postContent = `📍 ${pin.locationName}\n${positionLabel} - ${starEmojis}${modeLabel}\n${pin.description}`;
 
       try {
-        await createPostDb(authUser.id, authUser.username, authUser.profileImage, postContent, pin.image ?? null);
+        await createPostDb(authUser.id, authUser.username, authUser.profileImage, postContent, uploadedImage);
       } catch (postErr) {
         console.error('Failed to auto-create post from pin:', postErr);
       }
@@ -170,7 +178,8 @@ export const [AppProvider, useApp] = createContextHook(() => {
   const addPostMutation = useMutation({
     mutationFn: async ({ content, image }: { content: string; image: string | null }) => {
       if (!authUser) throw new Error('No authenticated user');
-      return createPostDb(authUser.id, authUser.username, authUser.profileImage, content, image);
+      const uploadedImage = await uploadImageIfLocal(image, 'posts', authUser.id);
+      return createPostDb(authUser.id, authUser.username, authUser.profileImage, content, uploadedImage);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['posts'] });
