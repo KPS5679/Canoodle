@@ -109,12 +109,19 @@ function rowToPost(row: PostRow): Post {
   };
 }
 
-/** Fetch all posts globally, ordered newest first. */
+// Cap the feed query so it stays fast as posts accumulate, instead of
+// pulling every row in the table on every load. 100 is generous for a
+// scrolling social feed; raise this (and add real pagination) if the
+// feed needs to go deeper than that.
+const POSTS_FETCH_LIMIT = 100;
+
+/** Fetch the most recent posts globally, ordered newest first. */
 export async function fetchAllPosts(): Promise<Post[]> {
   const { data, error } = await supabase
     .from('posts')
     .select('*')
-    .order('timestamp', { ascending: false });
+    .order('timestamp', { ascending: false })
+    .limit(POSTS_FETCH_LIMIT);
 
   if (error) {
     console.error('Supabase: Error fetching posts:', error.message);

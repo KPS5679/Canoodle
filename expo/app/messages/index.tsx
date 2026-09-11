@@ -1,12 +1,12 @@
 import React from 'react';
-import { View, StyleSheet, Text, TouchableOpacity, ScrollView, Image } from 'react-native';
+import { View, StyleSheet, Text, TouchableOpacity, ScrollView, Image, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { MessageCircle, ArrowLeft } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
 
 export default function MessagesListScreen() {
-  const { theme, getConversations } = useApp();
+  const { theme, getConversations, isFetchingMessages, refetchMessages } = useApp();
   const conversations = getConversations();
 
   const formatTime = (timestamp: number) => {
@@ -32,7 +32,18 @@ export default function MessagesListScreen() {
         <View style={{ width: 24 }} />
       </View>
 
-      <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        style={styles.content}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={isFetchingMessages}
+            onRefresh={refetchMessages}
+            tintColor={theme.primary}
+            colors={[theme.primary]}
+          />
+        }
+      >
         {conversations.length === 0 ? (
           <View style={styles.emptyState}>
             <MessageCircle color={theme.textSecondary} size={64} />

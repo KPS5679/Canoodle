@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, StyleSheet, Text, TextInput, TouchableOpacity, Modal, Pressable, ScrollView, Alert, Image, Platform } from 'react-native';
+import { View, StyleSheet, Text, TextInput, TouchableOpacity, Modal, Pressable, ScrollView, Alert, Image, Platform, ActivityIndicator } from 'react-native';
 import { router } from 'expo-router';
 import * as Location from 'expo-location';
 import * as ImagePicker from 'expo-image-picker';
@@ -27,27 +27,53 @@ export default function AddPinModal() {
   const [description, setDescription] = useState('');
   const [location, setLocation] = useState<Location.LocationObject | null>(null);
   const [locationName, setLocationName] = useState('Current Location');
+  const [locationStatus, setLocationStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [selectedPosition, setSelectedPosition] = useState<string>('');
   const [customPosition, setCustomPosition] = useState('');
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
 
-  useEffect(() => {
-    (async () => {
-      const currentLocation = await Location.getCurrentPositionAsync({});
-      setLocation(currentLocation);
-      
-      const reverseGeocode = await Location.reverseGeocodeAsync({
-        latitude: currentLocation.coords.latitude,
-        longitude: currentLocation.coords.longitude,
-      });
-      
-      if (reverseGeocode[0]) {
-        const place = reverseGeocode[0];
-        const name = [place.name, place.city, place.region].filter(Boolean).join(', ');
-        setLocationName(name || 'Current Location');
+  const detectLocation = React.useCallback(async () => {
+    setLocationStatus('loading');
+    try {
+      const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), 12000));
+      const currentLocation = await Promise.race([
+        Location.getCurrentPositionAsync({}),
+        timeout,
+      ]);
+
+      if (!currentLocation) {
+        setLocationStatus('error');
+        return;
       }
-    })();
+
+      setLocation(currentLocation);
+      setLocationStatus('ready');
+
+      try {
+        const reverseGeocode = await Location.reverseGeocodeAsync({
+          latitude: currentLocation.coords.latitude,
+          longitude: currentLocation.coords.longitude,
+        });
+
+        if (reverseGeocode[0]) {
+          const place = reverseGeocode[0];
+          const name = [place.name, place.city, place.region].filter(Boolean).join(', ');
+          setLocationName(name || 'Current Location');
+        }
+      } catch (geocodeErr) {
+        // Reverse geocoding is a nice-to-have label — the pin still has real
+        // coordinates from getCurrentPositionAsync, so don't block on this.
+        console.error('Reverse geocode failed:', geocodeErr);
+      }
+    } catch (err) {
+      console.error('Failed to get location for new pin:', err);
+      setLocationStatus('error');
+    }
   }, []);
+
+  useEffect(() => {
+    detectLocation();
+  }, [detectLocation]);
 
   const takePhoto = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -147,9 +173,25 @@ export default function AddPinModal() {
           <ScrollView showsVerticalScrollIndicator={false}>
             <View style={styles.section}>
               <Text style={[styles.label, { color: theme.text }]}>Location</Text>
-              <View style={[styles.locationBox, { backgroundColor: theme.background, borderColor: theme.border }]}>
-                <Text style={[styles.locationText, { color: theme.text }]}>{locationName}</Text>
-              </View>
+              {locationStatus === 'loading' ? (
+                <View style={[styles.locationBox, { backgroundColor: theme.background, borderColor: theme.border }]}>
+                  <ActivityIndicator size="small" color={theme.primary} />
+                  <Text style={[styles.locationText, { color: theme.textSecondary }]}>Detecting location...</Text>
+                </View>
+              ) : locationStatus === 'error' ? (
+                <TouchableOpacity
+                  style={[styles.locationBox, { backgroundColor: theme.background, borderColor: theme.border }]}
+                  onPress={detectLocation}
+                >
+                  <Text style={[styles.locationText, { color: theme.textSecondary }]}>
+                    Couldn't detect location. Tap to retry.
+                  </Text>
+                </TouchableOpacity>
+              ) : (
+                <View style={[styles.locationBox, { backgroundColor: theme.background, borderColor: theme.border }]}>
+                  <Text style={[styles.locationText, { color: theme.text }]}>{locationName}</Text>
+                </View>
+              )}
             </View>
 
             <View style={styles.section}>
@@ -304,6 +346,9 @@ const styles = StyleSheet.create({
     padding: 16,
     borderRadius: 16,
     borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
   },
   locationText: {
     fontSize: 15,

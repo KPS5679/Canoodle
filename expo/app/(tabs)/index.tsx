@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, StyleSheet, TouchableOpacity, Text, Alert, Platform, Image, Animated, Dimensions, ScrollView } from 'react-native';
+import { View, StyleSheet, TouchableOpacity, Text, Alert, Platform, Image, Animated, Dimensions, ScrollView, ActivityIndicator, Linking } from 'react-native';
 import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
 import * as Location from 'expo-location';
 import * as Haptics from 'expo-haptics';
@@ -33,25 +33,54 @@ const allPositionLabels: { [key: string]: string } = {
   'other': 'Other',
 };
 
+type LocationStatus = 'loading' | 'granted' | 'denied' | 'timeout' | 'error';
+
+const LOCATION_TIMEOUT_MS = 12000;
+
 export default function MapScreen() {
   const { theme, pins, isSinglePlayerMode, toggleSinglePlayerMode } = useApp();
   const [location, setLocation] = useState<Location.LocationObject | null>(null);
-  const [hasPermission, setHasPermission] = useState(false);
+  // On web there is no native map to center, so skip the location gate
+  // entirely and go straight to the "not available on this platform"
+  // message instead of hanging on a permission/GPS prompt that may never
+  // resolve in a browser.
+  const [status, setStatus] = useState<LocationStatus>(Platform.OS === 'web' ? 'granted' : 'loading');
   const [selectedPin, setSelectedPin] = useState<Pin | null>(null);
   const slideAnim = useRef(new Animated.Value(300)).current;
 
-  useEffect(() => {
-    (async () => {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== 'granted') {
-        Alert.alert('Permission denied', 'Location permission is required to use this app');
+  const requestLocation = React.useCallback(async () => {
+    if (Platform.OS === 'web') return;
+    setStatus('loading');
+    try {
+      const { status: permStatus } = await Location.requestForegroundPermissionsAsync();
+      if (permStatus !== 'granted') {
+        setStatus('denied');
         return;
       }
-      setHasPermission(true);
-      const currentLocation = await Location.getCurrentPositionAsync({});
+
+      const timeout = new Promise<null>((resolve) => {
+        setTimeout(() => resolve(null), LOCATION_TIMEOUT_MS);
+      });
+      const currentLocation = await Promise.race([
+        Location.getCurrentPositionAsync({}),
+        timeout,
+      ]);
+
+      if (!currentLocation) {
+        setStatus('timeout');
+        return;
+      }
       setLocation(currentLocation);
-    })();
+      setStatus('granted');
+    } catch (err) {
+      console.error('Failed to get location:', err);
+      setStatus('error');
+    }
   }, []);
+
+  useEffect(() => {
+    requestLocation();
+  }, [requestLocation]);
 
   const filteredPins = pins.filter(pin => pin.isSinglePlayer === isSinglePlayerMode);
 
@@ -85,19 +114,71 @@ export default function MapScreen() {
   };
 
   const handleDropPin = () => {
+    if (Platform.OS === 'web') {
+      Alert.alert('Not available on web', 'Dropping a pin requires the mobile app.');
+      return;
+    }
     if (!location) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      Alert.alert('No location', 'Please wait for location to be detected');
+      Alert.alert('No location', 'Please wait for location to be detected, or try again below.');
       return;
     }
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     router.push('/add-pin');
   };
 
-  if (!hasPermission || !location) {
+  if (status === 'loading') {
     return (
       <View style={[styles.loadingContainer, { backgroundColor: theme.background }]}>
-        <Text style={[styles.loadingText, { color: theme.text }]}>Loading map...</Text>
+        <ActivityIndicator size="large" color={theme.primary} />
+        <Text style={[styles.loadingText, { color: theme.text, marginTop: 16 }]}>Finding your location...</Text>
+      </View>
+    );
+  }
+
+  if (status === 'denied' || status === 'timeout' || status === 'error') {
+    const copy = status === 'denied'
+      ? {
+          title: 'Location access needed',
+          body: 'ShagMaps uses your location to show the map and let you drop pins nearby. Enable location access to continue.',
+        }
+      : status === 'timeout'
+      ? {
+          title: "Couldn't get your location",
+          body: 'This is taking longer than expected. Check that location services are on and try again.',
+        }
+      : {
+          title: 'Something went wrong',
+          body: "We couldn't get your location. Please try again.",
+        };
+
+    return (
+      <View style={[styles.loadingContainer, { backgroundColor: theme.background, paddingHorizontal: 32 }]}>
+        <MapPin color={theme.textSecondary} size={48} />
+        <Text style={[styles.errorTitle, { color: theme.text }]}>{copy.title}</Text>
+        <Text style={[styles.errorBody, { color: theme.textSecondary }]}>{copy.body}</Text>
+        <TouchableOpacity
+          style={[styles.retryButton, { backgroundColor: theme.primary }]}
+          onPress={requestLocation}
+        >
+          <Text style={styles.retryButtonText}>Try Again</Text>
+        </TouchableOpacity>
+        {status === 'denied' && (
+          <TouchableOpacity style={styles.settingsLink} onPress={() => Linking.openSettings()}>
+            <Text style={[styles.settingsLinkText, { color: theme.primary }]}>Open Settings</Text>
+          </TouchableOpacity>
+        )}
+      </View>
+    );
+  }
+
+  // Guaranteed non-null here: status only reaches 'granted' on native after
+  // requestLocation successfully calls setLocation (web short-circuits to
+  // the branch above and never reaches the native MapView).
+  if (Platform.OS !== 'web' && !location) {
+    return (
+      <View style={[styles.loadingContainer, { backgroundColor: theme.background }]}>
+        <ActivityIndicator size="large" color={theme.primary} />
       </View>
     );
   }
@@ -113,8 +194,8 @@ export default function MapScreen() {
           provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined}
           style={styles.map}
           initialRegion={{
-            latitude: location.coords.latitude,
-            longitude: location.coords.longitude,
+            latitude: location!.coords.latitude,
+            longitude: location!.coords.longitude,
             latitudeDelta: 0.05,
             longitudeDelta: 0.05,
           }}
@@ -180,6 +261,7 @@ export default function MapScreen() {
             <TouchableOpacity
               style={[styles.closeButton, { backgroundColor: theme.background }]}
               onPress={hidePinDetail}
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
               testID="close-pin-detail"
             >
               <X color={theme.textSecondary} size={18} />
@@ -258,6 +340,41 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     fontSize: 16,
+    fontWeight: '600',
+  },
+  errorTitle: {
+    fontSize: 20,
+    fontWeight: '800',
+    marginTop: 20,
+    textAlign: 'center',
+  },
+  errorBody: {
+    fontSize: 15,
+    lineHeight: 21,
+    textAlign: 'center',
+    marginTop: 8,
+    marginBottom: 24,
+  },
+  retryButton: {
+    paddingHorizontal: 32,
+    paddingVertical: 14,
+    borderRadius: 14,
+    minHeight: 48,
+    justifyContent: 'center',
+  },
+  retryButtonText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  settingsLink: {
+    marginTop: 16,
+    padding: 8,
+    minHeight: 44,
+    justifyContent: 'center',
+  },
+  settingsLinkText: {
+    fontSize: 14,
     fontWeight: '600',
   },
   header: {

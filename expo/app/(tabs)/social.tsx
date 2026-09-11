@@ -1,13 +1,16 @@
 import React from 'react';
-import { View, StyleSheet, Text, TouchableOpacity, ScrollView, Image } from 'react-native';
+import { View, StyleSheet, Text, TouchableOpacity, FlatList, Image, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
-import { Heart, MessageCircle, Users, Plus } from 'lucide-react-native';
+import { Heart, MessageCircle, Users, Plus, Mail } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
 import { router } from 'expo-router';
 
+type Post = ReturnType<typeof useApp>['posts'][number];
+
 export default function SocialScreen() {
-  const { theme, posts, currentUser, likePost } = useApp();
+  const { theme, posts, currentUser, likePost, getConversations, isFetchingPosts, refetchPosts } = useApp();
+  const unreadCount = getConversations().reduce((sum, c) => sum + c.unreadCount, 0);
 
   const formatTime = (timestamp: number) => {
     const now = Date.now();
@@ -22,42 +25,17 @@ export default function SocialScreen() {
     return `${days}d ago`;
   };
 
-  return (
-    <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
-      <View style={[styles.header, { backgroundColor: theme.cardBg, borderBottomColor: theme.border }]}>
-        <Text style={[styles.headerTitle, { color: theme.primary }]}>Social Feed</Text>
-        <TouchableOpacity
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-            router.push('/friends');
-          }}
-          style={[styles.friendsHeaderButton, { backgroundColor: theme.secondary }]}
-        >
-          <Users color={theme.primary} size={20} />
-        </TouchableOpacity>
-      </View>
-
-      <ScrollView style={styles.feed} showsVerticalScrollIndicator={false} contentContainerStyle={styles.feedContent}>
-        {posts.length === 0 && (
-          <View style={styles.emptyState}>
-            <Text style={[styles.emptyTitle, { color: theme.text }]}>No posts yet</Text>
-            <Text style={[styles.emptySubtitle, { color: theme.textSecondary }]}>
-              Tap the + button to share something
-            </Text>
-          </View>
-        )}
-        {posts.map((post) => {
-          const hasLiked = currentUser ? (post.likedBy || []).includes(currentUser.id) : false;
-          return (
-            <TouchableOpacity
-              key={post.id}
-              style={[styles.postCard, { backgroundColor: theme.cardBg }]}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                router.push(`/post/${post.id}`);
-              }}
-              activeOpacity={0.7}
-            >
+  const renderPost = ({ item: post }: { item: Post }) => {
+    const hasLiked = currentUser ? (post.likedBy || []).includes(currentUser.id) : false;
+    return (
+      <TouchableOpacity
+        style={[styles.postCard, { backgroundColor: theme.cardBg }]}
+        onPress={() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          router.push(`/post/${post.id}`);
+        }}
+        activeOpacity={0.7}
+      >
               <View style={styles.postHeader}>
                 <View style={[styles.postAvatar, { backgroundColor: theme.secondary }]}>
                   {post.profileImage ? (
@@ -111,11 +89,71 @@ export default function SocialScreen() {
                   </Text>
                 </TouchableOpacity>
               </View>
-            </TouchableOpacity>
-          );
-        })}
-        <View style={styles.feedBottomSpacer} />
-      </ScrollView>
+      </TouchableOpacity>
+    );
+  };
+
+  return (
+    <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
+      <View style={[styles.header, { backgroundColor: theme.cardBg, borderBottomColor: theme.border }]}>
+        <Text style={[styles.headerTitle, { color: theme.primary }]}>Social Feed</Text>
+        <View style={styles.headerActions}>
+          <TouchableOpacity
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+              router.push('/messages');
+            }}
+            style={[styles.friendsHeaderButton, { backgroundColor: theme.secondary }]}
+            testID="open-messages"
+          >
+            <Mail color={theme.primary} size={20} />
+            {unreadCount > 0 && (
+              <View style={[styles.headerBadge, { backgroundColor: theme.primary }]}>
+                <Text style={styles.headerBadgeText}>{unreadCount > 9 ? '9+' : unreadCount}</Text>
+              </View>
+            )}
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+              router.push('/friends');
+            }}
+            style={[styles.friendsHeaderButton, { backgroundColor: theme.secondary }]}
+          >
+            <Users color={theme.primary} size={20} />
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      <FlatList
+        style={styles.feed}
+        contentContainerStyle={styles.feedContent}
+        showsVerticalScrollIndicator={false}
+        data={posts}
+        keyExtractor={(post) => post.id}
+        renderItem={renderPost}
+        removeClippedSubviews
+        initialNumToRender={8}
+        maxToRenderPerBatch={8}
+        windowSize={7}
+        refreshControl={
+          <RefreshControl
+            refreshing={isFetchingPosts}
+            onRefresh={refetchPosts}
+            tintColor={theme.primary}
+            colors={[theme.primary]}
+          />
+        }
+        ListEmptyComponent={
+          <View style={styles.emptyState}>
+            <Text style={[styles.emptyTitle, { color: theme.text }]}>No posts yet</Text>
+            <Text style={[styles.emptySubtitle, { color: theme.textSecondary }]}>
+              Tap the + button to share something
+            </Text>
+          </View>
+        }
+        ListFooterComponent={<View style={styles.feedBottomSpacer} />}
+      />
 
       <TouchableOpacity
         style={[styles.fab, { backgroundColor: theme.primary }]}
@@ -147,12 +185,34 @@ const styles = StyleSheet.create({
     fontSize: 28,
     fontWeight: '800',
   },
+  headerActions: {
+    flexDirection: 'row',
+    gap: 10,
+  },
   friendsHeaderButton: {
     width: 40,
     height: 40,
     borderRadius: 20,
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  headerBadge: {
+    position: 'absolute',
+    top: -2,
+    right: -2,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 4,
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+  },
+  headerBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '800',
   },
   feed: {
     flex: 1,

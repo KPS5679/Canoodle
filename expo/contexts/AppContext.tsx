@@ -352,7 +352,7 @@ export const [AppProvider, useApp] = createContextHook(() => {
 
   const markMessagesAsRead = useCallback((conversationUserId: string) => {
     markMessagesAsReadMutation.mutate({ conversationUserId });
-  }, [markMessagesAsReadMutation]);
+  }, [markMessagesAsReadMutation.mutate]);
 
   /* ────────────────────────────  HELPERS  ───────────────────────────── */
 
@@ -410,6 +410,8 @@ export const [AppProvider, useApp] = createContextHook(() => {
     isLoading: pinsQuery.isLoading || friendsQuery.isLoading,
     isFetchingPosts: postsQuery.isFetching,
     refetchPosts: postsQuery.refetch,
+    isFetchingMessages: messagesQuery.isFetching,
+    refetchMessages: messagesQuery.refetch,
   }), [
     theme,
     isSinglePlayerMode,
@@ -441,5 +443,7 @@ export const [AppProvider, useApp] = createContextHook(() => {
     friendsQuery.isLoading,
     postsQuery.isFetching,
     postsQuery.refetch,
+    messagesQuery.isFetching,
+    messagesQuery.refetch,
   ]);
 });
