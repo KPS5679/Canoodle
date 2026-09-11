@@ -71,7 +71,13 @@ export default function PostDetailScreen() {
 
         <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
           <View style={[styles.postCard, { backgroundColor: theme.cardBg }]}>
-            <View style={styles.postHeader}>
+            <TouchableOpacity
+              style={styles.postHeader}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                router.push(`/user/${post.userId}`);
+              }}
+            >
               <View style={[styles.postAvatar, { backgroundColor: theme.secondary }]}>
                 {post.profileImage ? (
                   <Image source={{ uri: post.profileImage }} style={styles.avatarImage} />
@@ -87,7 +93,7 @@ export default function PostDetailScreen() {
                   {formatTime(post.timestamp)}
                 </Text>
               </View>
-            </View>
+            </TouchableOpacity>
             {post.content ? (
               <Text style={[styles.postContent, { color: theme.text }]}>{post.content}</Text>
             ) : null}
@@ -129,20 +135,34 @@ export default function PostDetailScreen() {
             ) : (
               (post.comments || []).map((comment) => (
                 <View key={comment.id} style={[styles.commentCard, { backgroundColor: theme.cardBg }]}>
-                  <View style={[styles.commentAvatar, { backgroundColor: theme.secondary }]}>
-                    {comment.profileImage ? (
-                      <Image source={{ uri: comment.profileImage }} style={styles.commentAvatarImage} />
-                    ) : (
-                      <Text style={[styles.commentAvatarText, { color: theme.primary }]}>
-                        {comment.username[0].toUpperCase()}
-                      </Text>
-                    )}
-                  </View>
+                  <TouchableOpacity
+                    onPress={() => {
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                      router.push(`/user/${comment.userId}`);
+                    }}
+                  >
+                    <View style={[styles.commentAvatar, { backgroundColor: theme.secondary }]}>
+                      {comment.profileImage ? (
+                        <Image source={{ uri: comment.profileImage }} style={styles.commentAvatarImage} />
+                      ) : (
+                        <Text style={[styles.commentAvatarText, { color: theme.primary }]}>
+                          {comment.username[0].toUpperCase()}
+                        </Text>
+                      )}
+                    </View>
+                  </TouchableOpacity>
                   <View style={styles.commentContent}>
                     <View style={styles.commentHeader}>
-                      <Text style={[styles.commentUsername, { color: theme.text }]}>
-                        {comment.username}
-                      </Text>
+                      <TouchableOpacity
+                        onPress={() => {
+                          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                          router.push(`/user/${comment.userId}`);
+                        }}
+                      >
+                        <Text style={[styles.commentUsername, { color: theme.text }]}>
+                          {comment.username}
+                        </Text>
+                      </TouchableOpacity>
                       <Text style={[styles.commentTime, { color: theme.textSecondary }]}>
                         {formatTime(comment.timestamp)}
                       </Text>

@@ -9,8 +9,9 @@ import { router } from 'expo-router';
 type Post = ReturnType<typeof useApp>['posts'][number];
 
 export default function SocialScreen() {
-  const { theme, posts, currentUser, likePost, getConversations, isFetchingPosts, refetchPosts } = useApp();
+  const { theme, posts, currentUser, likePost, getConversations, isFetchingPosts, refetchPosts, friendRequests } = useApp();
   const unreadCount = getConversations().reduce((sum, c) => sum + c.unreadCount, 0);
+  const pendingRequestCount = friendRequests.length;
 
   const formatTime = (timestamp: number) => {
     const now = Date.now();
@@ -36,7 +37,15 @@ export default function SocialScreen() {
         }}
         activeOpacity={0.7}
       >
-              <View style={styles.postHeader}>
+              <TouchableOpacity
+                style={styles.postHeader}
+                onPress={(e) => {
+                  e.stopPropagation();
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  router.push(`/user/${post.userId}`);
+                }}
+                hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
+              >
                 <View style={[styles.postAvatar, { backgroundColor: theme.secondary }]}>
                   {post.profileImage ? (
                     <Image source={{ uri: post.profileImage }} style={styles.avatarImage} />
@@ -52,7 +61,7 @@ export default function SocialScreen() {
                     {formatTime(post.timestamp)}
                   </Text>
                 </View>
-              </View>
+              </TouchableOpacity>
               {post.content && (
                 <Text style={[styles.postContent, { color: theme.text }]}>{post.content}</Text>
               )}
@@ -119,8 +128,14 @@ export default function SocialScreen() {
               router.push('/friends');
             }}
             style={[styles.friendsHeaderButton, { backgroundColor: theme.secondary }]}
+            testID="open-friends"
           >
             <Users color={theme.primary} size={20} />
+            {pendingRequestCount > 0 && (
+              <View style={[styles.headerBadge, { backgroundColor: theme.primary }]}>
+                <Text style={styles.headerBadgeText}>{pendingRequestCount > 9 ? '9+' : pendingRequestCount}</Text>
+              </View>
+            )}
           </TouchableOpacity>
         </View>
       </View>

@@ -6,7 +6,7 @@ import { pinkTheme, blueTheme } from '@/constants/colors';
 import { useNotifications } from '@/hooks/useNotifications';
 import { uploadImageIfLocal } from '@/lib/supabase-storage';
 import { useAuth } from '@/contexts/AuthContext';
-import type { Pin, Friend, Post, FriendRequest, Message, Conversation, Comment } from '@/types';
+import type { Pin, Friend, Post, FriendRequest, Message, Conversation, Comment, PinScope, GroupConversation, GroupParticipant } from '@/types';
 
 /* Stable empty arrays so that `query.data ?? EMPTY` returns the same
  * reference across renders while data is loading.  Without this, each
@@ -16,15 +16,19 @@ const EMPTY_PINS: Pin[] = [];
 const EMPTY_FRIENDS: Friend[] = [];
 const EMPTY_REQUESTS: FriendRequest[] = [];
 const EMPTY_MESSAGES: Message[] = [];
+const EMPTY_GROUP_CONVERSATIONS: GroupConversation[] = [];
 
 import {
   fetchPinsForUser,
+  fetchPinsForUsers,
+  fetchAllPins,
   createPin as createPinDb,
   fetchAllPosts,
   createPost as createPostDb,
   togglePostLike as togglePostLikeDb,
   addPostComment as addPostCommentDb,
   fetchFriends,
+  addFriendship,
   removeFriendship as removeFriendshipDb,
   sendFriendRequestDb,
   fetchPendingRequests,
@@ -36,6 +40,8 @@ import {
   markMessagesAsReadDb,
   fetchAllMessagesForUser,
   buildConversations,
+  fetchGroupConversationsForUser,
+  createGroupConversation,
 } from '@/lib/supabase-data';
 
 export const [AppProvider, useApp] = createContextHook(() => {
@@ -55,6 +61,7 @@ export const [AppProvider, useApp] = createContextHook(() => {
   } = useNotifications();
 
   const currentUserId = authUser?.id ?? '';
+  const [pinScope, setPinScope] = useState<PinScope>('mine');
 
   /* ────────────────────────────  QUERIES  ───────────────────────────── */
 
@@ -70,6 +77,30 @@ export const [AppProvider, useApp] = createContextHook(() => {
     queryFn: () => fetchFriends(currentUserId),
     enabled: !!currentUserId,
     staleTime: 30_000,
+  });
+
+  const friends = friendsQuery.data ?? EMPTY_FRIENDS;
+  const friendIdList = useMemo(() => friends.map(f => f.id), [friends]);
+
+  const friendsPinsQuery = useQuery({
+    queryKey: ['pins', 'friends', currentUserId, friendIdList],
+    queryFn: () => fetchPinsForUsers(friendIdList),
+    enabled: pinScope === 'friends' && friendIdList.length > 0,
+    staleTime: 30_000,
+  });
+
+  const globalPinsQuery = useQuery({
+    queryKey: ['pins', 'global'],
+    queryFn: () => fetchAllPins(),
+    enabled: pinScope === 'global',
+    staleTime: 30_000,
+  });
+
+  const groupConversationsQuery = useQuery({
+    queryKey: ['groupConversations', currentUserId],
+    queryFn: () => fetchGroupConversationsForUser(currentUserId),
+    enabled: !!currentUserId,
+    staleTime: 10_000,
   });
 
   const postsQuery = useQuery({
@@ -95,10 +126,20 @@ export const [AppProvider, useApp] = createContextHook(() => {
 
   /* ────────────────────────  DERIVED STATE  ─────────────────────────── */
 
-  const pins = pinsQuery.data ?? EMPTY_PINS;
-  const friends = friendsQuery.data ?? EMPTY_FRIENDS;
+  const myPins = pinsQuery.data ?? EMPTY_PINS;
   const friendRequests = friendRequestsQuery.data ?? EMPTY_REQUESTS;
   const messages = messagesQuery.data ?? EMPTY_MESSAGES;
+  const groupConversations = groupConversationsQuery.data ?? EMPTY_GROUP_CONVERSATIONS;
+
+  const pins = useMemo(() => {
+    if (pinScope === 'friends') return friendsPinsQuery.data ?? EMPTY_PINS;
+    if (pinScope === 'global') return globalPinsQuery.data ?? EMPTY_PINS;
+    return myPins;
+  }, [pinScope, myPins, friendsPinsQuery.data, globalPinsQuery.data]);
+
+  const cyclePinScope = useCallback(() => {
+    setPinScope(prev => (prev === 'mine' ? 'friends' : prev === 'friends' ? 'global' : 'mine'));
+  }, []);
 
   const friendIds = useMemo(() => new Set(friends.map(f => f.id)), [friends]);
   const posts = useMemo(() => {
@@ -148,7 +189,10 @@ export const [AppProvider, useApp] = createContextHook(() => {
       return createdPin;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['pins', currentUserId] });
+      // Prefix-match invalidation: clears the "mine" query plus the
+      // friends/global scoped pin queries, so a freshly dropped pin shows up
+      // right away no matter which map filter is currently active.
+      queryClient.invalidateQueries({ queryKey: ['pins'] });
       queryClient.invalidateQueries({ queryKey: ['posts'] });
     },
     onError: (err) => console.error('Failed to create pin:', err),
@@ -353,6 +397,31 @@ export const [AppProvider, useApp] = createContextHook(() => {
     markMessagesAsReadMutation.mutate({ conversationUserId });
   }, [markMessagesAsReadMutation.mutate]);
 
+  /* GROUP CHATS */
+
+  const createGroupChatMutation = useMutation({
+    mutationFn: async (friendIds: string[]) => {
+      if (!authUser) throw new Error('No authenticated user');
+      const others: GroupParticipant[] = friendIds
+        .map(id => friends.find(f => f.id === id))
+        .filter((f): f is Friend => !!f)
+        .map(f => ({ id: f.id, username: f.username, profileImage: f.profileImage }));
+      const participants: GroupParticipant[] = [
+        { id: authUser.id, username: authUser.username, profileImage: authUser.profileImage },
+        ...others,
+      ];
+      return createGroupConversation(authUser.id, participants);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['groupConversations', currentUserId] });
+    },
+    onError: (err) => console.error('Failed to create group chat:', err),
+  });
+
+  const createGroupChat = useCallback((friendIds: string[]): Promise<string> => {
+    return createGroupChatMutation.mutateAsync(friendIds);
+  }, [createGroupChatMutation.mutateAsync]);
+
   /* ────────────────────────────  HELPERS  ───────────────────────────── */
 
   const getConversations = useCallback((): Conversation[] => {
@@ -386,10 +455,13 @@ export const [AppProvider, useApp] = createContextHook(() => {
     currentUser: authUser,
     isAuthenticated,
     pins,
+    pinScope,
+    cyclePinScope,
     friends,
     posts,
     friendRequests,
     messages,
+    groupConversations,
     expoPushToken,
     addPin,
     addPost,
@@ -402,6 +474,7 @@ export const [AppProvider, useApp] = createContextHook(() => {
     removeFriend,
     sendMessage,
     markMessagesAsRead,
+    createGroupChat,
     getConversations,
     getMessagesWithUser,
     getUserById,
@@ -411,9 +484,8 @@ export const [AppProvider, useApp] = createContextHook(() => {
     refetchPosts: postsQuery.refetch,
     isFetchingMessages: messagesQuery.isFetching,
     refetchMessages: messagesQuery.refetch,
-    refetchPins: pinsQuery.refetch,
-    refetchFriends: friendsQuery.refetch,
-    refetchFriendRequests: friendRequestsQuery.refetch,
+    isFetchingGroupConversations: groupConversationsQuery.isFetching,
+    refetchGroupConversations: groupConversationsQuery.refetch,
   }), [
     theme,
     isSinglePlayerMode,
@@ -421,10 +493,13 @@ export const [AppProvider, useApp] = createContextHook(() => {
     authUser,
     isAuthenticated,
     pins,
+    pinScope,
+    cyclePinScope,
     friends,
     posts,
     friendRequests,
     messages,
+    groupConversations,
     expoPushToken,
     addPin,
     addPost,
@@ -437,6 +512,7 @@ export const [AppProvider, useApp] = createContextHook(() => {
     removeFriend,
     sendMessage,
     markMessagesAsRead,
+    createGroupChat,
     getConversations,
     getMessagesWithUser,
     getUserById,
@@ -447,8 +523,7 @@ export const [AppProvider, useApp] = createContextHook(() => {
     postsQuery.refetch,
     messagesQuery.isFetching,
     messagesQuery.refetch,
-    pinsQuery.refetch,
-    friendsQuery.refetch,
-    friendRequestsQuery.refetch,
+    groupConversationsQuery.isFetching,
+    groupConversationsQuery.refetch,
   ]);
 });

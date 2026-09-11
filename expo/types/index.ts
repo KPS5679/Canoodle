@@ -1,5 +1,6 @@
 export interface Pin {
   id: string;
+  userId: string;
   latitude: number;
   longitude: number;
   rating: number;
@@ -10,6 +11,8 @@ export interface Pin {
   position: string;
   image: string | null;
 }
+
+export type PinScope = 'mine' | 'friends' | 'global';
 
 export interface User {
   id: string;
@@ -82,6 +85,30 @@ export interface Conversation {
   lastMessage: string;
   timestamp: number;
   unreadCount: number;
+}
+
+export interface GroupParticipant {
+  id: string;
+  username: string;
+  profileImage: string | null;
+}
+
+export interface GroupConversation {
+  id: string;
+  name: string | null;
+  createdBy: string;
+  participants: GroupParticipant[];
+  lastMessage: string;
+  timestamp: number;
+  unreadCount: number;
+}
+
+export interface GroupMessage {
+  id: string;
+  conversationId: string;
+  fromUserId: string;
+  content: string;
+  timestamp: number;
 }
 
 export interface OtherUser extends User {

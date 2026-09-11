@@ -1,13 +1,64 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { View, StyleSheet, Text, TouchableOpacity, ScrollView, Image, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import { MessageCircle, ArrowLeft } from 'lucide-react-native';
+import * as Haptics from 'expo-haptics';
+import { MessageCircle, ArrowLeft, SquarePen, Users } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
 
+type InboxItem =
+  | { kind: 'direct'; key: string; userId: string; username: string; profileImage: string | null; lastMessage: string; timestamp: number; unreadCount: number }
+  | { kind: 'group'; key: string; conversationId: string; title: string; lastMessage: string; timestamp: number; unreadCount: number };
+
 export default function MessagesListScreen() {
-  const { theme, getConversations, isFetchingMessages, refetchMessages } = useApp();
+  const {
+    theme,
+    getConversations,
+    isFetchingMessages,
+    refetchMessages,
+    groupConversations,
+    isFetchingGroupConversations,
+    refetchGroupConversations,
+    currentUser,
+  } = useApp();
   const conversations = getConversations();
+
+  const items = useMemo<InboxItem[]>(() => {
+    const direct: InboxItem[] = conversations.map(c => ({
+      kind: 'direct',
+      key: `d-${c.userId}`,
+      userId: c.userId,
+      username: c.username,
+      profileImage: c.profileImage,
+      lastMessage: c.lastMessage,
+      timestamp: c.timestamp,
+      unreadCount: c.unreadCount,
+    }));
+
+    const groups: InboxItem[] = groupConversations.map(g => {
+      const others = g.participants.filter(p => p.id !== currentUser?.id);
+      const title = g.name && g.name.trim().length > 0
+        ? g.name
+        : others.map(p => p.username).join(', ') || 'Group chat';
+      return {
+        kind: 'group',
+        key: `g-${g.id}`,
+        conversationId: g.id,
+        title,
+        lastMessage: g.lastMessage,
+        timestamp: g.timestamp,
+        unreadCount: g.unreadCount,
+      };
+    });
+
+    return [...direct, ...groups].sort((a, b) => b.timestamp - a.timestamp);
+  }, [conversations, groupConversations, currentUser?.id]);
+
+  const isFetching = isFetchingMessages || isFetchingGroupConversations;
+  const onRefresh = () => {
+    refetchMessages();
+    refetchGroupConversations();
+  };
 
   const formatTime = (timestamp: number) => {
     const now = Date.now();
@@ -32,19 +83,31 @@ export default function MessagesListScreen() {
         <View style={{ width: 24 }} />
       </View>
 
+      <TouchableOpacity
+        style={[styles.newMessageBar, { backgroundColor: theme.cardBg, borderColor: theme.border }]}
+        onPress={() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+          router.push('/messages/new' as any);
+        }}
+        testID="new-message"
+      >
+        <SquarePen color={theme.primary} size={20} />
+        <Text style={[styles.newMessageText, { color: theme.primary }]}>Send New Message</Text>
+      </TouchableOpacity>
+
       <ScrollView
         style={styles.content}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
-            refreshing={isFetchingMessages}
-            onRefresh={refetchMessages}
+            refreshing={isFetching}
+            onRefresh={onRefresh}
             tintColor={theme.primary}
             colors={[theme.primary]}
           />
         }
       >
-        {conversations.length === 0 ? (
+        {items.length === 0 ? (
           <View style={styles.emptyState}>
             <MessageCircle color={theme.textSecondary} size={64} />
             <Text style={[styles.emptyText, { color: theme.textSecondary }]}>
@@ -55,48 +118,62 @@ export default function MessagesListScreen() {
             </Text>
           </View>
         ) : (
-          conversations.map(conv => (
-            <TouchableOpacity
-              key={conv.userId}
-              style={[styles.conversationItem, { backgroundColor: theme.cardBg }]}
-              onPress={() => router.push(`/messages/${conv.userId}` as any)}
-            >
-              <View style={[styles.avatar, { backgroundColor: theme.secondary }]}>
-                {conv.profileImage ? (
-                  <Image source={{ uri: conv.profileImage }} style={styles.avatarImage} />
-                ) : (
-                  <Text style={[styles.avatarText, { color: theme.primary }]}>
-                    {conv.username[0].toUpperCase()}
-                  </Text>
-                )}
-              </View>
-              <View style={styles.conversationContent}>
-                <View style={styles.conversationHeader}>
-                  <Text style={[styles.username, { color: theme.text }]}>{conv.username}</Text>
-                  <Text style={[styles.timestamp, { color: theme.textSecondary }]}>
-                    {formatTime(conv.timestamp)}
-                  </Text>
-                </View>
-                <View style={styles.lastMessageRow}>
-                  <Text 
-                    style={[
-                      styles.lastMessage, 
-                      { color: conv.unreadCount > 0 ? theme.text : theme.textSecondary },
-                      conv.unreadCount > 0 && styles.unreadMessage
-                    ]}
-                    numberOfLines={1}
-                  >
-                    {conv.lastMessage}
-                  </Text>
-                  {conv.unreadCount > 0 && (
-                    <View style={[styles.unreadBadge, { backgroundColor: theme.primary }]}>
-                      <Text style={styles.unreadCount}>{conv.unreadCount}</Text>
-                    </View>
+          items.map(item => {
+            const isGroup = item.kind === 'group';
+            const title = isGroup ? item.title : item.username;
+            const avatarUri = isGroup ? null : item.profileImage;
+
+            return (
+              <TouchableOpacity
+                key={item.key}
+                style={[styles.conversationItem, { backgroundColor: theme.cardBg }]}
+                onPress={() => {
+                  if (isGroup) {
+                    router.push(`/messages/group/${item.conversationId}` as any);
+                  } else {
+                    router.push(`/messages/${item.userId}` as any);
+                  }
+                }}
+              >
+                <View style={[styles.avatar, { backgroundColor: theme.secondary }]}>
+                  {avatarUri ? (
+                    <Image source={{ uri: avatarUri }} style={styles.avatarImage} />
+                  ) : isGroup ? (
+                    <Users color={theme.primary} size={24} />
+                  ) : (
+                    <Text style={[styles.avatarText, { color: theme.primary }]}>
+                      {title[0]?.toUpperCase() ?? '?'}
+                    </Text>
                   )}
                 </View>
-              </View>
-            </TouchableOpacity>
-          ))
+                <View style={styles.conversationContent}>
+                  <View style={styles.conversationHeader}>
+                    <Text style={[styles.username, { color: theme.text }]} numberOfLines={1}>{title}</Text>
+                    <Text style={[styles.timestamp, { color: theme.textSecondary }]}>
+                      {formatTime(item.timestamp)}
+                    </Text>
+                  </View>
+                  <View style={styles.lastMessageRow}>
+                    <Text
+                      style={[
+                        styles.lastMessage,
+                        { color: item.unreadCount > 0 ? theme.text : theme.textSecondary },
+                        item.unreadCount > 0 && styles.unreadMessage
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {item.lastMessage}
+                    </Text>
+                    {item.unreadCount > 0 && (
+                      <View style={[styles.unreadBadge, { backgroundColor: theme.primary }]}>
+                        <Text style={styles.unreadCount}>{item.unreadCount}</Text>
+                      </View>
+                    )}
+                  </View>
+                </View>
+              </TouchableOpacity>
+            );
+          })
         )}
       </ScrollView>
     </SafeAreaView>
@@ -121,6 +198,23 @@ const styles = StyleSheet.create({
   },
   content: {
     flex: 1,
+  },
+  newMessageBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginHorizontal: 16,
+    marginTop: 12,
+    paddingVertical: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    minHeight: 44,
+  },
+  newMessageText: {
+    fontSize: 15,
+    fontWeight: '700',
   },
   emptyState: {
     flex: 1,

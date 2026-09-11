@@ -1,6 +1,5 @@
 import { supabase } from '@/lib/supabase';
-import type { Json } from '@/src/integrations/supabase/types';
-import type { Pin, Post, Comment, Friend, FriendRequest, Message, Conversation } from '@/types';
+import type { Pin, Post, Comment, Friend, FriendRequest, Message, Conversation, GroupConversation, GroupMessage, GroupParticipant } from '@/types';
 
 /* ────────────────────────────────  PINS  ──────────────────────────────── */
 
@@ -21,6 +20,7 @@ interface PinRow {
 function rowToPin(row: PinRow): Pin {
   return {
     id: row.id,
+    userId: row.user_id,
     latitude: row.latitude,
     longitude: row.longitude,
     rating: row.rating ?? 3,
@@ -43,6 +43,41 @@ export async function fetchPinsForUser(userId: string): Promise<Pin[]> {
 
   if (error) {
     console.error('Supabase: Error fetching pins for user:', error.message);
+    throw error;
+  }
+  return (data as PinRow[] ?? []).map(rowToPin);
+}
+
+/** Fetch all pins belonging to any of the given users (e.g. a friends list). */
+export async function fetchPinsForUsers(userIds: string[]): Promise<Pin[]> {
+  if (userIds.length === 0) return [];
+  const { data, error } = await supabase
+    .from('pins')
+    .select('*')
+    .in('user_id', userIds)
+    .order('timestamp', { ascending: false });
+
+  if (error) {
+    console.error('Supabase: Error fetching pins for users:', error.message);
+    throw error;
+  }
+  return (data as PinRow[] ?? []).map(rowToPin);
+}
+
+// Same rationale as POSTS_FETCH_LIMIT below — cap the global pins view so it
+// stays fast as the map fills up with pins from every user.
+const PINS_FETCH_LIMIT = 300;
+
+/** Fetch pins from every user (the "global" map filter). */
+export async function fetchAllPins(): Promise<Pin[]> {
+  const { data, error } = await supabase
+    .from('pins')
+    .select('*')
+    .order('timestamp', { ascending: false })
+    .limit(PINS_FETCH_LIMIT);
+
+  if (error) {
+    console.error('Supabase: Error fetching all pins:', error.message);
     throw error;
   }
   return (data as PinRow[] ?? []).map(rowToPin);
@@ -152,7 +187,7 @@ export async function createPost(
     timestamp,
     likes: 0,
     liked_by: [] as string[],
-    comments: [] as unknown as Json,
+    comments: [] as Comment[],
   };
 
   const { error } = await supabase.from('posts').insert(row);
@@ -211,7 +246,7 @@ export async function addPostComment(
 ): Promise<Post | null> {
   const { error: rpcErr } = await supabase.rpc('add_post_comment', {
     p_post_id: postId,
-    p_comment: comment as unknown as Json,
+    p_comment: comment as unknown as Record<string, unknown>,
   });
   if (rpcErr) {
     console.error('Supabase: Error adding comment:', rpcErr.message);
@@ -614,4 +649,186 @@ export async function fetchFriendsRankings(
       ? (row.single_player_count as number) ?? 0
       : (row.shags_count as number) ?? 0,
   }));
+}
+
+/* ──────────────────────────  GROUP CONVERSATIONS  ──────────────────────── */
+
+interface GroupConversationRow {
+  id: string;
+  name: string | null;
+  created_by: string;
+  created_at: string;
+}
+
+interface GroupParticipantRow {
+  conversation_id: string;
+  user_id: string;
+  username: string | null;
+  profile_image: string | null;
+}
+
+interface GroupMessageRow {
+  id: string;
+  conversation_id: string;
+  from_user_id: string;
+  content: string;
+  timestamp: number;
+}
+
+function rowToGroupMessage(row: GroupMessageRow): GroupMessage {
+  return {
+    id: row.id,
+    conversationId: row.conversation_id,
+    fromUserId: row.from_user_id,
+    content: row.content ?? '',
+    timestamp: row.timestamp ?? Date.now(),
+  };
+}
+
+/**
+ * Create a new group conversation and its participant rows (including the
+ * creator). `participants` must include the creator themselves.
+ */
+export async function createGroupConversation(
+  createdBy: string,
+  participants: GroupParticipant[],
+  name?: string | null,
+): Promise<string> {
+  const id = `group-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
+  const { error: convErr } = await supabase.from('group_conversations').insert({
+    id,
+    name: name ?? null,
+    created_by: createdBy,
+  });
+  if (convErr) {
+    console.error('Supabase: Error creating group conversation:', convErr.message);
+    throw convErr;
+  }
+
+  const participantRows = participants.map(p => ({
+    conversation_id: id,
+    user_id: p.id,
+    username: p.username,
+    profile_image: p.profileImage,
+  }));
+  const { error: partErr } = await supabase.from('group_conversation_participants').insert(participantRows);
+  if (partErr) {
+    console.error('Supabase: Error adding group participants:', partErr.message);
+    throw partErr;
+  }
+
+  return id;
+}
+
+/** Fetch every group conversation the given user belongs to, newest first. */
+export async function fetchGroupConversationsForUser(userId: string): Promise<GroupConversation[]> {
+  const { data: myRows, error: myErr } = await supabase
+    .from('group_conversation_participants')
+    .select('conversation_id')
+    .eq('user_id', userId);
+
+  if (myErr) {
+    console.error('Supabase: Error fetching group memberships:', myErr.message);
+    throw myErr;
+  }
+
+  const conversationIds = (myRows ?? []).map(r => r.conversation_id as string);
+  if (conversationIds.length === 0) return [];
+
+  const [convsRes, partsRes, msgsRes, readsRes] = await Promise.all([
+    supabase.from('group_conversations').select('*').in('id', conversationIds),
+    supabase.from('group_conversation_participants').select('*').in('conversation_id', conversationIds),
+    supabase.from('group_messages').select('*').in('conversation_id', conversationIds).order('timestamp', { ascending: false }),
+    supabase.from('group_message_reads').select('*').eq('user_id', userId).in('conversation_id', conversationIds),
+  ]);
+
+  if (convsRes.error) { console.error('Supabase: Error fetching group conversations:', convsRes.error.message); throw convsRes.error; }
+  if (partsRes.error) { console.error('Supabase: Error fetching group participants:', partsRes.error.message); throw partsRes.error; }
+  if (msgsRes.error) { console.error('Supabase: Error fetching group messages:', msgsRes.error.message); throw msgsRes.error; }
+  if (readsRes.error) { console.error('Supabase: Error fetching group read state:', readsRes.error.message); throw readsRes.error; }
+
+  const participantRows = (partsRes.data as GroupParticipantRow[]) ?? [];
+  const messageRows = (msgsRes.data as GroupMessageRow[]) ?? [];
+  const readMap = new Map(((readsRes.data ?? []) as { conversation_id: string; last_read_at: number }[])
+    .map(r => [r.conversation_id, r.last_read_at]));
+
+  return ((convsRes.data as GroupConversationRow[]) ?? []).map(conv => {
+    const participants: GroupParticipant[] = participantRows
+      .filter(p => p.conversation_id === conv.id)
+      .map(p => ({ id: p.user_id, username: p.username ?? '', profileImage: p.profile_image ?? null }));
+
+    const convMessages = messageRows.filter(m => m.conversation_id === conv.id); // already sorted desc
+    const lastMessage = convMessages[0];
+    const lastReadAt = readMap.get(conv.id) ?? 0;
+    const unreadCount = convMessages.filter(m => m.timestamp > lastReadAt && m.from_user_id !== userId).length;
+    const createdAtMs = new Date(conv.created_at).getTime();
+
+    return {
+      id: conv.id,
+      name: conv.name,
+      createdBy: conv.created_by,
+      participants,
+      lastMessage: lastMessage?.content ?? '',
+      timestamp: lastMessage?.timestamp ?? createdAtMs,
+      unreadCount,
+    };
+  }).sort((a, b) => b.timestamp - a.timestamp);
+}
+
+/** Fetch all messages in a group conversation, chronologically. */
+export async function fetchGroupMessages(conversationId: string): Promise<GroupMessage[]> {
+  const { data, error } = await supabase
+    .from('group_messages')
+    .select('*')
+    .eq('conversation_id', conversationId)
+    .order('timestamp', { ascending: true });
+
+  if (error) {
+    console.error('Supabase: Error fetching group messages:', error.message);
+    throw error;
+  }
+  return (data as GroupMessageRow[] ?? []).map(rowToGroupMessage);
+}
+
+/** Send a message into a group conversation. */
+export async function sendGroupMessageDb(
+  conversationId: string,
+  fromUserId: string,
+  content: string,
+): Promise<GroupMessage> {
+  const id = `gmsg-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const timestamp = Date.now();
+
+  const row = {
+    id,
+    conversation_id: conversationId,
+    from_user_id: fromUserId,
+    content,
+    timestamp,
+  };
+
+  const { error } = await supabase.from('group_messages').insert(row);
+  if (error) {
+    console.error('Supabase: Error sending group message:', error.message);
+    throw error;
+  }
+  return rowToGroupMessage(row);
+}
+
+/** Mark a group conversation as read up to now for the given user. */
+export async function markGroupConversationAsReadDb(
+  conversationId: string,
+  userId: string,
+): Promise<void> {
+  const { error } = await supabase
+    .from('group_message_reads')
+    .upsert(
+      { conversation_id: conversationId, user_id: userId, last_read_at: Date.now() },
+      { onConflict: 'conversation_id,user_id' },
+    );
+  if (error) {
+    console.error('Supabase: Error marking group conversation as read:', error.message);
+    throw error;
+  }
 }

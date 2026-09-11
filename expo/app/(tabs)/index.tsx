@@ -4,9 +4,15 @@ import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
 import * as Location from 'expo-location';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { MapPin, Power, Star, X, Navigation, Clock } from 'lucide-react-native';
+import { MapPin, Power, Star, X, Navigation, Clock, User, Users, Globe } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
-import type { Pin } from '@/types';
+import type { Pin, PinScope } from '@/types';
+
+const pinScopeConfig: Record<PinScope, { label: string; Icon: typeof User }> = {
+  mine: { label: 'My Pins', Icon: User },
+  friends: { label: 'Friends', Icon: Users },
+  global: { label: 'Global', Icon: Globe },
+};
 
 const positionIcons: { [key: string]: string } = {
   'missionary': 'https://pub-e001eb4506b145aa938b5d3badbff6a5.r2.dev/attachments/wjlzk8ke65lz2v49gdtq3',
@@ -38,7 +44,7 @@ type LocationStatus = 'loading' | 'granted' | 'denied' | 'timeout' | 'error';
 const LOCATION_TIMEOUT_MS = 12000;
 
 export default function MapScreen() {
-  const { theme, pins, isSinglePlayerMode, toggleSinglePlayerMode } = useApp();
+  const { theme, pins, isSinglePlayerMode, toggleSinglePlayerMode, pinScope, cyclePinScope } = useApp();
   const [location, setLocation] = useState<Location.LocationObject | null>(null);
   // On web there is no native map to center, so skip the location gate
   // entirely and go straight to the "not available on this platform"
@@ -249,6 +255,18 @@ export default function MapScreen() {
         <MapPin color="#FFFFFF" size={28} />
       </TouchableOpacity>
 
+      <TouchableOpacity
+        style={[styles.pinScopeButton, { backgroundColor: theme.primary }]}
+        onPress={() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+          cyclePinScope();
+        }}
+        testID="cycle-pin-scope"
+      >
+        {React.createElement(pinScopeConfig[pinScope].Icon, { color: '#FFFFFF', size: 16 })}
+        <Text style={styles.pinScopeButtonText}>{pinScopeConfig[pinScope].label}</Text>
+      </TouchableOpacity>
+
       {selectedPin && (
         <Animated.View
           style={[
@@ -440,6 +458,28 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.3,
     shadowRadius: 8,
     elevation: 8,
+  },
+  pinScopeButton: {
+    position: 'absolute',
+    bottom: 100,
+    left: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 24,
+    minHeight: 44,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    elevation: 8,
+  },
+  pinScopeButtonText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '700',
   },
   markerContainer: {
     width: 50,
