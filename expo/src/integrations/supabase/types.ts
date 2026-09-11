@@ -242,7 +242,22 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      toggle_post_like: {
+        Args: { p_post_id: string }
+        Returns: undefined
+      }
+      add_post_comment: {
+        Args: { p_post_id: string; p_comment: Json }
+        Returns: undefined
+      }
+      accept_friend_request: {
+        Args: { p_request_id: string }
+        Returns: undefined
+      }
+      remove_friendship: {
+        Args: { p_other_user_id: string }
+        Returns: undefined
+      }
     }
     Enums: {
       [_ in never]: never

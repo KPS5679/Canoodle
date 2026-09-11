@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import type { Json } from '@/src/integrations/supabase/types';
 import type { Pin, Post, Comment, Friend, FriendRequest, Message, Conversation } from '@/types';
 
 /* ────────────────────────────────  PINS  ──────────────────────────────── */
@@ -151,7 +152,7 @@ export async function createPost(
     timestamp,
     likes: 0,
     liked_by: [] as string[],
-    comments: [] as Comment[],
+    comments: [] as unknown as Json,
   };
 
   const { error } = await supabase.from('posts').insert(row);
@@ -210,7 +211,7 @@ export async function addPostComment(
 ): Promise<Post | null> {
   const { error: rpcErr } = await supabase.rpc('add_post_comment', {
     p_post_id: postId,
-    p_comment: comment as unknown as Record<string, unknown>,
+    p_comment: comment as unknown as Json,
   });
   if (rpcErr) {
     console.error('Supabase: Error adding comment:', rpcErr.message);

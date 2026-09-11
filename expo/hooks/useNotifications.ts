@@ -41,7 +41,9 @@ export function useNotifications() {
     responseListener.current = Notifications.addNotificationResponseReceivedListener(response => {
       console.log('Notification response:', response);
       const data = response.notification.request.content.data;
-      
+
+      if (!data) return;
+
       if (data.type === 'message' && data.userId) {
         router.push(`/messages/${data.userId}`);
       } else if (data.type === 'friendRequest') {

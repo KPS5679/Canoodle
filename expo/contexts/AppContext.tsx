@@ -25,7 +25,6 @@ import {
   togglePostLike as togglePostLikeDb,
   addPostComment as addPostCommentDb,
   fetchFriends,
-  addFriendship,
   removeFriendship as removeFriendshipDb,
   sendFriendRequestDb,
   fetchPendingRequests,

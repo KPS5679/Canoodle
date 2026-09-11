@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import type { Database } from '@/src/integrations/supabase/types';
 import type { User } from '@/types';
 
 /**
@@ -93,12 +94,14 @@ export async function getUserProfile(uid: string): Promise<User | null> {
   }
 
   console.log('Supabase: Found profile for UID:', uid, 'username:', data.username);
-  return rowToUser(data as ProfileRow);
+  return rowToUser(data as unknown as ProfileRow);
 }
 
 export async function updateUserProfile(uid: string, updates: Partial<User>): Promise<void> {
   console.log('Supabase: Updating user profile for UID:', uid);
-  const updateData: Record<string, unknown> = { updated_at: new Date().toISOString() };
+  const updateData: Database['public']['Tables']['profiles']['Update'] = {
+    updated_at: new Date().toISOString(),
+  };
 
   if (updates.username !== undefined) updateData.username = updates.username;
   if (updates.email !== undefined) updateData.email = updates.email;
