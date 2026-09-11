@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { View, StyleSheet, Text, TextInput, TouchableOpacity, ScrollView, Image, Alert, ActivityIndicator } from 'react-native';
+import { View, StyleSheet, Text, TextInput, TouchableOpacity, ScrollView, Image, Alert, ActivityIndicator, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
@@ -15,8 +15,9 @@ interface SearchUser {
 }
 
 export default function FriendsScreen() {
-  const { theme, friends, friendRequests, acceptFriendRequest, rejectFriendRequest, removeFriend, sendFriendRequest, currentUser } = useApp();
+  const { theme, friends, friendRequests, acceptFriendRequest, rejectFriendRequest, removeFriend, sendFriendRequest, currentUser, refetchFriends, refetchFriendRequests } = useApp();
   const [searchQuery, setSearchQuery] = useState('');
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [activeTab, setActiveTab] = useState<'friends' | 'requests'>('friends');
   const [sentRequests, setSentRequests] = useState<Set<string>>(new Set());
@@ -109,6 +110,18 @@ export default function FriendsScreen() {
   }, [removeFriend]);
 
   const pendingRequests = friendRequests.filter(r => r.status === 'pending');
+
+  const handleRefresh = useCallback(async () => {
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setIsRefreshing(true);
+    try {
+      await Promise.all([refetchFriends(), refetchFriendRequests()]);
+    } catch (err) {
+      console.error('Error refreshing friends:', err);
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, [refetchFriends, refetchFriendRequests]);
 
   const handleClearSearch = useCallback(() => {
     setSearchQuery('');
@@ -247,7 +260,18 @@ export default function FriendsScreen() {
         </TouchableOpacity>
       </View>
 
-      <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        style={styles.content}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefreshing}
+            onRefresh={handleRefresh}
+            tintColor={theme.primary}
+            colors={[theme.primary]}
+          />
+        }
+      >
         {activeTab === 'friends' ? (
           friends.length === 0 ? (
             <View style={styles.emptyState}>

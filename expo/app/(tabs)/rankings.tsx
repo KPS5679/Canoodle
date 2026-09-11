@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, StyleSheet, Text, ScrollView, Image, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { View, StyleSheet, Text, ScrollView, Image, TouchableOpacity, ActivityIndicator, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { Crown, Medal, Award, Globe, Users } from 'lucide-react-native';
@@ -14,6 +14,8 @@ export default function RankingsScreen() {
   const [rankingsScope, setRankingsScope] = useState<'global' | 'friends'>('global');
   const [rankings, setRankings] = useState<RankingUser[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -32,13 +34,22 @@ export default function RankingsScreen() {
         console.error('Error fetching rankings:', err);
         if (!cancelled) setRankings([]);
       } finally {
-        if (!cancelled) setIsLoading(false);
+        if (!cancelled) {
+          setIsLoading(false);
+          setIsRefreshing(false);
+        }
       }
     };
 
     fetchRankings();
     return () => { cancelled = true; };
-  }, [rankingsScope, isSinglePlayerMode, currentUser?.id, friends]);
+  }, [rankingsScope, isSinglePlayerMode, currentUser?.id, friends, refreshKey]);
+
+  const handleRefresh = useCallback(() => {
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setIsRefreshing(true);
+    setRefreshKey((key) => key + 1);
+  }, []);
 
   const handleUserPress = useCallback((userId: string) => {
     if (userId === currentUser?.id) return;
@@ -126,7 +137,18 @@ export default function RankingsScreen() {
           </Text>
         </View>
       ) : (
-        <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
+        <ScrollView
+          style={styles.content}
+          showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={isRefreshing}
+              onRefresh={handleRefresh}
+              tintColor={theme.primary}
+              colors={[theme.primary]}
+            />
+          }
+        >
           <View style={styles.topThree}>
             {rankings.slice(0, 3).map((user, index) => (
               <TouchableOpacity

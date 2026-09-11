@@ -411,6 +411,9 @@ export const [AppProvider, useApp] = createContextHook(() => {
     refetchPosts: postsQuery.refetch,
     isFetchingMessages: messagesQuery.isFetching,
     refetchMessages: messagesQuery.refetch,
+    refetchPins: pinsQuery.refetch,
+    refetchFriends: friendsQuery.refetch,
+    refetchFriendRequests: friendRequestsQuery.refetch,
   }), [
     theme,
     isSinglePlayerMode,
@@ -444,5 +447,8 @@ export const [AppProvider, useApp] = createContextHook(() => {
     postsQuery.refetch,
     messagesQuery.isFetching,
     messagesQuery.refetch,
+    pinsQuery.refetch,
+    friendsQuery.refetch,
+    friendRequestsQuery.refetch,
   ]);
 });

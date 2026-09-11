@@ -153,10 +153,11 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
     isAuthReady,
     isAuthenticated: !!supabaseUser,
     isLoading: userQuery.isLoading || !isAuthReady,
+    refetchUser: userQuery.refetch,
     updateProfile,
     signOut,
     signInWithEmail,
     signUpWithEmail,
     signInWithApple,
-  }), [user, supabaseUser, isAuthReady, userQuery.isLoading, updateProfile, signOut, signInWithEmail, signUpWithEmail, signInWithApple]);
+  }), [user, supabaseUser, isAuthReady, userQuery.isLoading, userQuery.refetch, updateProfile, signOut, signInWithEmail, signUpWithEmail, signInWithApple]);
 });

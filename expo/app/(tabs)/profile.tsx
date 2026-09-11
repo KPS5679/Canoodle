@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { View, StyleSheet, Text, TouchableOpacity, ScrollView, Image, TextInput, Alert, Switch } from 'react-native';
+import React, { useState, useCallback } from 'react';
+import { View, StyleSheet, Text, TouchableOpacity, ScrollView, Image, TextInput, Alert, Switch, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
@@ -17,11 +17,24 @@ const positions = [
 ];
 
 export default function ProfileScreen() {
-  const { theme, currentUser, updateProfile, pins } = useApp();
-  const { signOut } = useAuth();
+  const { theme, currentUser, updateProfile, pins, refetchPins } = useApp();
+  const { signOut, refetchUser } = useAuth();
   const [isEditing, setIsEditing] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [username, setUsername] = useState(currentUser?.username || '');
   const [bio, setBio] = useState(currentUser?.bio || '');
+
+  const handleRefresh = useCallback(async () => {
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setIsRefreshing(true);
+    try {
+      await Promise.all([refetchUser(), refetchPins()]);
+    } catch (err) {
+      console.error('Error refreshing profile:', err);
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, [refetchUser, refetchPins]);
 
   const totalExperiences = (currentUser?.shagsCount || 0) + (currentUser?.singlePlayerCount || 0);
   const totalRatings = currentUser
@@ -112,7 +125,18 @@ export default function ProfileScreen() {
         </TouchableOpacity>
       </View>
 
-      <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        style={styles.content}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefreshing}
+            onRefresh={handleRefresh}
+            tintColor={theme.primary}
+            colors={[theme.primary]}
+          />
+        }
+      >
         <View style={[styles.profileCard, { backgroundColor: theme.cardBg }]}>
           <TouchableOpacity onPress={pickImage} style={styles.avatarContainer}>
             <View style={[styles.avatar, { backgroundColor: theme.secondary }]}>
