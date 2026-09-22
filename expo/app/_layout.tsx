@@ -46,9 +46,9 @@ function RootLayoutNav() {
       <Stack.Screen name="add-pin" options={{ title: "Drop Pin" }} />
       <Stack.Screen name="create-post" options={{ presentation: "modal", headerShown: false }} />
       <Stack.Screen name="friends" options={{ title: "Friends" }} />
-      <Stack.Screen name="user/[userId]" options={{ title: "User Profile" }} />
+      <Stack.Screen name="user/[userId]" options={{ headerShown: false }} />
       <Stack.Screen name="messages" options={{ headerShown: false }} />
-      <Stack.Screen name="user-map/[userId]" options={{ title: "User Map" }} />
+      <Stack.Screen name="user-map/[userId]" options={{ headerShown: false }} />
       <Stack.Screen name="post/[postId]" options={{ title: "Post" }} />
     </Stack>
   );

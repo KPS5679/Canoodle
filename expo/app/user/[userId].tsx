@@ -3,7 +3,7 @@ import { View, StyleSheet, Text, TouchableOpacity, ScrollView, Image, ActivityIn
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { ArrowLeft, MapPin, MessageCircle, Lock, UserPlus, Check } from 'lucide-react-native';
+import { MapPin, MessageCircle, Lock, UserPlus, Check } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
 import { getUserProfile } from '@/lib/supabase-users';
 
@@ -51,11 +51,9 @@ export default function UserProfileScreen() {
     return (
       <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
         <View style={[styles.header, { backgroundColor: theme.cardBg, borderBottomColor: theme.border }]}>
-          <TouchableOpacity onPress={() => router.back()}>
-            <ArrowLeft color={theme.primary} size={24} />
-          </TouchableOpacity>
+          <View style={styles.headerSpacer} />
           <Text style={[styles.headerTitle, { color: theme.primary }]}>Profile</Text>
-          <View style={{ width: 24 }} />
+          <View style={styles.headerSpacer} />
         </View>
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={theme.primary} />
@@ -68,11 +66,9 @@ export default function UserProfileScreen() {
     return (
       <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
         <View style={[styles.header, { backgroundColor: theme.cardBg, borderBottomColor: theme.border }]}>
-          <TouchableOpacity onPress={() => router.back()}>
-            <ArrowLeft color={theme.primary} size={24} />
-          </TouchableOpacity>
+          <View style={styles.headerSpacer} />
           <Text style={[styles.headerTitle, { color: theme.primary }]}>Profile</Text>
-          <View style={{ width: 24 }} />
+          <View style={styles.headerSpacer} />
         </View>
         <View style={styles.errorContainer}>
           <Text style={[styles.errorText, { color: theme.textSecondary }]}>User not found</Text>
@@ -113,11 +109,9 @@ export default function UserProfileScreen() {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
       <View style={[styles.header, { backgroundColor: theme.cardBg, borderBottomColor: theme.border }]}>
-        <TouchableOpacity onPress={() => router.back()}>
-          <ArrowLeft color={theme.primary} size={24} />
-        </TouchableOpacity>
+        <View style={styles.headerSpacer} />
         <Text style={[styles.headerTitle, { color: theme.primary }]}>Profile</Text>
-        <View style={{ width: 24 }} />
+        <View style={styles.headerSpacer} />
       </View>
 
       <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
@@ -247,6 +241,9 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 20,
     fontWeight: '800' as const,
+  },
+  headerSpacer: {
+    width: 24,
   },
   content: {
     flex: 1,

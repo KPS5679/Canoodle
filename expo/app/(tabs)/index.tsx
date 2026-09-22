@@ -446,7 +446,7 @@ const styles = StyleSheet.create({
   },
   dropPinButton: {
     position: 'absolute',
-    bottom: 100,
+    bottom: 40,
     right: 20,
     width: 64,
     height: 64,
@@ -461,7 +461,7 @@ const styles = StyleSheet.create({
   },
   pinScopeButton: {
     position: 'absolute',
-    bottom: 100,
+    bottom: 40,
     left: 20,
     flexDirection: 'row',
     alignItems: 'center',

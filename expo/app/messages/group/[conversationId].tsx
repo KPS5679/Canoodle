@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { View, StyleSheet, Text, TouchableOpacity, ScrollView, Image, TextInput, KeyboardAvoidingView, Platform, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Send, Users } from 'lucide-react-native';
+import * as Haptics from 'expo-haptics';
+import { Plus, Send, Users } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
 import { fetchGroupMessages, sendGroupMessageDb, markGroupConversationAsReadDb } from '@/lib/supabase-data';
 
@@ -81,9 +82,6 @@ export default function GroupChatScreen() {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top', 'bottom']}>
       <View style={[styles.header, { backgroundColor: theme.cardBg, borderBottomColor: theme.border }]}>
-        <TouchableOpacity onPress={() => router.back()} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
-          <ArrowLeft color={theme.primary} size={24} />
-        </TouchableOpacity>
         <View style={styles.headerCenter}>
           <View style={[styles.headerAvatar, { backgroundColor: theme.secondary }]}>
             <Users color={theme.primary} size={18} />
@@ -95,13 +93,11 @@ export default function GroupChatScreen() {
             </Text>
           </View>
         </View>
-        <View style={{ width: 24 }} />
       </View>
 
       <KeyboardAvoidingView
         style={styles.chatContainer}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
       >
         <ScrollView
           ref={scrollViewRef}
@@ -161,6 +157,16 @@ export default function GroupChatScreen() {
         </ScrollView>
 
         <View style={[styles.inputContainer, { backgroundColor: theme.cardBg, borderTopColor: theme.border }]}>
+          <TouchableOpacity
+            style={[styles.plusButton, { backgroundColor: theme.primary }]}
+            onPress={() => {
+              if (Platform.OS !== 'web') {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              }
+            }}
+          >
+            <Plus color="#FFFFFF" size={20} />
+          </TouchableOpacity>
           <TextInput
             style={[styles.input, { color: theme.text, backgroundColor: theme.background, borderColor: theme.border }]}
             placeholder="Type a message..."
@@ -169,13 +175,14 @@ export default function GroupChatScreen() {
             onChangeText={setMessageText}
             multiline
             maxLength={500}
+            keyboardAppearance="light"
           />
           <TouchableOpacity
             style={[styles.sendButton, { backgroundColor: theme.primary }]}
             onPress={handleSend}
             disabled={!messageText.trim()}
           >
-            <Send color="#FFFFFF" size={20} />
+            <Send color="#FFFFFF" size={18} />
           </TouchableOpacity>
         </View>
       </KeyboardAvoidingView>
@@ -274,25 +281,32 @@ const styles = StyleSheet.create({
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'flex-end',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    gap: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    gap: 10,
     borderTopWidth: 1,
+  },
+  plusButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   input: {
     flex: 1,
     maxHeight: 100,
-    minHeight: 44,
+    minHeight: 40,
     paddingHorizontal: 16,
     paddingVertical: 10,
-    borderRadius: 22,
+    borderRadius: 20,
     borderWidth: 1,
-    fontSize: 15,
+    fontSize: 16,
   },
   sendButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     justifyContent: 'center',
     alignItems: 'center',
   },
