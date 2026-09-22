@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { View, StyleSheet, Text, TouchableOpacity, ScrollView, Image, TextInput, KeyboardAvoidingView, Platform, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
-import { Plus, Send, Users } from 'lucide-react-native';
+import { ArrowLeft, Plus, Send, Users } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
 import { fetchGroupMessages, sendGroupMessageDb, markGroupConversationAsReadDb } from '@/lib/supabase-data';
 
@@ -82,6 +82,9 @@ export default function GroupChatScreen() {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top', 'bottom']}>
       <View style={[styles.header, { backgroundColor: theme.cardBg, borderBottomColor: theme.border }]}>
+        <TouchableOpacity onPress={() => router.back()} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
+          <ArrowLeft color={theme.primary} size={24} />
+        </TouchableOpacity>
         <View style={styles.headerCenter}>
           <View style={[styles.headerAvatar, { backgroundColor: theme.secondary }]}>
             <Users color={theme.primary} size={18} />
@@ -93,6 +96,7 @@ export default function GroupChatScreen() {
             </Text>
           </View>
         </View>
+        <View style={{ width: 24 }} />
       </View>
 
       <KeyboardAvoidingView
