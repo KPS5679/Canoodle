@@ -29,7 +29,6 @@ import {
   togglePostLike as togglePostLikeDb,
   addPostComment as addPostCommentDb,
   fetchFriends,
-  addFriendship,
   removeFriendship as removeFriendshipDb,
   sendFriendRequestDb,
   fetchPendingRequests,
@@ -167,7 +166,7 @@ export const [AppProvider, useApp] = createContextHook(() => {
   /* PINS */
 
   const addPinMutation = useMutation({
-    mutationFn: async (pin: Omit<Pin, 'id' | 'timestamp' | 'image'> & { image?: string | null }) => {
+    mutationFn: async (pin: Omit<Pin, 'id' | 'timestamp' | 'image' | 'userId'> & { image?: string | null }) => {
       if (!authUser) throw new Error('No authenticated user');
 
       // Images come back from the picker as a local file:// URI, which only
@@ -211,7 +210,7 @@ export const [AppProvider, useApp] = createContextHook(() => {
     onError: (err) => console.error('Failed to create pin:', err),
   });
 
-  const addPin = useCallback((pin: Omit<Pin, 'id' | 'timestamp' | 'image'> & { image?: string | null }) => {
+  const addPin = useCallback((pin: Omit<Pin, 'id' | 'timestamp' | 'image' | 'userId'> & { image?: string | null }) => {
     addPinMutation.mutate(pin);
 
     if (authUser) {
@@ -512,6 +511,7 @@ export const [AppProvider, useApp] = createContextHook(() => {
     refetchMessages: messagesQuery.refetch,
     isFetchingGroupConversations: groupConversationsQuery.isFetching,
     refetchGroupConversations: groupConversationsQuery.refetch,
+    refetchPins: pinsQuery.refetch,
   }), [
     theme,
     isSinglePlayerMode,
@@ -552,5 +552,6 @@ export const [AppProvider, useApp] = createContextHook(() => {
     messagesQuery.refetch,
     groupConversationsQuery.isFetching,
     groupConversationsQuery.refetch,
+    pinsQuery.refetch,
   ]);
 });

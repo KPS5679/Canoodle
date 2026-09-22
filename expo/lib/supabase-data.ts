@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabase';
 import type { Pin, Post, Comment, Friend, FriendRequest, Message, Conversation, GroupConversation, GroupMessage, GroupParticipant } from '@/types';
+import type { Json } from '@/src/integrations/supabase/types';
 
 /* ────────────────────────────────  PINS  ──────────────────────────────── */
 
@@ -86,7 +87,7 @@ export async function fetchAllPins(): Promise<Pin[]> {
 /** Insert a new pin into the database. */
 export async function createPin(
   userId: string,
-  pin: Omit<Pin, 'id' | 'timestamp' | 'image'> & { image?: string | null },
+  pin: Omit<Pin, 'id' | 'timestamp' | 'image' | 'userId'> & { image?: string | null },
 ): Promise<Pin> {
   const id = `pin-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const timestamp = Date.now();
@@ -187,7 +188,7 @@ export async function createPost(
     timestamp,
     likes: 0,
     liked_by: [] as string[],
-    comments: [] as Comment[],
+    comments: [],
   };
 
   const { error } = await supabase.from('posts').insert(row);
@@ -246,7 +247,7 @@ export async function addPostComment(
 ): Promise<Post | null> {
   const { error: rpcErr } = await supabase.rpc('add_post_comment', {
     p_post_id: postId,
-    p_comment: comment as unknown as Record<string, unknown>,
+    p_comment: comment as unknown as Json,
   });
   if (rpcErr) {
     console.error('Supabase: Error adding comment:', rpcErr.message);
