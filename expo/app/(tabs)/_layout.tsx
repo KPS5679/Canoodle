@@ -1,6 +1,6 @@
 import { Tabs, withLayoutContext } from "expo-router";
-import { createMaterialTopTabNavigator } from "@react-navigation/material-top-tabs";
-import type { MaterialTopTabBarProps } from "@react-navigation/material-top-tabs";
+import { createMaterialTopTabNavigator } from "expo-router/js-top-tabs";
+import type { MaterialTopTabBarProps } from "expo-router/js-top-tabs";
 import { MapPin, Users, Trophy, User } from "lucide-react-native";
 import React from "react";
 import { Platform, StyleSheet, Text, TouchableOpacity, View } from "react-native";
