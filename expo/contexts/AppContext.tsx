@@ -17,6 +17,7 @@ const EMPTY_FRIENDS: Friend[] = [];
 const EMPTY_REQUESTS: FriendRequest[] = [];
 const EMPTY_MESSAGES: Message[] = [];
 const EMPTY_GROUP_CONVERSATIONS: GroupConversation[] = [];
+const EMPTY_SENT_REQUEST_IDS: string[] = [];
 
 import {
   fetchPinsForUser,
@@ -32,6 +33,7 @@ import {
   removeFriendship as removeFriendshipDb,
   sendFriendRequestDb,
   fetchPendingRequests,
+  fetchSentPendingRequestUserIds,
   acceptFriendRequestDb,
   rejectFriendRequestDb,
   hasPendingRequest,
@@ -117,6 +119,13 @@ export const [AppProvider, useApp] = createContextHook(() => {
     staleTime: 15_000,
   });
 
+  const sentFriendRequestsQuery = useQuery({
+    queryKey: ['sentFriendRequests', currentUserId],
+    queryFn: () => fetchSentPendingRequestUserIds(currentUserId),
+    enabled: !!currentUserId,
+    staleTime: 15_000,
+  });
+
   const messagesQuery = useQuery({
     queryKey: ['messages', currentUserId],
     queryFn: () => fetchAllMessagesForUser(currentUserId),
@@ -130,6 +139,10 @@ export const [AppProvider, useApp] = createContextHook(() => {
   const friendRequests = friendRequestsQuery.data ?? EMPTY_REQUESTS;
   const messages = messagesQuery.data ?? EMPTY_MESSAGES;
   const groupConversations = groupConversationsQuery.data ?? EMPTY_GROUP_CONVERSATIONS;
+  const sentFriendRequestIds = useMemo(
+    () => new Set(sentFriendRequestsQuery.data ?? EMPTY_SENT_REQUEST_IDS),
+    [sentFriendRequestsQuery.data],
+  );
 
   const pins = useMemo(() => {
     if (pinScope === 'friends') return friendsPinsQuery.data ?? EMPTY_PINS;
@@ -304,17 +317,29 @@ export const [AppProvider, useApp] = createContextHook(() => {
       }
       return sendFriendRequestDb(authUser.id, authUser.username, authUser.profileImage, toUserId);
     },
+    // Mark the button as "sent" the instant the tap happens, rather than
+    // waiting on the round-trip — this is what stops a user from mashing
+    // "Add Friend" and firing off several requests before the first one
+    // even lands.
+    onMutate: async ({ toUserId }) => {
+      queryClient.setQueryData<string[]>(
+        ['sentFriendRequests', currentUserId],
+        (prev) => (prev ?? []).includes(toUserId) ? prev ?? [] : [...(prev ?? []), toUserId],
+      );
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['friendRequests', currentUserId] });
+      queryClient.invalidateQueries({ queryKey: ['sentFriendRequests', currentUserId] });
     },
     onError: (err) => console.error('Failed to send friend request:', err),
   });
 
   const sendFriendRequest = useCallback((toUserId: string, _toUsername: string) => {
     if (!authUser) return;
+    if (sentFriendRequestIds.has(toUserId)) return;
     sendFriendRequestNotification(authUser.username);
     sendFriendRequestMutation.mutate({ toUserId, toUsername: _toUsername });
-  }, [authUser, sendFriendRequestMutation, sendFriendRequestNotification]);
+  }, [authUser, sendFriendRequestMutation, sendFriendRequestNotification, sentFriendRequestIds]);
 
   const acceptFriendRequestMutation = useMutation({
     mutationFn: async ({ requestId }: { requestId: string }) => {
@@ -460,6 +485,7 @@ export const [AppProvider, useApp] = createContextHook(() => {
     friends,
     posts,
     friendRequests,
+    sentFriendRequestIds,
     messages,
     groupConversations,
     expoPushToken,
@@ -498,6 +524,7 @@ export const [AppProvider, useApp] = createContextHook(() => {
     friends,
     posts,
     friendRequests,
+    sentFriendRequestIds,
     messages,
     groupConversations,
     expoPushToken,

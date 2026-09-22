@@ -3,13 +3,13 @@ import { View, StyleSheet, Text, TouchableOpacity, ScrollView, Image, ActivityIn
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { ArrowLeft, MapPin, MessageCircle, Lock, UserPlus } from 'lucide-react-native';
+import { ArrowLeft, MapPin, MessageCircle, Lock, UserPlus, Check } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
 import { getUserProfile } from '@/lib/supabase-users';
 
 export default function UserProfileScreen() {
   const { userId } = useLocalSearchParams<{ userId: string }>();
-  const { theme, friends, sendFriendRequest, currentUser } = useApp();
+  const { theme, friends, sendFriendRequest, sentFriendRequestIds, currentUser } = useApp();
 
   const [fetchedUser, setFetchedUser] = useState<import('@/types').User | null>(null);
   const [isLoadingUser, setIsLoadingUser] = useState(true);
@@ -100,8 +100,10 @@ export default function UserProfileScreen() {
     router.push(`/messages/${userId}` as any);
   };
 
+  const hasSentRequest = !!userId && sentFriendRequestIds.has(userId);
+
   const handleAddFriend = () => {
-    if (!userId || !displayUser.username) return;
+    if (!userId || !displayUser.username || hasSentRequest) return;
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     sendFriendRequest(userId, displayUser.username);
   };
@@ -189,11 +191,18 @@ export default function UserProfileScreen() {
         <View style={styles.actions}>
           {!isOwnProfile && !isFriend && (
             <TouchableOpacity
-              style={[styles.actionButton, { backgroundColor: theme.primary }]}
+              style={[styles.actionButton, { backgroundColor: hasSentRequest ? theme.border : theme.primary }]}
               onPress={handleAddFriend}
+              disabled={hasSentRequest}
             >
-              <UserPlus color="#FFFFFF" size={20} />
-              <Text style={styles.actionButtonText}>Add Friend</Text>
+              {hasSentRequest ? (
+                <Check color={theme.textSecondary} size={20} />
+              ) : (
+                <UserPlus color="#FFFFFF" size={20} />
+              )}
+              <Text style={[styles.actionButtonText, hasSentRequest && { color: theme.textSecondary }]}>
+                {hasSentRequest ? 'Friend Request Sent' : 'Add Friend'}
+              </Text>
             </TouchableOpacity>
           )}
 

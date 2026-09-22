@@ -270,27 +270,11 @@ export async function addPostComment(
 
 /* ────────────────────────────  FRIENDSHIPS  ───────────────────────────── */
 
-interface FriendshipRow {
-  id: string;
-  user_id: string;
-  friend_id: string;
-  friend_username: string;
-  friend_profile_image: string | null;
-}
-
-function rowToFriend(row: FriendshipRow): Friend {
-  return {
-    id: row.friend_id,
-    username: row.friend_username ?? '',
-    profileImage: row.friend_profile_image ?? null,
-  };
-}
-
 /** Fetch all friends for a user (both directions). */
 export async function fetchFriends(userId: string): Promise<Friend[]> {
   const [direct, reverse] = await Promise.all([
-    supabase.from('friendships').select('*').eq('user_id', userId),
-    supabase.from('friendships').select('*').eq('friend_id', userId),
+    supabase.from('friendships').select('user_id, friend_id').eq('user_id', userId),
+    supabase.from('friendships').select('user_id, friend_id').eq('friend_id', userId),
   ]);
 
   if (direct.error) {
@@ -302,19 +286,35 @@ export async function fetchFriends(userId: string): Promise<Friend[]> {
     throw reverse.error;
   }
 
-  const directFriends = (direct.data as FriendshipRow[] ?? []).map(rowToFriend);
+  // Only the id of the *other* party is trustworthy here — the cached
+  // friend_username/friend_profile_image columns describe whichever user is
+  // stored as friend_id on that row, which for a "reverse" row (where this
+  // user is the friend_id) is this user's OWN name, not the other party's.
+  // (That mismatch was the cause of friends/messages showing your own name
+  // instead of your friend's.) So we just collect ids here and resolve the
+  // real, current username/photo from `profiles` below.
+  const friendIds = new Set<string>();
+  (direct.data ?? []).forEach(row => friendIds.add(row.friend_id));
+  (reverse.data ?? []).forEach(row => friendIds.add(row.user_id));
+  friendIds.delete(userId);
 
-  // Reverse friendships: the user is the "friend" so the "user_id" column is the friend's id
-  const reverseFriends: Friend[] = (reverse.data as FriendshipRow[] ?? []).map(row => ({
-    id: row.user_id,
-    username: row.friend_username ?? '',
-    profileImage: row.friend_profile_image ?? null,
+  if (friendIds.size === 0) return [];
+
+  const { data: profiles, error: profilesError } = await supabase
+    .from('profiles')
+    .select('id, username, profile_image')
+    .in('id', Array.from(friendIds));
+
+  if (profilesError) {
+    console.error('Supabase: Error fetching friend profiles:', profilesError.message);
+    throw profilesError;
+  }
+
+  return (profiles ?? []).map(row => ({
+    id: row.id,
+    username: row.username ?? '',
+    profileImage: row.profile_image ?? null,
   }));
-
-  // Deduplicate by friend id
-  const map = new Map<string, Friend>();
-  [...directFriends, ...reverseFriends].forEach(f => map.set(f.id, f));
-  return Array.from(map.values());
 }
 
 /**
@@ -421,6 +421,21 @@ export async function hasPendingRequest(
     return false;
   }
   return !!data;
+}
+
+/** Ids of users a friend request is currently pending out to (sent by `userId`, not yet accepted/rejected). */
+export async function fetchSentPendingRequestUserIds(userId: string): Promise<string[]> {
+  const { data, error } = await supabase
+    .from('friend_requests')
+    .select('to_user_id')
+    .eq('from_user_id', userId)
+    .eq('status', 'pending');
+
+  if (error) {
+    console.error('Supabase: Error fetching sent pending requests:', error.message);
+    throw error;
+  }
+  return (data ?? []).map(row => row.to_user_id);
 }
 
 /**
