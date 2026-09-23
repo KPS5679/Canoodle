@@ -2,9 +2,9 @@ import React, { useState, useEffect, useRef } from 'react';
 import { View, StyleSheet, Text, TouchableOpacity, Platform, ActivityIndicator, Image, Animated, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { Star, X, Navigation, Clock } from 'lucide-react-native';
+import { ArrowLeft, Star, X, Navigation, Clock } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
 import { getUserProfile } from '@/lib/supabase-users';
 import { fetchPinsForUser } from '@/lib/supabase-data';
@@ -105,6 +105,11 @@ export default function UserMapScreen() {
   if (isLoading) {
     return (
       <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
+        <View style={[styles.header, { backgroundColor: theme.cardBg }]}>
+          <TouchableOpacity onPress={() => router.back()}>
+            <ArrowLeft color={theme.primary} size={24} />
+          </TouchableOpacity>
+        </View>
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={theme.primary} />
         </View>
@@ -115,6 +120,11 @@ export default function UserMapScreen() {
   if (!user) {
     return (
       <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
+        <View style={[styles.header, { backgroundColor: theme.cardBg }]}>
+          <TouchableOpacity onPress={() => router.back()}>
+            <ArrowLeft color={theme.primary} size={24} />
+          </TouchableOpacity>
+        </View>
         <View style={styles.errorContainer}>
           <Text style={[styles.errorText, { color: theme.textSecondary }]}>User not found</Text>
         </View>
@@ -170,7 +180,9 @@ export default function UserMapScreen() {
       )}
 
       <View style={[styles.header, { backgroundColor: theme.cardBg }]}>
-        <View style={styles.headerSpacer} />
+        <TouchableOpacity onPress={() => router.back()}>
+          <ArrowLeft color={theme.primary} size={24} />
+        </TouchableOpacity>
         <Text style={[styles.headerTitle, { color: theme.primary }]}>{user.username}&apos;s Map</Text>
         <View style={styles.headerSpacer} />
       </View>

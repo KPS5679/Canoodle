@@ -3,7 +3,7 @@ import { View, StyleSheet, Text, TouchableOpacity, ScrollView, Image, ActivityIn
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { MapPin, MessageCircle, Lock, UserPlus, Check } from 'lucide-react-native';
+import { ArrowLeft, MapPin, MessageCircle, Lock, UserPlus, Check } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
 import { getUserProfile } from '@/lib/supabase-users';
 
@@ -51,7 +51,9 @@ export default function UserProfileScreen() {
     return (
       <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
         <View style={[styles.header, { backgroundColor: theme.cardBg, borderBottomColor: theme.border }]}>
-          <View style={styles.headerSpacer} />
+          <TouchableOpacity onPress={() => router.back()}>
+            <ArrowLeft color={theme.primary} size={24} />
+          </TouchableOpacity>
           <Text style={[styles.headerTitle, { color: theme.primary }]}>Profile</Text>
           <View style={styles.headerSpacer} />
         </View>
@@ -66,7 +68,9 @@ export default function UserProfileScreen() {
     return (
       <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
         <View style={[styles.header, { backgroundColor: theme.cardBg, borderBottomColor: theme.border }]}>
-          <View style={styles.headerSpacer} />
+          <TouchableOpacity onPress={() => router.back()}>
+            <ArrowLeft color={theme.primary} size={24} />
+          </TouchableOpacity>
           <Text style={[styles.headerTitle, { color: theme.primary }]}>Profile</Text>
           <View style={styles.headerSpacer} />
         </View>
@@ -109,7 +113,9 @@ export default function UserProfileScreen() {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
       <View style={[styles.header, { backgroundColor: theme.cardBg, borderBottomColor: theme.border }]}>
-        <View style={styles.headerSpacer} />
+        <TouchableOpacity onPress={() => router.back()}>
+          <ArrowLeft color={theme.primary} size={24} />
+        </TouchableOpacity>
         <Text style={[styles.headerTitle, { color: theme.primary }]}>Profile</Text>
         <View style={styles.headerSpacer} />
       </View>
