@@ -2,7 +2,7 @@
 // active - a gold medal or a filled star shouldn't change hue with game
 // mode. Spread into both themes below so call sites keep using the familiar
 // `theme.xyz` pattern instead of a second import.
-const semanticColors = {
+export const semanticColors = {
   starRating: '#FFB800',
   pinSinglePlayer: '#4169E1',
   pinStandard: '#FF1493',
