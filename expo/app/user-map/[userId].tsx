@@ -6,6 +6,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { ArrowLeft, Star, X, Navigation, Clock } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
+import { semanticColors } from '@/constants/colors';
 import { getUserProfile } from '@/lib/supabase-users';
 import { fetchPinsForUser } from '@/lib/supabase-data';
 import type { Pin, User } from '@/types';
@@ -166,7 +167,7 @@ export default function UserMapScreen() {
             >
               <View style={[
                 styles.markerContainer,
-                { borderColor: pin.isSinglePlayer ? '#4169E1' : '#FF1493' },
+                { borderColor: pin.isSinglePlayer ? theme.pinSinglePlayer : theme.pinStandard },
                 selectedPin?.id === pin.id && { borderWidth: 4 },
               ]}>
                 <Image
@@ -249,8 +250,8 @@ export default function UserMapScreen() {
                       {[1, 2, 3, 4, 5].map((s) => (
                         <Star
                           key={s}
-                          color={s <= selectedPin.rating ? '#FFB800' : theme.border}
-                          fill={s <= selectedPin.rating ? '#FFB800' : 'transparent'}
+                          color={s <= selectedPin.rating ? theme.starRating : theme.border}
+                          fill={s <= selectedPin.rating ? theme.starRating : 'transparent'}
                           size={14}
                         />
                       ))}
@@ -342,7 +343,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 3,
-    borderColor: '#FF1493',
+    borderColor: semanticColors.pinStandard,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.3,

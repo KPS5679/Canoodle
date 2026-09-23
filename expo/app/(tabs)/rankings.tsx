@@ -66,11 +66,11 @@ export default function RankingsScreen() {
   const getRankIcon = (index: number) => {
     switch (index) {
       case 0:
-        return <Crown color="#FFD700" size={32} fill="#FFD700" />;
+        return <Crown color={theme.medalGold} size={32} fill={theme.medalGold} />;
       case 1:
-        return <Medal color="#C0C0C0" size={28} fill="#C0C0C0" />;
+        return <Medal color={theme.medalSilver} size={28} fill={theme.medalSilver} />;
       case 2:
-        return <Award color="#CD7F32" size={28} fill="#CD7F32" />;
+        return <Award color={theme.medalBronze} size={28} fill={theme.medalBronze} />;
       default:
         return null;
     }

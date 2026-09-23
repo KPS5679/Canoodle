@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ArrowLeft, Send } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
+import BackHeader from '@/components/BackHeader';
 
 export default function ChatScreen() {
   const { userId } = useLocalSearchParams<{ userId: string }>();
@@ -39,11 +40,7 @@ export default function ChatScreen() {
   if (!friend) {
     return (
       <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
-        <View style={[styles.header, { backgroundColor: theme.cardBg, borderBottomColor: theme.border }]}>
-          <TouchableOpacity onPress={() => router.back()}>
-            <ArrowLeft color={theme.primary} size={24} />
-          </TouchableOpacity>
-        </View>
+        <BackHeader theme={theme} onBack={() => router.back()} paddingVertical={12} />
         <View style={styles.errorContainer}>
           <Text style={[styles.errorText, { color: theme.textSecondary }]}>User not found</Text>
         </View>

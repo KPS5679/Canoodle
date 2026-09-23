@@ -3,8 +3,9 @@ import { View, StyleSheet, Text, TouchableOpacity, ScrollView, Image, TextInput,
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { ArrowLeft, Check, Search, Users } from 'lucide-react-native';
+import { Check, Search, Users } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
+import BackHeader from '@/components/BackHeader';
 
 export default function NewMessageScreen() {
   const { theme, friends, createGroupChat } = useApp();
@@ -46,13 +47,12 @@ export default function NewMessageScreen() {
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
-      <View style={[styles.header, { backgroundColor: theme.cardBg, borderBottomColor: theme.border }]}>
-        <TouchableOpacity onPress={() => router.back()} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
-          <ArrowLeft color={theme.primary} size={24} />
-        </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: theme.primary }]}>New Message</Text>
-        <View style={{ width: 24 }} />
-      </View>
+      <BackHeader
+        theme={theme}
+        onBack={() => router.back()}
+        title="New Message"
+        hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+      />
 
       <View style={[styles.searchBox, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
         <Search color={theme.textSecondary} size={18} />
@@ -140,18 +140,6 @@ export default function NewMessageScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    borderBottomWidth: 1,
-  },
-  headerTitle: {
-    fontSize: 20,
-    fontWeight: '800',
   },
   searchBox: {
     flexDirection: 'row',

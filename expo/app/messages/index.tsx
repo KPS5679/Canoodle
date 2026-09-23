@@ -3,8 +3,9 @@ import { View, StyleSheet, Text, TouchableOpacity, ScrollView, Image, RefreshCon
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { MessageCircle, ArrowLeft, SquarePen, Users } from 'lucide-react-native';
+import { MessageCircle, SquarePen, Users } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
+import BackHeader from '@/components/BackHeader';
 
 type InboxItem =
   | { kind: 'direct'; key: string; userId: string; username: string; profileImage: string | null; lastMessage: string; timestamp: number; unreadCount: number }
@@ -75,13 +76,7 @@ export default function MessagesListScreen() {
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
-      <View style={[styles.header, { backgroundColor: theme.cardBg, borderBottomColor: theme.border }]}>
-        <TouchableOpacity onPress={() => router.back()}>
-          <ArrowLeft color={theme.primary} size={24} />
-        </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: theme.primary }]}>Messages</Text>
-        <View style={{ width: 24 }} />
-      </View>
+      <BackHeader theme={theme} onBack={() => router.back()} title="Messages" />
 
       <TouchableOpacity
         style={[styles.newMessageBar, { backgroundColor: theme.cardBg, borderColor: theme.border }]}
@@ -183,18 +178,6 @@ export default function MessagesListScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    borderBottomWidth: 1,
-  },
-  headerTitle: {
-    fontSize: 20,
-    fontWeight: '800',
   },
   content: {
     flex: 1,

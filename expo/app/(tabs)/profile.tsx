@@ -5,6 +5,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
 import { Camera, Edit2, MapPin, Lock, Unlock, Calendar, LogOut } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
+import { semanticColors } from '@/constants/colors';
 import { useAuth } from '@/contexts/AuthContext';
 import { router } from 'expo-router';
 
@@ -343,7 +344,7 @@ export default function ProfileScreen() {
             ]);
           }}
         >
-          <LogOut color="#E74C3C" size={20} />
+          <LogOut color={theme.danger} size={20} />
           <Text style={styles.signOutText}>Sign Out</Text>
         </TouchableOpacity>
       </ScrollView>
@@ -563,12 +564,12 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     borderRadius: 16,
     borderWidth: 1.5,
-    borderColor: '#E74C3C',
+    borderColor: semanticColors.danger,
   },
   signOutText: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#E74C3C',
+    color: semanticColors.danger,
   },
 
   positionAnalyticsCard: {

@@ -3,8 +3,9 @@ import { View, StyleSheet, Text, TextInput, TouchableOpacity, ScrollView, Image,
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { Search, UserPlus, Check, X, Trash2, ArrowLeft, UserCheck } from 'lucide-react-native';
+import { Search, UserPlus, Check, X, Trash2, UserCheck } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
+import BackHeader from '@/components/BackHeader';
 import { searchUsers } from '@/lib/supabase-users';
 
 interface SearchUser {
@@ -116,16 +117,14 @@ export default function FriendsScreen() {
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
-      <View style={[styles.header, { backgroundColor: theme.cardBg, borderBottomColor: theme.border }]}>
-        <TouchableOpacity onPress={() => {
+      <BackHeader
+        theme={theme}
+        onBack={() => {
           void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
           router.back();
-        }}>
-          <ArrowLeft color={theme.primary} size={24} />
-        </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: theme.primary }]}>Friends</Text>
-        <View style={{ width: 24 }} />
-      </View>
+        }}
+        title="Friends"
+      />
 
       <View style={[styles.searchContainer, { backgroundColor: theme.cardBg }]}>
         <View style={[styles.searchBox, { backgroundColor: theme.background, borderColor: theme.border }]}>
@@ -329,18 +328,6 @@ export default function FriendsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    borderBottomWidth: 1,
-  },
-  headerTitle: {
-    fontSize: 20,
-    fontWeight: '800' as const,
   },
   searchContainer: {
     padding: 16,

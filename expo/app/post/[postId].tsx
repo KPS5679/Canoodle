@@ -2,8 +2,9 @@ import React, { useState } from 'react';
 import { View, StyleSheet, Text, TextInput, TouchableOpacity, ScrollView, Image, KeyboardAvoidingView, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
-import { Heart, MessageCircle, Send, ArrowLeft } from 'lucide-react-native';
+import { Heart, MessageCircle, Send } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
+import BackHeader from '@/components/BackHeader';
 import { useLocalSearchParams, router } from 'expo-router';
 
 export default function PostDetailScreen() {
@@ -58,16 +59,16 @@ export default function PostDetailScreen() {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         keyboardVerticalOffset={0}
       >
-        <View style={[styles.header, { backgroundColor: theme.cardBg, borderBottomColor: theme.border }]}>
-          <TouchableOpacity onPress={() => {
+        <BackHeader
+          theme={theme}
+          onBack={() => {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
             router.back();
-          }} style={styles.backButton}>
-            <ArrowLeft color={theme.primary} size={24} />
-          </TouchableOpacity>
-          <Text style={[styles.headerTitle, { color: theme.primary }]}>Post</Text>
-          <View style={styles.placeholder} />
-        </View>
+          }}
+          title="Post"
+          backButtonPadding={4}
+          rightSpacerWidth={32}
+        />
 
         <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
           <View style={[styles.postCard, { backgroundColor: theme.cardBg }]}>
@@ -214,24 +215,6 @@ const styles = StyleSheet.create({
   },
   keyboardView: {
     flex: 1,
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    borderBottomWidth: 1,
-  },
-  backButton: {
-    padding: 4,
-  },
-  headerTitle: {
-    fontSize: 20,
-    fontWeight: '800',
-  },
-  placeholder: {
-    width: 32,
   },
   content: {
     flex: 1,
