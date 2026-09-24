@@ -5,7 +5,7 @@ import * as Haptics from 'expo-haptics';
 import { Heart, MessageCircle, Users, Plus, Mail } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
 import { router } from 'expo-router';
-import { glowChromeSoft } from '@/constants/colors';
+import GlowIsland from '@/components/GlowIsland';
 
 type Post = ReturnType<typeof useApp>['posts'][number];
 
@@ -105,21 +105,25 @@ export default function SocialScreen() {
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
-      <View style={[styles.header, glowChromeSoft, { backgroundColor: theme.cardBg }]}>
-        <Text style={[styles.headerTitle, { color: theme.primary }]}>Social Feed</Text>
+      <View style={styles.header}>
+        <View style={styles.titlePill}>
+          <GlowIsland borderRadius={20} />
+          <Text style={styles.headerTitle}>Social Feed</Text>
+        </View>
         <View style={styles.headerActions}>
           <TouchableOpacity
             onPress={() => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
               router.push('/messages');
             }}
-            style={[styles.friendsHeaderButton, { backgroundColor: theme.secondary }]}
+            style={styles.iconPill}
             testID="open-messages"
           >
-            <Mail color={theme.primary} size={20} />
+            <GlowIsland borderRadius={20} />
+            <Mail color="#FFFFFF" size={20} />
             {unreadCount > 0 && (
-              <View style={[styles.headerBadge, { backgroundColor: theme.primary }]}>
-                <Text style={styles.headerBadgeText}>{unreadCount > 9 ? '9+' : unreadCount}</Text>
+              <View style={[styles.headerBadge, { backgroundColor: '#FFFFFF' }]}>
+                <Text style={[styles.headerBadgeText, { color: theme.primary }]}>{unreadCount > 9 ? '9+' : unreadCount}</Text>
               </View>
             )}
           </TouchableOpacity>
@@ -128,13 +132,14 @@ export default function SocialScreen() {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
               router.push('/friends');
             }}
-            style={[styles.friendsHeaderButton, { backgroundColor: theme.secondary }]}
+            style={styles.iconPill}
             testID="open-friends"
           >
-            <Users color={theme.primary} size={20} />
+            <GlowIsland borderRadius={20} />
+            <Users color="#FFFFFF" size={20} />
             {pendingRequestCount > 0 && (
-              <View style={[styles.headerBadge, { backgroundColor: theme.primary }]}>
-                <Text style={styles.headerBadgeText}>{pendingRequestCount > 9 ? '9+' : pendingRequestCount}</Text>
+              <View style={[styles.headerBadge, { backgroundColor: '#FFFFFF' }]}>
+                <Text style={[styles.headerBadgeText, { color: theme.primary }]}>{pendingRequestCount > 9 ? '9+' : pendingRequestCount}</Text>
               </View>
             )}
           </TouchableOpacity>
@@ -195,17 +200,22 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 20,
     paddingVertical: 16,
-    zIndex: 1,
+  },
+  titlePill: {
+    paddingHorizontal: 18,
+    paddingVertical: 9,
+    borderRadius: 20,
   },
   headerTitle: {
-    fontSize: 28,
+    fontSize: 18,
     fontWeight: '800',
+    color: '#FFFFFF',
   },
   headerActions: {
     flexDirection: 'row',
     gap: 10,
   },
-  friendsHeaderButton: {
+  iconPill: {
     width: 40,
     height: 40,
     borderRadius: 20,

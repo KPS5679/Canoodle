@@ -69,3 +69,21 @@ export const activeTabGlow = {
   shadowRadius: 10,
   elevation: 8,
 };
+
+/**
+ * The "soft-fade island" chrome: a floating pink glow standing in for a
+ * hard-edged bar, used behind the tab bar and every main screen's header
+ * title/action buttons (see components/GlowIsland.tsx). React Native has
+ * no real background blur without a native module, so this approximates
+ * one with a semi-transparent fill plus a wide, soft shadow - the same
+ * shadow-as-glow trick `activeTabGlow` above already uses, just applied to
+ * a bigger shape so the pill's own edges read as soft rather than a line.
+ */
+export const islandFill = 'rgba(255, 90, 150, 0.72)';
+export const islandGlow = {
+  shadowColor: '#FF5A96',
+  shadowOffset: { width: 0, height: 0 },
+  shadowOpacity: 0.5,
+  shadowRadius: 22,
+  elevation: 12,
+};

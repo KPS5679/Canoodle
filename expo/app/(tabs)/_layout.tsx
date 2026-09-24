@@ -7,7 +7,8 @@ import { Platform, StyleSheet, Text, TouchableOpacity, View } from "react-native
 import * as Haptics from "expo-haptics";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useApp } from "@/contexts/AppContext";
-import { glowChromeSoft, activeTabGlow } from "@/constants/colors";
+import { activeTabGlow } from "@/constants/colors";
+import GlowIsland from "@/components/GlowIsland";
 
 const { Navigator } = createMaterialTopTabNavigator();
 // Pager-based tabs: real finger-following swipes between tab screens with
@@ -30,25 +31,17 @@ type AppTabBarProps = {
 
 // Custom bottom bar that mirrors the previous bottom-tabs bar (same icons
 // and labels) while the pager content above it slides with the swipe. Now
-// styled as the app's soft pink glow chrome: a solid pink bar with white
-// icons, and the active tab gets a soft white heart-shaped glow behind its
-// icon - a small thematic nod (this app is, after all, a dating/hookup map)
-// rather than a plain highlight circle.
+// a floating "soft-fade island" - a short pink-glow pill inset from every
+// edge (map/feed content shows around it) instead of a solid bar docked
+// edge-to-edge - with the active tab keeping its soft white heart-shaped
+// glow behind its icon, a small thematic nod (this app is, after all, a
+// dating/hookup map) rather than a plain highlight circle.
 function AppTabBar({ state, navigation }: AppTabBarProps) {
-  const { theme } = useApp();
   const insets = useSafeAreaInsets();
 
   return (
-    <View
-      style={[
-        styles.tabBar,
-        glowChromeSoft,
-        {
-          backgroundColor: theme.primary,
-          paddingBottom: Math.max(insets.bottom, 8),
-        },
-      ]}
-    >
+    <View style={[styles.tabBarWrap, { marginBottom: Math.max(insets.bottom, 14) }]}>
+      <GlowIsland borderRadius={30} />
       {state.routes.map((route, index) => {
         const config = tabConfig.find((t) => t.name === route.name);
         if (!config) return null;
@@ -68,13 +61,13 @@ function AppTabBar({ state, navigation }: AppTabBarProps) {
                 <Heart
                   color="#FFFFFF"
                   fill="#FFFFFF"
-                  size={44}
+                  size={38}
                   style={[styles.activeHeartGlow, activeTabGlow]}
                 />
               )}
-              <config.Icon color="#FFFFFF" size={24} strokeWidth={focused ? 2.5 : 2} opacity={focused ? 1 : 0.6} />
+              <config.Icon color="#FFFFFF" size={22} strokeWidth={focused ? 2.5 : 2} opacity={focused ? 1 : 0.7} />
             </View>
-            <Text style={[styles.tabLabel, { color: '#FFFFFF', opacity: focused ? 1 : 0.6 }]}>{config.title}</Text>
+            <Text style={[styles.tabLabel, { color: '#FFFFFF', opacity: focused ? 1 : 0.7 }]}>{config.title}</Text>
           </TouchableOpacity>
         );
       })}
@@ -140,10 +133,11 @@ export default function TabLayout() {
 }
 
 const styles = StyleSheet.create({
-  tabBar: {
+  tabBarWrap: {
     flexDirection: "row",
-    paddingTop: 10,
-    zIndex: 1,
+    marginHorizontal: 20,
+    borderRadius: 30,
+    paddingVertical: 10,
   },
   tabButton: {
     flex: 1,
@@ -152,8 +146,8 @@ const styles = StyleSheet.create({
     minHeight: 44,
   },
   iconStack: {
-    width: 44,
-    height: 44,
+    width: 40,
+    height: 40,
     alignItems: "center",
     justifyContent: "center",
   },

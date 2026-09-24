@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import * as Location from 'expo-location';
 import * as ImagePicker from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
-import { Star, X, Camera, ImagePlus, Trash2 } from 'lucide-react-native';
+import { Star, X, Camera, ImagePlus, Trash2, Users, User } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
 
 const multiplayerPositions = [
@@ -21,8 +21,14 @@ const singlePlayerPositions = [
 ];
 
 export default function AddPinModal() {
-  const { theme, addPin, isSinglePlayerMode } = useApp();
-  const positions = isSinglePlayerMode ? singlePlayerPositions : multiplayerPositions;
+  const { theme, addPin } = useApp();
+  // Single Player used to be an app-wide mode you switched into before
+  // dropping a pin; now that it's gone, this is just a per-pin choice made
+  // right here, so logging a solo visit doesn't require leaving the mode
+  // switched on (or remembering to switch it back).
+  const [entryMode, setEntryMode] = useState<'standard' | 'singlePlayer'>('standard');
+  const isSinglePlayerEntry = entryMode === 'singlePlayer';
+  const positions = isSinglePlayerEntry ? singlePlayerPositions : multiplayerPositions;
   const [rating, setRating] = useState(0);
   const [description, setDescription] = useState('');
   const [location, setLocation] = useState<Location.LocationObject | null>(null);
@@ -112,6 +118,16 @@ export default function AddPinModal() {
     setSelectedImage(null);
   };
 
+  const handleEntryModeChange = (next: 'standard' | 'singlePlayer') => {
+    if (next === entryMode) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setEntryMode(next);
+    // The two modes have different position lists, so a selection made in
+    // one doesn't carry a meaningful match into the other.
+    setSelectedPosition('');
+    setCustomPosition('');
+  };
+
   const handleSubmit = () => {
     if (rating === 0) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
@@ -123,7 +139,7 @@ export default function AddPinModal() {
       Alert.alert('Position required', 'Please select a position');
       return;
     }
-    if (!isSinglePlayerMode && selectedPosition === 'other' && !customPosition.trim()) {
+    if (!isSinglePlayerEntry && selectedPosition === 'other' && !customPosition.trim()) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       Alert.alert('Position required', 'Please specify the position');
       return;
@@ -146,7 +162,7 @@ export default function AddPinModal() {
       rating,
       description,
       locationName,
-      isSinglePlayer: isSinglePlayerMode,
+      isSinglePlayer: isSinglePlayerEntry,
       position: selectedPosition === 'other' ? customPosition : selectedPosition,
       image: selectedImage,
     });
@@ -160,7 +176,7 @@ export default function AddPinModal() {
         <Pressable style={[styles.modalContent, { backgroundColor: theme.cardBg }]} onPress={(e) => e.stopPropagation()}>
           <View style={styles.header}>
             <Text style={[styles.title, { color: theme.primary }]}>
-              {isSinglePlayerMode ? 'Log Single Player' : 'Drop Pin'}
+              {isSinglePlayerEntry ? 'Log Single Player' : 'Drop Pin'}
             </Text>
             <TouchableOpacity onPress={() => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -171,6 +187,35 @@ export default function AddPinModal() {
           </View>
 
           <ScrollView showsVerticalScrollIndicator={false}>
+            <View style={styles.section}>
+              <View style={[styles.entryModeToggle, { backgroundColor: theme.background, borderColor: theme.border }]}>
+                <TouchableOpacity
+                  style={[
+                    styles.entryModeOption,
+                    entryMode === 'standard' && { backgroundColor: theme.primary },
+                  ]}
+                  onPress={() => handleEntryModeChange('standard')}
+                >
+                  <Users color={entryMode === 'standard' ? '#FFFFFF' : theme.textSecondary} size={18} />
+                  <Text style={[styles.entryModeLabel, { color: entryMode === 'standard' ? '#FFFFFF' : theme.textSecondary }]}>
+                    Standard
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[
+                    styles.entryModeOption,
+                    entryMode === 'singlePlayer' && { backgroundColor: theme.primary },
+                  ]}
+                  onPress={() => handleEntryModeChange('singlePlayer')}
+                >
+                  <User color={entryMode === 'singlePlayer' ? '#FFFFFF' : theme.textSecondary} size={18} />
+                  <Text style={[styles.entryModeLabel, { color: entryMode === 'singlePlayer' ? '#FFFFFF' : theme.textSecondary }]}>
+                    Single Player
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+
             <View style={styles.section}>
               <Text style={[styles.label, { color: theme.text }]}>Location</Text>
               {locationStatus === 'loading' ? (
@@ -215,7 +260,7 @@ export default function AddPinModal() {
                   </TouchableOpacity>
                 ))}
               </View>
-              {!isSinglePlayerMode && selectedPosition === 'other' && (
+              {!isSinglePlayerEntry && selectedPosition === 'other' && (
                 <TextInput
                   style={[styles.textInput, { color: theme.text, borderColor: theme.border, backgroundColor: theme.background, marginTop: 12 }]}
                   placeholder="Specify position..."
@@ -297,7 +342,7 @@ export default function AddPinModal() {
               onPress={handleSubmit}
             >
               <Text style={styles.submitButtonText}>
-                {isSinglePlayerMode ? 'Log Experience' : 'Drop Pin'}
+                {isSinglePlayerEntry ? 'Log Experience' : 'Drop Pin'}
               </Text>
             </TouchableOpacity>
           </ScrollView>
@@ -336,6 +381,26 @@ const styles = StyleSheet.create({
   },
   section: {
     marginBottom: 24,
+  },
+  entryModeToggle: {
+    flexDirection: 'row',
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 4,
+    gap: 4,
+  },
+  entryModeOption: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 10,
+    borderRadius: 12,
+  },
+  entryModeLabel: {
+    fontSize: 13,
+    fontWeight: '700',
   },
   label: {
     fontSize: 16,

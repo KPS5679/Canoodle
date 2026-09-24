@@ -5,7 +5,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
 import { Camera, Edit2, MapPin, Calendar, Settings as SettingsIcon } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
-import { glowChromeSoft } from '@/constants/colors';
+import GlowIsland from '@/components/GlowIsland';
 import { useAuth } from '@/contexts/AuthContext';
 import { router } from 'expo-router';
 
@@ -111,20 +111,31 @@ export default function ProfileScreen() {
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
-      <View style={[styles.header, glowChromeSoft, { backgroundColor: theme.cardBg }]}>
-        <Text style={[styles.headerTitle, { color: theme.primary }]}>Profile</Text>
+      <View style={styles.header}>
+        <View style={styles.titlePill}>
+          <GlowIsland borderRadius={20} />
+          <Text style={styles.headerTitle}>Profile</Text>
+        </View>
         <View style={styles.headerActions}>
-          <TouchableOpacity onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            setIsEditing(!isEditing);
-          }}>
-            <Edit2 color={theme.primary} size={24} />
+          <TouchableOpacity
+            style={styles.iconPill}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              setIsEditing(!isEditing);
+            }}
+          >
+            <GlowIsland borderRadius={20} />
+            <Edit2 color="#FFFFFF" size={20} />
           </TouchableOpacity>
-          <TouchableOpacity onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            router.push('/settings');
-          }}>
-            <SettingsIcon color={theme.primary} size={24} />
+          <TouchableOpacity
+            style={styles.iconPill}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              router.push('/settings');
+            }}
+          >
+            <GlowIsland borderRadius={20} />
+            <SettingsIcon color="#FFFFFF" size={20} />
           </TouchableOpacity>
         </View>
       </View>
@@ -336,16 +347,28 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 20,
     paddingVertical: 16,
-    zIndex: 1,
+  },
+  titlePill: {
+    paddingHorizontal: 18,
+    paddingVertical: 9,
+    borderRadius: 20,
   },
   headerTitle: {
-    fontSize: 28,
+    fontSize: 18,
     fontWeight: '800',
+    color: '#FFFFFF',
   },
   headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 16,
+    gap: 10,
+  },
+  iconPill: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   content: {
     flex: 1,
