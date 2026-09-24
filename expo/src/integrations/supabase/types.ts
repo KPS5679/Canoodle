@@ -1,6 +1,12 @@
 /* eslint-disable */
 // AUTO-GENERATED — DO NOT EDIT
 // Run migrations to regenerate.
+//
+// Hand-patched 2026-09-24 to add privacy_mode/blocks/reports/profiles_public
+// and the new RPC functions from supabase-migration-3-privacy-and-blocking.sql,
+// since no Supabase CLI is configured in this project to regenerate this file
+// from the live schema. Regenerate for real (`supabase gen types typescript
+// --project-id <ref> > this file`) once that's set up, and this patch can go.
 
 export type Json =
   | string
@@ -316,6 +322,7 @@ export type Database = {
           email: string
           id: string
           is_private: boolean
+          privacy_mode: string
           profile_image: string | null
           shags_count: number
           single_player_count: number
@@ -329,6 +336,7 @@ export type Database = {
           email?: string
           id: string
           is_private?: boolean
+          privacy_mode?: string
           profile_image?: string | null
           shags_count?: number
           single_player_count?: number
@@ -342,6 +350,7 @@ export type Database = {
           email?: string
           id?: string
           is_private?: boolean
+          privacy_mode?: string
           profile_image?: string | null
           shags_count?: number
           single_player_count?: number
@@ -351,9 +360,69 @@ export type Database = {
         }
         Relationships: []
       }
+      blocks: {
+        Row: {
+          blocked_id: string
+          blocker_id: string
+          created_at: string
+          id: string
+        }
+        Insert: {
+          blocked_id: string
+          blocker_id: string
+          created_at?: string
+          id: string
+        }
+        Update: {
+          blocked_id?: string
+          blocker_id?: string
+          created_at?: string
+          id?: string
+        }
+        Relationships: []
+      }
+      reports: {
+        Row: {
+          created_at: string
+          details: string
+          id: string
+          reason: string
+          reported_id: string
+          reporter_id: string
+          status: string
+        }
+        Insert: {
+          created_at?: string
+          details?: string
+          id: string
+          reason: string
+          reported_id: string
+          reporter_id: string
+          status?: string
+        }
+        Update: {
+          created_at?: string
+          details?: string
+          id?: string
+          reason?: string
+          reported_id?: string
+          reporter_id?: string
+          status?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
-      [_ in never]: never
+      profiles_public: {
+        Row: {
+          id: string
+          username: string
+          profile_image: string | null
+          bio: string
+          privacy_mode: string
+        }
+        Relationships: []
+      }
     }
     Functions: {
       accept_friend_request: {
@@ -373,6 +442,24 @@ export type Database = {
         Returns: undefined
       }
       toggle_post_like: { Args: { p_post_id: string }; Returns: undefined }
+      block_user: { Args: { p_user_id: string }; Returns: undefined }
+      unblock_user: { Args: { p_user_id: string }; Returns: undefined }
+      report_user: {
+        Args: { p_user_id: string; p_reason: string; p_details?: string }
+        Returns: undefined
+      }
+      get_blocked_users: {
+        Args: Record<PropertyKey, never>
+        Returns: { id: string; username: string; profile_image: string | null }[]
+      }
+      get_global_rankings: {
+        Args: { p_single_player?: boolean; p_limit?: number }
+        Returns: { id: string; username: string; profile_image: string | null; count: number }[]
+      }
+      get_friends_rankings: {
+        Args: { p_single_player?: boolean }
+        Returns: { id: string; username: string; profile_image: string | null; count: number }[]
+      }
     }
     Enums: {
       [_ in never]: never

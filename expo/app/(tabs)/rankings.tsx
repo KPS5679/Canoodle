@@ -8,7 +8,7 @@ import { useRouter } from 'expo-router';
 import { fetchGlobalRankings, fetchFriendsRankings, type RankingUser } from '@/lib/supabase-data';
 
 export default function RankingsScreen() {
-  const { theme, currentUser, isSinglePlayerMode, friends } = useApp();
+  const { theme, currentUser, isSinglePlayerMode } = useApp();
   const router = useRouter();
 
   const [rankingsScope, setRankingsScope] = useState<'global' | 'friends'>('global');
@@ -25,7 +25,7 @@ export default function RankingsScreen() {
       try {
         const data = rankingsScope === 'global'
           ? await fetchGlobalRankings(isSinglePlayerMode)
-          : await fetchFriendsRankings(currentUser?.id ?? '', friends, isSinglePlayerMode);
+          : await fetchFriendsRankings(isSinglePlayerMode);
 
         if (!cancelled) {
           setRankings(data);
@@ -43,7 +43,7 @@ export default function RankingsScreen() {
 
     fetchRankings();
     return () => { cancelled = true; };
-  }, [rankingsScope, isSinglePlayerMode, currentUser?.id, friends, refreshKey]);
+  }, [rankingsScope, isSinglePlayerMode, refreshKey]);
 
   const handleRefresh = useCallback(() => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);

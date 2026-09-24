@@ -4,9 +4,10 @@ import * as SplashScreen from "expo-splash-screen";
 import React, { useEffect } from "react";
 import { ActivityIndicator, View, StyleSheet } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
-import { AppProvider } from "@/contexts/AppContext";
+import { AppProvider, useApp } from "@/contexts/AppContext";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { pinkTheme } from "@/constants/colors";
+import SecretDiaryGlow from "@/components/SecretDiaryGlow";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -14,6 +15,7 @@ const queryClient = new QueryClient();
 
 function RootLayoutNav() {
   const { isAuthenticated, isAuthReady } = useAuth();
+  const { currentUser } = useApp();
   const segments = useSegments();
   const router = useRouter();
 
@@ -40,17 +42,20 @@ function RootLayoutNav() {
   }
 
   return (
-    <Stack screenOptions={{ headerBackTitle: "Back", gestureEnabled: true }}>
-      <Stack.Screen name="login" options={{ headerShown: false, gestureEnabled: false }} />
-      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-      <Stack.Screen name="add-pin" options={{ title: "Drop Pin" }} />
-      <Stack.Screen name="create-post" options={{ presentation: "modal", headerShown: false }} />
-      <Stack.Screen name="friends" options={{ headerShown: false }} />
-      <Stack.Screen name="user/[userId]" options={{ headerShown: false }} />
-      <Stack.Screen name="messages" options={{ headerShown: false }} />
-      <Stack.Screen name="user-map/[userId]" options={{ headerShown: false }} />
-      <Stack.Screen name="post/[postId]" options={{ headerShown: false }} />
-    </Stack>
+    <>
+      <Stack screenOptions={{ headerBackTitle: "Back", gestureEnabled: true }}>
+        <Stack.Screen name="login" options={{ headerShown: false, gestureEnabled: false }} />
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="add-pin" options={{ title: "Drop Pin" }} />
+        <Stack.Screen name="create-post" options={{ presentation: "modal", headerShown: false }} />
+        <Stack.Screen name="friends" options={{ headerShown: false }} />
+        <Stack.Screen name="user/[userId]" options={{ headerShown: false }} />
+        <Stack.Screen name="messages" options={{ headerShown: false }} />
+        <Stack.Screen name="user-map/[userId]" options={{ headerShown: false }} />
+        <Stack.Screen name="post/[postId]" options={{ headerShown: false }} />
+      </Stack>
+      {currentUser?.privacyMode === 'secret' && <SecretDiaryGlow />}
+    </>
   );
 }
 

@@ -301,8 +301,12 @@ export async function fetchFriends(userId: string): Promise<Friend[]> {
 
   if (friendIds.size === 0) return [];
 
+  // The always-visible identity view, not the base table - a Secret Diary
+  // friend's row wouldn't come back from the base table at all (their stats
+  // are locked even from friends), which would silently drop them from
+  // their own friends list. Identity fields aren't affected by privacy_mode.
   const { data: profiles, error: profilesError } = await supabase
-    .from('profiles')
+    .from('profiles_public')
     .select('id, username, profile_image')
     .in('id', Array.from(friendIds));
 
@@ -614,56 +618,61 @@ export interface RankingUser {
   count: number;
 }
 
-/** Fetch all profiles sorted by count (global rankings). */
+/**
+ * Fetch the global rankings. Goes through the get_global_rankings function
+ * rather than querying `profiles` directly, because "global" specifically
+ * means only privacy_mode = 'public' users - a Friends-mode user's stats
+ * should never surface here even to their own friends, which a plain RLS
+ * read can't express (RLS controls *whether* a row is visible, not *which
+ * screen* it's allowed to appear on). The function also excludes anyone
+ * you've blocked (or who's blocked you), in either direction.
+ */
 export async function fetchGlobalRankings(
   isSinglePlayerMode: boolean,
 ): Promise<RankingUser[]> {
-  const { data, error } = await supabase
-    .from('profiles')
-    .select('id, username, profile_image, shags_count, single_player_count')
-    .order(isSinglePlayerMode ? 'single_player_count' : 'shags_count', { ascending: false })
-    .limit(50);
+  const { data, error } = await supabase.rpc('get_global_rankings', {
+    p_single_player: isSinglePlayerMode,
+    p_limit: 50,
+  });
 
   if (error) {
     console.error('Supabase: Error fetching global rankings:', error.message);
     throw error;
   }
 
-  return (data ?? []).map((row: Record<string, unknown>) => ({
-    id: row.id as string,
-    username: (row.username as string) ?? '',
-    profileImage: (row.profile_image as string | null) ?? null,
-    count: isSinglePlayerMode
-      ? (row.single_player_count as number) ?? 0
-      : (row.shags_count as number) ?? 0,
+  return (data ?? []).map((row: { id: string; username: string; profile_image: string | null; count: number }) => ({
+    id: row.id,
+    username: row.username ?? '',
+    profileImage: row.profile_image ?? null,
+    count: row.count ?? 0,
   }));
 }
 
-/** Fetch rankings for just the current user + their friends. */
+/**
+ * Fetch rankings for the current user + their friends. Derives the friend
+ * list server-side from `friendships` (rather than trusting a client-
+ * supplied id list) and excludes Secret Diary users entirely - "only you
+ * can see your pins/stats" means not even a ranking your friends can see.
+ * Friends-mode users' stats DO show up here, since this audience (their
+ * actual friends) is exactly who Friends mode is meant to allow.
+ */
 export async function fetchFriendsRankings(
-  currentUserId: string,
-  friends: Friend[],
   isSinglePlayerMode: boolean,
 ): Promise<RankingUser[]> {
-  const ids = [currentUserId, ...friends.map(f => f.id)];
-  const { data, error } = await supabase
-    .from('profiles')
-    .select('id, username, profile_image, shags_count, single_player_count')
-    .in('id', ids)
-    .order(isSinglePlayerMode ? 'single_player_count' : 'shags_count', { ascending: false });
+  const { data, error } = await supabase.rpc('get_friends_rankings', {
+    p_single_player: isSinglePlayerMode,
+  });
 
   if (error) {
     console.error('Supabase: Error fetching friends rankings:', error.message);
     throw error;
   }
 
-  return (data ?? []).map((row: Record<string, unknown>) => ({
-    id: row.id as string,
-    username: (row.username as string) ?? '',
-    profileImage: (row.profile_image as string | null) ?? null,
-    count: isSinglePlayerMode
-      ? (row.single_player_count as number) ?? 0
-      : (row.shags_count as number) ?? 0,
+  return (data ?? []).map((row: { id: string; username: string; profile_image: string | null; count: number }) => ({
+    id: row.id,
+    username: row.username ?? '',
+    profileImage: row.profile_image ?? null,
+    count: row.count ?? 0,
   }));
 }
 

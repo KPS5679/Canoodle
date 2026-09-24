@@ -1,16 +1,18 @@
 import React, { useState, useEffect } from 'react';
-import { View, StyleSheet, Text, TouchableOpacity, ScrollView, Image, ActivityIndicator } from 'react-native';
+import { View, StyleSheet, Text, TouchableOpacity, ScrollView, Image, ActivityIndicator, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { MapPin, MessageCircle, Lock, UserPlus, Check } from 'lucide-react-native';
+import { MapPin, MessageCircle, Lock, UserPlus, Check, MoreVertical } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
 import BackHeader from '@/components/BackHeader';
 import { getUserProfile } from '@/lib/supabase-users';
 
+const REPORT_REASONS = ['Spam', 'Harassment', 'Inappropriate content', 'Fake profile', 'Other'] as const;
+
 export default function UserProfileScreen() {
   const { userId } = useLocalSearchParams<{ userId: string }>();
-  const { theme, friends, sendFriendRequest, sentFriendRequestIds, currentUser } = useApp();
+  const { theme, friends, sendFriendRequest, sentFriendRequestIds, currentUser, blockUser, reportUser } = useApp();
 
   const [fetchedUser, setFetchedUser] = useState<import('@/types').User | null>(null);
   const [isLoadingUser, setIsLoadingUser] = useState(true);
@@ -43,7 +45,9 @@ export default function UserProfileScreen() {
     shagsCount: 0,
     singlePlayerCount: 0,
     starRatings: { one: 0, two: 0, three: 0, four: 0, five: 0 },
-    isPrivate: false,
+    // Safe default for the friend-list fallback shape (Friend doesn't carry
+    // privacyMode) - the real value loads moments later from getUserProfile.
+    privacyMode: 'public' as const,
     email: '',
     id: friend.id,
   } : null);
@@ -78,8 +82,19 @@ export default function UserProfileScreen() {
     return Math.round((count / totalRatings) * 100);
   };
 
+  const isOwnProfile = currentUser?.id === userId;
+
+  // Secret Diary locks out everyone, including friends. Friends-mode locks
+  // out everyone except friends. Public never locks. Your own profile is
+  // never locked to you. The badge/copy shown to a locked-out viewer is
+  // deliberately identical for both tiers - it doesn't reveal which one.
+  const isLocked = !isOwnProfile && (
+    displayUser.privacyMode === 'secret' ||
+    (displayUser.privacyMode === 'friends' && !isFriend)
+  );
+
   const handleViewMap = () => {
-    if (displayUser.isPrivate && !isFriend) {
+    if (isLocked) {
       return;
     }
     router.push(`/user-map/${userId}` as any);
@@ -97,11 +112,72 @@ export default function UserProfileScreen() {
     sendFriendRequest(userId, displayUser.username);
   };
 
-  const isOwnProfile = currentUser?.id === userId;
+  const handleReport = () => {
+    if (!userId) return;
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    Alert.alert(
+      'Report User',
+      `Why are you reporting ${displayUser.username}?`,
+      [
+        ...REPORT_REASONS.map((reason) => ({
+          text: reason,
+          onPress: () => {
+            reportUser(userId, reason);
+            Alert.alert('Report Submitted', 'Thanks for letting us know. Our team will review it.');
+          },
+        })),
+        { text: 'Cancel', style: 'cancel' as const },
+      ],
+    );
+  };
+
+  const handleBlock = () => {
+    if (!userId) return;
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    Alert.alert(
+      'Block User',
+      `Block ${displayUser.username}? They won't be able to see your profile, message you, or send you friend requests. This also removes any existing friendship.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Block',
+          style: 'destructive',
+          onPress: () => {
+            blockUser(userId);
+            router.back();
+          },
+        },
+      ],
+    );
+  };
+
+  const handleMoreOptions = () => {
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    Alert.alert(
+      displayUser.username,
+      undefined,
+      [
+        { text: 'Report User', onPress: handleReport },
+        { text: 'Block User', style: 'destructive', onPress: handleBlock },
+        { text: 'Cancel', style: 'cancel' },
+      ],
+    );
+  };
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
-      <BackHeader theme={theme} onBack={() => router.back()} title="Profile" />
+      <BackHeader
+        theme={theme}
+        onBack={() => router.back()}
+        title="Profile"
+        rightElement={
+          !isOwnProfile ? (
+            <TouchableOpacity onPress={handleMoreOptions} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+              <MoreVertical color={theme.primary} size={22} />
+            </TouchableOpacity>
+          ) : undefined
+        }
+      />
 
       <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
         <View style={[styles.profileCard, { backgroundColor: theme.cardBg }]}>
@@ -118,7 +194,7 @@ export default function UserProfileScreen() {
           {displayUser.bio ? (
             <Text style={[styles.bio, { color: theme.textSecondary }]}>{displayUser.bio}</Text>
           ) : null}
-          {displayUser.isPrivate && !isFriend && (
+          {isLocked && (
             <View style={[styles.privateBadge, { backgroundColor: theme.background }]}>
               <Lock color={theme.textSecondary} size={16} />
               <Text style={[styles.privateText, { color: theme.textSecondary }]}>Private Profile</Text>
@@ -143,7 +219,7 @@ export default function UserProfileScreen() {
             </View>
           </View>
 
-          {!displayUser.isPrivate || isFriend ? (
+          {!isLocked ? (
             <View style={styles.ratingsContainer}>
               <Text style={[styles.ratingsTitle, { color: theme.text }]}>Star Ratings</Text>
               {[5, 4, 3, 2, 1].map((stars) => {
@@ -190,13 +266,13 @@ export default function UserProfileScreen() {
           )}
 
           <TouchableOpacity
-            style={[styles.actionButton, { backgroundColor: isFriend || !displayUser.isPrivate ? theme.primary : theme.border }]}
+            style={[styles.actionButton, { backgroundColor: !isLocked ? theme.primary : theme.border }]}
             onPress={handleViewMap}
-            disabled={displayUser.isPrivate && !isFriend}
+            disabled={isLocked}
           >
             <MapPin color="#FFFFFF" size={20} />
             <Text style={styles.actionButtonText}>
-              {displayUser.isPrivate && !isFriend ? 'Map Locked' : 'View Map'}
+              {isLocked ? 'Map Locked' : 'View Map'}
             </Text>
           </TouchableOpacity>
 

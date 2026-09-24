@@ -1,6 +1,6 @@
 import { supabase } from '@/lib/supabase';
 import type { Database } from '@/src/integrations/supabase/types';
-import type { User } from '@/types';
+import type { BlockedUser, PrivacyMode, User } from '@/types';
 
 /**
  * Supabase-backed user profile operations.
@@ -17,8 +17,20 @@ interface ProfileRow {
   shags_count: number;
   single_player_count: number;
   star_ratings: { one: number; two: number; three: number; four: number; five: number };
-  is_private: boolean;
+  privacy_mode: string;
 }
+
+/** The always-visible identity subset (see `profiles_public` in the privacy
+ * migration) - used when the full row is locked by privacy_mode/blocking. */
+interface PublicProfileRow {
+  id: string;
+  username: string;
+  profile_image: string | null;
+  bio: string;
+  privacy_mode: string;
+}
+
+const ZERO_STAR_RATINGS = { one: 0, two: 0, three: 0, four: 0, five: 0 };
 
 function rowToUser(row: ProfileRow): User {
   return {
@@ -29,8 +41,26 @@ function rowToUser(row: ProfileRow): User {
     profileImage: row.profile_image ?? null,
     shagsCount: row.shags_count ?? 0,
     singlePlayerCount: row.single_player_count ?? 0,
-    starRatings: row.star_ratings ?? { one: 0, two: 0, three: 0, four: 0, five: 0 },
-    isPrivate: row.is_private ?? false,
+    starRatings: row.star_ratings ?? ZERO_STAR_RATINGS,
+    privacyMode: (row.privacy_mode as PrivacyMode) ?? 'public',
+  };
+}
+
+/** Builds the "locked" shape of a User from the public-identity view alone -
+ * same idea as the friend-fallback shape this screen already used before:
+ * real identity, zeroed-out stats, so the UI's existing privacy checks keep
+ * working without needing to know *why* the full row wasn't available. */
+function publicRowToUser(row: PublicProfileRow): User {
+  return {
+    id: row.id,
+    username: row.username ?? '',
+    email: '',
+    bio: row.bio ?? '',
+    profileImage: row.profile_image ?? null,
+    shagsCount: 0,
+    singlePlayerCount: 0,
+    starRatings: ZERO_STAR_RATINGS,
+    privacyMode: (row.privacy_mode as PrivacyMode) ?? 'public',
   };
 }
 
@@ -44,7 +74,7 @@ function userToRow(user: User): Omit<ProfileRow, 'id'> & { id: string } {
     shags_count: user.shagsCount,
     single_player_count: user.singlePlayerCount,
     star_ratings: user.starRatings,
-    is_private: user.isPrivate,
+    privacy_mode: user.privacyMode,
   };
 }
 
@@ -63,7 +93,7 @@ export async function saveUserProfile(user: User): Promise<void> {
         shags_count: row.shags_count,
         single_player_count: row.single_player_count,
         star_ratings: row.star_ratings,
-        is_private: row.is_private,
+        privacy_mode: row.privacy_mode,
         updated_at: new Date().toISOString(),
       },
       { onConflict: 'id' }
@@ -75,6 +105,18 @@ export async function saveUserProfile(user: User): Promise<void> {
   console.log('Supabase: User profile saved successfully for UID:', user.id);
 }
 
+/**
+ * Fetch a user's profile. Tries the full row first (works for yourself,
+ * or anyone else whose privacy_mode + friendship lets you see it); if RLS
+ * returns nothing - because it's a Friends/Secret Diary profile you're not
+ * entitled to the stats for, or because it truly doesn't exist, or because
+ * one of you has blocked the other - falls back to the always-visible
+ * identity view so a private (but not blocked/nonexistent) profile still
+ * renders its shell with stats locked, exactly like the app already showed
+ * for a private profile before this was enforced server-side. Returns null
+ * only when even the identity view comes back empty (no such user, or a
+ * block either direction).
+ */
 export async function getUserProfile(uid: string): Promise<User | null> {
   console.log('Supabase: Fetching user profile for UID:', uid);
   const { data, error } = await supabase
@@ -88,13 +130,29 @@ export async function getUserProfile(uid: string): Promise<User | null> {
     throw error;
   }
 
-  if (!data) {
-    console.log('Supabase: No profile found for UID:', uid);
+  if (data) {
+    console.log('Supabase: Found full profile for UID:', uid, 'username:', data.username);
+    return rowToUser(data as unknown as ProfileRow);
+  }
+
+  const { data: pub, error: pubErr } = await supabase
+    .from('profiles_public')
+    .select('*')
+    .eq('id', uid)
+    .maybeSingle();
+
+  if (pubErr) {
+    console.error('Supabase: Error fetching public profile:', pubErr.message);
+    throw pubErr;
+  }
+
+  if (!pub) {
+    console.log('Supabase: No profile found (or blocked) for UID:', uid);
     return null;
   }
 
-  console.log('Supabase: Found profile for UID:', uid, 'username:', data.username);
-  return rowToUser(data as unknown as ProfileRow);
+  console.log('Supabase: Found locked (identity-only) profile for UID:', uid);
+  return publicRowToUser(pub as unknown as PublicProfileRow);
 }
 
 export async function updateUserProfile(uid: string, updates: Partial<User>): Promise<void> {
@@ -110,7 +168,7 @@ export async function updateUserProfile(uid: string, updates: Partial<User>): Pr
   if (updates.shagsCount !== undefined) updateData.shags_count = updates.shagsCount;
   if (updates.singlePlayerCount !== undefined) updateData.single_player_count = updates.singlePlayerCount;
   if (updates.starRatings !== undefined) updateData.star_ratings = updates.starRatings;
-  if (updates.isPrivate !== undefined) updateData.is_private = updates.isPrivate;
+  if (updates.privacyMode !== undefined) updateData.privacy_mode = updates.privacyMode;
 
   const { error } = await supabase.from('profiles').update(updateData).eq('id', uid);
   if (error) {
@@ -120,6 +178,11 @@ export async function updateUserProfile(uid: string, updates: Partial<User>): Pr
   console.log('Supabase: User profile updated for UID:', uid);
 }
 
+/** Searches the always-visible identity view, so privacy_mode never affects
+ * whether someone can be found/friended, and a blocked pair never finds
+ * each other. Username only - email search was dropped since email isn't
+ * part of the identity view (it was never meant to be publicly readable in
+ * the first place). */
 export async function searchUsers(
   queryStr: string,
   excludeIds: string[] = [],
@@ -129,9 +192,9 @@ export async function searchUsers(
   if (!q) return [];
 
   const { data, error } = await supabase
-    .from('profiles')
+    .from('profiles_public')
     .select('id, username, profile_image, bio')
-    .or(`username.ilike.%${q}%,email.ilike.%${q}%`)
+    .ilike('username', `%${q}%`)
     .limit(20);
 
   if (error) {
@@ -153,4 +216,49 @@ export async function searchUsers(
 
   console.log('Supabase: Search returned', results.length, 'results');
   return results;
+}
+
+/* ─────────────────────────────  BLOCK / REPORT  ────────────────────────── */
+
+/** Block a user: also removes any existing friendship and cancels pending
+ * friend requests between the two of you (server-side, see block_user in
+ * the privacy migration). */
+export async function blockUser(userId: string): Promise<void> {
+  const { error } = await supabase.rpc('block_user', { p_user_id: userId });
+  if (error) {
+    console.error('Supabase: Error blocking user:', error.message);
+    throw error;
+  }
+}
+
+export async function unblockUser(userId: string): Promise<void> {
+  const { error } = await supabase.rpc('unblock_user', { p_user_id: userId });
+  if (error) {
+    console.error('Supabase: Error unblocking user:', error.message);
+    throw error;
+  }
+}
+
+/** Files a report. There's no admin/review screen yet - reports land in the
+ * `reports` table and are only readable by the person who filed them, so
+ * reviewing them today means querying that table directly in Supabase. */
+export async function reportUser(userId: string, reason: string, details: string = ''): Promise<void> {
+  const { error } = await supabase.rpc('report_user', { p_user_id: userId, p_reason: reason, p_details: details });
+  if (error) {
+    console.error('Supabase: Error reporting user:', error.message);
+    throw error;
+  }
+}
+
+export async function fetchBlockedUsers(): Promise<BlockedUser[]> {
+  const { data, error } = await supabase.rpc('get_blocked_users');
+  if (error) {
+    console.error('Supabase: Error fetching blocked users:', error.message);
+    throw error;
+  }
+  return (data ?? []).map((row: { id: string; username: string; profile_image: string | null }) => ({
+    id: row.id,
+    username: row.username ?? '',
+    profileImage: row.profile_image ?? null,
+  }));
 }

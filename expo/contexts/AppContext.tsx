@@ -1,11 +1,12 @@
 import createContextHook from '@nkzw/create-context-hook';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, useMemo, useCallback } from 'react';
-import type { User } from '@/types';
+import type { BlockedUser, User } from '@/types';
 import { pinkTheme, blueTheme } from '@/constants/colors';
 import { useNotifications } from '@/hooks/useNotifications';
 import { uploadImageIfLocal } from '@/lib/supabase-storage';
 import { useAuth } from '@/contexts/AuthContext';
+import { blockUser as blockUserDb, unblockUser as unblockUserDb, reportUser as reportUserDb, fetchBlockedUsers } from '@/lib/supabase-users';
 import type { Pin, Friend, Post, FriendRequest, Message, Conversation, Comment, PinScope, GroupConversation, GroupParticipant } from '@/types';
 
 /* Stable empty arrays so that `query.data ?? EMPTY` returns the same
@@ -18,6 +19,7 @@ const EMPTY_REQUESTS: FriendRequest[] = [];
 const EMPTY_MESSAGES: Message[] = [];
 const EMPTY_GROUP_CONVERSATIONS: GroupConversation[] = [];
 const EMPTY_SENT_REQUEST_IDS: string[] = [];
+const EMPTY_BLOCKED_USERS: BlockedUser[] = [];
 
 import {
   fetchPinsForUser,
@@ -132,11 +134,19 @@ export const [AppProvider, useApp] = createContextHook(() => {
     staleTime: 10_000,
   });
 
+  const blockedUsersQuery = useQuery({
+    queryKey: ['blockedUsers', currentUserId],
+    queryFn: () => fetchBlockedUsers(),
+    enabled: !!currentUserId,
+    staleTime: 30_000,
+  });
+
   /* ────────────────────────  DERIVED STATE  ─────────────────────────── */
 
   const myPins = pinsQuery.data ?? EMPTY_PINS;
   const friendRequests = friendRequestsQuery.data ?? EMPTY_REQUESTS;
   const messages = messagesQuery.data ?? EMPTY_MESSAGES;
+  const blockedUsers = blockedUsersQuery.data ?? EMPTY_BLOCKED_USERS;
   const groupConversations = groupConversationsQuery.data ?? EMPTY_GROUP_CONVERSATIONS;
   const sentFriendRequestIds = useMemo(
     () => new Set(sentFriendRequestsQuery.data ?? EMPTY_SENT_REQUEST_IDS),
@@ -177,25 +187,30 @@ export const [AppProvider, useApp] = createContextHook(() => {
 
       const createdPin = await createPinDb(authUser.id, pinToSave);
 
-      // Auto-generate a social feed post from the pin data
-      const positionLabels: { [key: string]: string } = {
-        'missionary': 'Missionary',
-        'doggy': 'Doggy',
-        'cowgirl': 'Cowgirl',
-        '69': '69',
-        'position1': 'Position 1',
-        'position2': 'Position 2',
-        'other': 'Other',
-      };
-      const positionLabel = positionLabels[pin.position?.toLowerCase()] || pin.position || 'Other';
-      const starEmojis = '⭐'.repeat(pin.rating);
-      const modeLabel = pin.isSinglePlayer ? ' 🎮' : '';
-      const postContent = `📍 ${pin.locationName}\n${positionLabel} - ${starEmojis}${modeLabel}\n${pin.description}`;
+      // Auto-generate a social feed post from the pin data - but only for
+      // Public-mode users. The social feed is universally visible, so a
+      // Friends-mode or Secret Diary pin (location, position, rating,
+      // description) must never leak onto it just because a pin was dropped.
+      if (authUser.privacyMode === 'public') {
+        const positionLabels: { [key: string]: string } = {
+          'missionary': 'Missionary',
+          'doggy': 'Doggy',
+          'cowgirl': 'Cowgirl',
+          '69': '69',
+          'position1': 'Position 1',
+          'position2': 'Position 2',
+          'other': 'Other',
+        };
+        const positionLabel = positionLabels[pin.position?.toLowerCase()] || pin.position || 'Other';
+        const starEmojis = '⭐'.repeat(pin.rating);
+        const modeLabel = pin.isSinglePlayer ? ' 🎮' : '';
+        const postContent = `📍 ${pin.locationName}\n${positionLabel} - ${starEmojis}${modeLabel}\n${pin.description}`;
 
-      try {
-        await createPostDb(authUser.id, authUser.username, authUser.profileImage, postContent, uploadedImage);
-      } catch (postErr) {
-        console.error('Failed to auto-create post from pin:', postErr);
+        try {
+          await createPostDb(authUser.id, authUser.username, authUser.profileImage, postContent, uploadedImage);
+        } catch (postErr) {
+          console.error('Failed to auto-create post from pin:', postErr);
+        }
       }
 
       return createdPin;
@@ -387,6 +402,52 @@ export const [AppProvider, useApp] = createContextHook(() => {
     removeFriendMutation.mutate({ friendId });
   }, [removeFriendMutation]);
 
+  /* BLOCK / REPORT */
+
+  const blockUserMutation = useMutation({
+    mutationFn: async ({ userId }: { userId: string }) => {
+      await blockUserDb(userId);
+    },
+    onSuccess: () => {
+      // Blocking removes any friendship/pending requests server-side too,
+      // so those lists need to be refreshed alongside the blocklist itself.
+      queryClient.invalidateQueries({ queryKey: ['blockedUsers', currentUserId] });
+      queryClient.invalidateQueries({ queryKey: ['friends', currentUserId] });
+      queryClient.invalidateQueries({ queryKey: ['friendRequests', currentUserId] });
+      queryClient.invalidateQueries({ queryKey: ['sentFriendRequests', currentUserId] });
+    },
+    onError: (err) => console.error('Failed to block user:', err),
+  });
+
+  const blockUser = useCallback((userId: string) => {
+    blockUserMutation.mutate({ userId });
+  }, [blockUserMutation]);
+
+  const unblockUserMutation = useMutation({
+    mutationFn: async ({ userId }: { userId: string }) => {
+      await unblockUserDb(userId);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['blockedUsers', currentUserId] });
+    },
+    onError: (err) => console.error('Failed to unblock user:', err),
+  });
+
+  const unblockUser = useCallback((userId: string) => {
+    unblockUserMutation.mutate({ userId });
+  }, [unblockUserMutation]);
+
+  const reportUserMutation = useMutation({
+    mutationFn: async ({ userId, reason, details }: { userId: string; reason: string; details?: string }) => {
+      await reportUserDb(userId, reason, details ?? '');
+    },
+    onError: (err) => console.error('Failed to report user:', err),
+  });
+
+  const reportUser = useCallback((userId: string, reason: string, details?: string) => {
+    reportUserMutation.mutate({ userId, reason, details });
+  }, [reportUserMutation]);
+
   /* MESSAGES */
 
   const sendMessageMutation = useMutation({
@@ -497,6 +558,10 @@ export const [AppProvider, useApp] = createContextHook(() => {
     acceptFriendRequest,
     rejectFriendRequest,
     removeFriend,
+    blockedUsers,
+    blockUser,
+    unblockUser,
+    reportUser,
     sendMessage,
     markMessagesAsRead,
     createGroupChat,
@@ -537,6 +602,10 @@ export const [AppProvider, useApp] = createContextHook(() => {
     acceptFriendRequest,
     rejectFriendRequest,
     removeFriend,
+    blockedUsers,
+    blockUser,
+    unblockUser,
+    reportUser,
     sendMessage,
     markMessagesAsRead,
     createGroupChat,

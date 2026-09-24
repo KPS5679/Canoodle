@@ -18,7 +18,7 @@ function buildUserFromSupabase(supabaseUser: SupabaseUser): User {
     shagsCount: 0,
     singlePlayerCount: 0,
     starRatings: { one: 0, two: 0, three: 0, four: 0, five: 0 },
-    isPrivate: false,
+    privacyMode: 'public',
   };
 }
 

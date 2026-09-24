@@ -14,6 +14,18 @@ export interface Pin {
 
 export type PinScope = 'mine' | 'friends' | 'global';
 
+/**
+ * public:  pins and profile stats visible to anyone signed in, included in
+ *          the global rankings (today's default behaviour).
+ * friends: pins and profile stats visible only to accepted friends;
+ *          appears only in the friends ranking, never the global one.
+ * secret:  "Secret Diary" - pins and profile stats visible to nobody but
+ *          you, not even friends. Never appears in either ranking.
+ * Basic identity (username/avatar/bio) is unaffected by any of these - you
+ * can still be found, friended and messaged regardless of privacy mode.
+ */
+export type PrivacyMode = 'public' | 'friends' | 'secret';
+
 export interface User {
   id: string;
   username: string;
@@ -29,7 +41,13 @@ export interface User {
     four: number;
     five: number;
   };
-  isPrivate: boolean;
+  privacyMode: PrivacyMode;
+}
+
+export interface BlockedUser {
+  id: string;
+  username: string;
+  profileImage: string | null;
 }
 
 export interface FriendRequest {
