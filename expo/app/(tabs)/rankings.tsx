@@ -2,16 +2,21 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { View, StyleSheet, Text, ScrollView, Image, TouchableOpacity, ActivityIndicator, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
-import { Crown, Medal, Award, Globe, Users } from 'lucide-react-native';
+import { Crown, Medal, Award, Globe, Users, Heart, User } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
 import { useRouter } from 'expo-router';
 import { fetchGlobalRankings, fetchFriendsRankings, type RankingUser } from '@/lib/supabase-data';
+import { glowChromeSoft } from '@/constants/colors';
 
 export default function RankingsScreen() {
-  const { theme, currentUser, isSinglePlayerMode } = useApp();
+  const { theme, currentUser } = useApp();
   const router = useRouter();
 
   const [rankingsScope, setRankingsScope] = useState<'global' | 'friends'>('global');
+  // Local to this screen only - there's no app-wide "Single Player mode"
+  // anymore (that used to fork the whole theme/map). This just picks which
+  // count column the leaderboard ranks by.
+  const [statMode, setStatMode] = useState<'standard' | 'singlePlayer'>('standard');
   const [rankings, setRankings] = useState<RankingUser[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -23,9 +28,10 @@ export default function RankingsScreen() {
 
     const fetchRankings = async () => {
       try {
+        const isSinglePlayer = statMode === 'singlePlayer';
         const data = rankingsScope === 'global'
-          ? await fetchGlobalRankings(isSinglePlayerMode)
-          : await fetchFriendsRankings(isSinglePlayerMode);
+          ? await fetchGlobalRankings(isSinglePlayer)
+          : await fetchFriendsRankings(isSinglePlayer);
 
         if (!cancelled) {
           setRankings(data);
@@ -43,7 +49,7 @@ export default function RankingsScreen() {
 
     fetchRankings();
     return () => { cancelled = true; };
-  }, [rankingsScope, isSinglePlayerMode, refreshKey]);
+  }, [rankingsScope, statMode, refreshKey]);
 
   const handleRefresh = useCallback(() => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -63,6 +69,12 @@ export default function RankingsScreen() {
     setRankingsScope(scope);
   }, [rankingsScope]);
 
+  const handleStatModeToggle = useCallback((mode: 'standard' | 'singlePlayer') => {
+    if (mode === statMode) return;
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setStatMode(mode);
+  }, [statMode]);
+
   const getRankIcon = (index: number) => {
     switch (index) {
       case 0:
@@ -78,11 +90,8 @@ export default function RankingsScreen() {
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
-      <View style={[styles.header, { backgroundColor: theme.cardBg, borderBottomColor: theme.border }]}>
+      <View style={[styles.header, glowChromeSoft, { backgroundColor: theme.cardBg }]}>
         <Text style={[styles.headerTitle, { color: theme.primary }]}>Rankings</Text>
-        <Text style={[styles.headerSubtitle, { color: theme.textSecondary }]}>
-          {isSinglePlayerMode ? 'Single Player' : 'Standard'} Mode
-        </Text>
       </View>
 
       <View style={[styles.toggleContainer, { backgroundColor: theme.cardBg }]}>
@@ -120,6 +129,45 @@ export default function RankingsScreen() {
             ]}
           >
             Friends
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      <View style={[styles.toggleContainer, styles.statModeToggleContainer, { backgroundColor: theme.cardBg }]}>
+        <TouchableOpacity
+          style={[
+            styles.toggleButton,
+            statMode === 'standard' && { backgroundColor: theme.primary },
+          ]}
+          onPress={() => handleStatModeToggle('standard')}
+          activeOpacity={0.8}
+        >
+          <Heart color={statMode === 'standard' ? '#FFFFFF' : theme.textSecondary} size={18} />
+          <Text
+            style={[
+              styles.toggleText,
+              { color: statMode === 'standard' ? '#FFFFFF' : theme.textSecondary },
+            ]}
+          >
+            Standard
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[
+            styles.toggleButton,
+            statMode === 'singlePlayer' && { backgroundColor: theme.primary },
+          ]}
+          onPress={() => handleStatModeToggle('singlePlayer')}
+          activeOpacity={0.8}
+        >
+          <User color={statMode === 'singlePlayer' ? '#FFFFFF' : theme.textSecondary} size={18} />
+          <Text
+            style={[
+              styles.toggleText,
+              { color: statMode === 'singlePlayer' ? '#FFFFFF' : theme.textSecondary },
+            ]}
+          >
+            Single Player
           </Text>
         </TouchableOpacity>
       </View>
@@ -218,16 +266,11 @@ const styles = StyleSheet.create({
   header: {
     paddingHorizontal: 20,
     paddingVertical: 16,
-    borderBottomWidth: 1,
+    zIndex: 1,
   },
   headerTitle: {
     fontSize: 28,
     fontWeight: '800' as const,
-    marginBottom: 4,
-  },
-  headerSubtitle: {
-    fontSize: 15,
-    fontWeight: '600' as const,
   },
   toggleContainer: {
     flexDirection: 'row',
@@ -236,6 +279,9 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     padding: 4,
     gap: 4,
+  },
+  statModeToggleContainer: {
+    marginTop: 10,
   },
   toggleButton: {
     flex: 1,

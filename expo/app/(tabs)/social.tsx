@@ -5,6 +5,7 @@ import * as Haptics from 'expo-haptics';
 import { Heart, MessageCircle, Users, Plus, Mail } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
 import { router } from 'expo-router';
+import { glowChromeSoft } from '@/constants/colors';
 
 type Post = ReturnType<typeof useApp>['posts'][number];
 
@@ -104,7 +105,7 @@ export default function SocialScreen() {
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
-      <View style={[styles.header, { backgroundColor: theme.cardBg, borderBottomColor: theme.border }]}>
+      <View style={[styles.header, glowChromeSoft, { backgroundColor: theme.cardBg }]}>
         <Text style={[styles.headerTitle, { color: theme.primary }]}>Social Feed</Text>
         <View style={styles.headerActions}>
           <TouchableOpacity
@@ -194,7 +195,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 20,
     paddingVertical: 16,
-    borderBottomWidth: 1,
+    zIndex: 1,
   },
   headerTitle: {
     fontSize: 28,
@@ -251,36 +252,40 @@ const styles = StyleSheet.create({
   emptySubtitle: {
     fontSize: 15,
   },
+  // Sized to match the map's pin-detail popup (large rounded card, generous
+  // padding, big media) so a post reads as its own moment rather than a
+  // cramped list row - each one now takes up most of the screen width and
+  // a good chunk of its height.
   postCard: {
     marginHorizontal: 16,
-    marginTop: 16,
-    padding: 16,
-    borderRadius: 20,
+    marginTop: 20,
+    padding: 20,
+    borderRadius: 24,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 3,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.12,
+    shadowRadius: 14,
+    elevation: 5,
   },
   postHeader: {
     flexDirection: 'row',
     gap: 12,
-    marginBottom: 12,
+    marginBottom: 14,
   },
   postAvatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     justifyContent: 'center',
     alignItems: 'center',
   },
   avatarImage: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
   },
   avatarText: {
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: '700',
   },
   postInfo: {
@@ -288,7 +293,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   postUsername: {
-    fontSize: 16,
+    fontSize: 17,
     fontWeight: '700',
     marginBottom: 2,
   },
@@ -296,19 +301,20 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
   postContent: {
-    fontSize: 15,
-    lineHeight: 22,
-    marginBottom: 12,
+    fontSize: 16,
+    lineHeight: 24,
+    marginBottom: 14,
   },
   postImage: {
     width: '100%',
-    height: 240,
-    borderRadius: 12,
-    marginBottom: 12,
+    height: 340,
+    borderRadius: 18,
+    marginBottom: 14,
   },
   postFooter: {
     flexDirection: 'row',
-    gap: 24,
+    gap: 28,
+    paddingTop: 2,
   },
   footerButton: {
     flexDirection: 'row',
@@ -316,7 +322,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   footerButtonText: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '600',
   },
   fab: {

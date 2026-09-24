@@ -1,12 +1,13 @@
 import { Tabs, withLayoutContext } from "expo-router";
 import { createMaterialTopTabNavigator } from "expo-router/js-top-tabs";
 import type { MaterialTopTabBarProps } from "expo-router/js-top-tabs";
-import { MapPin, Users, Trophy, User } from "lucide-react-native";
+import { MapPin, Users, Trophy, User, Heart } from "lucide-react-native";
 import React from "react";
 import { Platform, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import * as Haptics from "expo-haptics";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useApp } from "@/contexts/AppContext";
+import { glowChromeSoft, activeTabGlow } from "@/constants/colors";
 
 const { Navigator } = createMaterialTopTabNavigator();
 // Pager-based tabs: real finger-following swipes between tab screens with
@@ -27,8 +28,12 @@ type AppTabBarProps = {
   navigation: { navigate: (name: string) => void };
 };
 
-// Custom bottom bar that mirrors the previous bottom-tabs bar (same colors,
-// icons and labels) while the pager content above it slides with the swipe.
+// Custom bottom bar that mirrors the previous bottom-tabs bar (same icons
+// and labels) while the pager content above it slides with the swipe. Now
+// styled as the app's soft pink glow chrome: a solid pink bar with white
+// icons, and the active tab gets a soft white heart-shaped glow behind its
+// icon - a small thematic nod (this app is, after all, a dating/hookup map)
+// rather than a plain highlight circle.
 function AppTabBar({ state, navigation }: AppTabBarProps) {
   const { theme } = useApp();
   const insets = useSafeAreaInsets();
@@ -37,9 +42,9 @@ function AppTabBar({ state, navigation }: AppTabBarProps) {
     <View
       style={[
         styles.tabBar,
+        glowChromeSoft,
         {
-          backgroundColor: theme.cardBg,
-          borderTopColor: theme.border,
+          backgroundColor: theme.primary,
           paddingBottom: Math.max(insets.bottom, 8),
         },
       ]}
@@ -48,7 +53,6 @@ function AppTabBar({ state, navigation }: AppTabBarProps) {
         const config = tabConfig.find((t) => t.name === route.name);
         if (!config) return null;
         const focused = state.index === index;
-        const color = focused ? theme.primary : theme.textSecondary;
         return (
           <TouchableOpacity
             key={route.name}
@@ -59,8 +63,18 @@ function AppTabBar({ state, navigation }: AppTabBarProps) {
               navigation.navigate(route.name);
             }}
           >
-            <config.Icon color={color} size={24} />
-            <Text style={[styles.tabLabel, { color }]}>{config.title}</Text>
+            <View style={styles.iconStack}>
+              {focused && (
+                <Heart
+                  color="#FFFFFF"
+                  fill="#FFFFFF"
+                  size={44}
+                  style={[styles.activeHeartGlow, activeTabGlow]}
+                />
+              )}
+              <config.Icon color="#FFFFFF" size={24} strokeWidth={focused ? 2.5 : 2} opacity={focused ? 1 : 0.6} />
+            </View>
+            <Text style={[styles.tabLabel, { color: '#FFFFFF', opacity: focused ? 1 : 0.6 }]}>{config.title}</Text>
           </TouchableOpacity>
         );
       })}
@@ -75,13 +89,11 @@ export default function TabLayout() {
     return (
       <Tabs
         screenOptions={{
-          tabBarActiveTintColor: theme.primary,
-          tabBarInactiveTintColor: theme.textSecondary,
+          tabBarActiveTintColor: '#FFFFFF',
+          tabBarInactiveTintColor: 'rgba(255,255,255,0.6)',
           headerShown: false,
           tabBarStyle: {
-            backgroundColor: theme.cardBg,
-            borderTopColor: theme.border,
-            borderTopWidth: 1,
+            backgroundColor: theme.primary,
           },
         }}
       >
@@ -130,14 +142,23 @@ export default function TabLayout() {
 const styles = StyleSheet.create({
   tabBar: {
     flexDirection: "row",
-    borderTopWidth: 1,
-    paddingTop: 6,
+    paddingTop: 10,
+    zIndex: 1,
   },
   tabButton: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
     minHeight: 44,
+  },
+  iconStack: {
+    width: 44,
+    height: 44,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  activeHeartGlow: {
+    position: "absolute",
   },
   tabLabel: {
     fontSize: 11,

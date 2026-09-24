@@ -2,7 +2,7 @@ import createContextHook from '@nkzw/create-context-hook';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, useMemo, useCallback } from 'react';
 import type { BlockedUser, User } from '@/types';
-import { pinkTheme, blueTheme } from '@/constants/colors';
+import { pinkTheme } from '@/constants/colors';
 import { useNotifications } from '@/hooks/useNotifications';
 import { uploadImageIfLocal } from '@/lib/supabase-storage';
 import { useAuth } from '@/contexts/AuthContext';
@@ -50,9 +50,13 @@ import {
 export const [AppProvider, useApp] = createContextHook(() => {
   const { user: authUser, updateProfile: updateAuthProfile, isAuthenticated } = useAuth();
   const queryClient = useQueryClient();
-  const [isSinglePlayerMode, setIsSinglePlayerMode] = useState(false);
 
-  const theme = isSinglePlayerMode ? blueTheme : pinkTheme;
+  // The app has a single visual theme now - there's no more app-wide
+  // Single Player mode that used to fork this into a separate blue theme.
+  // Single-player entries are just a per-pin badge (see the map/rankings
+  // screens); Secret Diary mode gets its own signal via <SecretDiaryGlow />
+  // rather than a theme swap.
+  const theme = pinkTheme;
 
   const {
     expoPushToken,
@@ -315,10 +319,6 @@ export const [AppProvider, useApp] = createContextHook(() => {
     updateAuthProfile(updates);
   }, [authUser, updateAuthProfile]);
 
-  const toggleSinglePlayerMode = useCallback(() => {
-    setIsSinglePlayerMode(prev => !prev);
-  }, []);
-
   /* FRIENDS */
 
   const sendFriendRequestMutation = useMutation({
@@ -535,8 +535,6 @@ export const [AppProvider, useApp] = createContextHook(() => {
 
   return useMemo(() => ({
     theme,
-    isSinglePlayerMode,
-    toggleSinglePlayerMode,
     currentUser: authUser,
     isAuthenticated,
     pins,
@@ -579,8 +577,6 @@ export const [AppProvider, useApp] = createContextHook(() => {
     refetchPins: pinsQuery.refetch,
   }), [
     theme,
-    isSinglePlayerMode,
-    toggleSinglePlayerMode,
     authUser,
     isAuthenticated,
     pins,

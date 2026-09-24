@@ -3,33 +3,11 @@ import { View, StyleSheet, Text, TouchableOpacity, ScrollView, Image, TextInput,
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
-import { Camera, Edit2, MapPin, Globe, Users, EyeOff, Calendar, LogOut, ShieldOff } from 'lucide-react-native';
+import { Camera, Edit2, MapPin, Calendar, Settings as SettingsIcon } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
-import { semanticColors } from '@/constants/colors';
+import { glowChromeSoft } from '@/constants/colors';
 import { useAuth } from '@/contexts/AuthContext';
 import { router } from 'expo-router';
-import type { PrivacyMode } from '@/types';
-
-const PRIVACY_OPTIONS: { mode: PrivacyMode; label: string; description: string; icon: typeof Globe }[] = [
-  {
-    mode: 'public',
-    label: 'Public',
-    description: 'Anyone can see your pins, profile insights, and global ranking.',
-    icon: Globe,
-  },
-  {
-    mode: 'friends',
-    label: 'Friends',
-    description: 'Only friends can see your pins and profile insights. You only appear in friends’ rankings, never global.',
-    icon: Users,
-  },
-  {
-    mode: 'secret',
-    label: 'Secret Diary',
-    description: 'Only you can see your pins and profile insights — not even friends. You’re excluded from all rankings.',
-    icon: EyeOff,
-  },
-];
 
 const positions = [
   { id: 'missionary', label: 'Missionary', icon: 'https://pub-e001eb4506b145aa938b5d3badbff6a5.r2.dev/attachments/wjlzk8ke65lz2v49gdtq3' },
@@ -40,8 +18,8 @@ const positions = [
 ];
 
 export default function ProfileScreen() {
-  const { theme, currentUser, updateProfile, pins, refetchPins, blockedUsers, unblockUser } = useApp();
-  const { signOut, refetchUser } = useAuth();
+  const { theme, currentUser, updateProfile, pins, refetchPins } = useApp();
+  const { refetchUser } = useAuth();
   const [isEditing, setIsEditing] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [username, setUsername] = useState(currentUser?.username || '');
@@ -131,30 +109,24 @@ export default function ProfileScreen() {
     setIsEditing(false);
   };
 
-  const setPrivacyMode = (mode: PrivacyMode) => {
-    if (mode === currentUser?.privacyMode) return;
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    updateProfile({ privacyMode: mode });
-  };
-
-  const handleUnblock = (userId: string, username: string) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    Alert.alert('Unblock User', `Unblock ${username}? They will be able to see your profile and interact with you again, subject to your privacy settings.`, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Unblock', onPress: () => unblockUser(userId) },
-    ]);
-  };
-
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
-      <View style={[styles.header, { backgroundColor: theme.cardBg, borderBottomColor: theme.border }]}>
+      <View style={[styles.header, glowChromeSoft, { backgroundColor: theme.cardBg }]}>
         <Text style={[styles.headerTitle, { color: theme.primary }]}>Profile</Text>
-        <TouchableOpacity onPress={() => {
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-          setIsEditing(!isEditing);
-        }}>
-          <Edit2 color={theme.primary} size={24} />
-        </TouchableOpacity>
+        <View style={styles.headerActions}>
+          <TouchableOpacity onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            setIsEditing(!isEditing);
+          }}>
+            <Edit2 color={theme.primary} size={24} />
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            router.push('/settings');
+          }}>
+            <SettingsIcon color={theme.primary} size={24} />
+          </TouchableOpacity>
+        </View>
       </View>
 
       <ScrollView
@@ -217,73 +189,7 @@ export default function ProfileScreen() {
               ) : null}
             </View>
           )}
-
-          <View style={[styles.privacySection, { borderTopColor: theme.border }]}>
-            <Text style={[styles.privacyText, { color: theme.text }]}>Privacy</Text>
-            <View style={styles.privacyOptionsRow}>
-              {PRIVACY_OPTIONS.map(({ mode, label, icon: Icon }) => {
-                const isActive = currentUser?.privacyMode === mode;
-                return (
-                  <TouchableOpacity
-                    key={mode}
-                    style={[
-                      styles.privacyOption,
-                      { borderColor: theme.border, backgroundColor: theme.background },
-                      isActive && { borderColor: theme.primary, backgroundColor: theme.secondary },
-                    ]}
-                    onPress={() => setPrivacyMode(mode)}
-                    activeOpacity={0.8}
-                  >
-                    <Icon color={isActive ? theme.primary : theme.textSecondary} size={20} />
-                    <Text
-                      style={[
-                        styles.privacyOptionLabel,
-                        { color: isActive ? theme.primary : theme.textSecondary },
-                      ]}
-                    >
-                      {label}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-            <Text style={[styles.privacyDescription, { color: theme.textSecondary }]}>
-              {PRIVACY_OPTIONS.find((o) => o.mode === currentUser?.privacyMode)?.description
-                ?? PRIVACY_OPTIONS[0].description}
-            </Text>
-          </View>
         </View>
-
-        {blockedUsers.length > 0 && (
-          <View style={[styles.statsCard, { backgroundColor: theme.cardBg }]}>
-            <Text style={[styles.statsTitle, { color: theme.text }]}>Blocked Users</Text>
-            {blockedUsers.map((blocked) => (
-              <View key={blocked.id} style={[styles.blockedRow, { borderColor: theme.border }]}>
-                <View style={styles.blockedLeft}>
-                  <View style={[styles.blockedAvatar, { backgroundColor: theme.secondary }]}>
-                    {blocked.profileImage ? (
-                      <Image source={{ uri: blocked.profileImage }} style={styles.blockedAvatarImage} />
-                    ) : (
-                      <Text style={[styles.blockedAvatarText, { color: theme.primary }]}>
-                        {blocked.username[0]?.toUpperCase() ?? '?'}
-                      </Text>
-                    )}
-                  </View>
-                  <Text style={[styles.blockedUsername, { color: theme.text }]} numberOfLines={1}>
-                    {blocked.username}
-                  </Text>
-                </View>
-                <TouchableOpacity
-                  style={[styles.unblockButton, { borderColor: theme.primary }]}
-                  onPress={() => handleUnblock(blocked.id, blocked.username)}
-                >
-                  <ShieldOff color={theme.primary} size={16} />
-                  <Text style={[styles.unblockButtonText, { color: theme.primary }]}>Unblock</Text>
-                </TouchableOpacity>
-              </View>
-            ))}
-          </View>
-        )}
 
         <View style={[styles.statsCard, { backgroundColor: theme.cardBg }]}>
           <Text style={[styles.statsTitle, { color: theme.text }]}>Experience Breakdown</Text>
@@ -414,19 +320,7 @@ export default function ProfileScreen() {
           <Text style={styles.mapButtonText}>View My Map</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity
-          style={styles.signOutButton}
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-            Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
-              { text: 'Cancel', style: 'cancel' },
-              { text: 'Sign Out', style: 'destructive', onPress: signOut },
-            ]);
-          }}
-        >
-          <LogOut color={theme.danger} size={20} />
-          <Text style={styles.signOutText}>Sign Out</Text>
-        </TouchableOpacity>
+        <View style={styles.bottomSpacer} />
       </ScrollView>
     </SafeAreaView>
   );
@@ -442,11 +336,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 20,
     paddingVertical: 16,
-    borderBottomWidth: 1,
+    zIndex: 1,
   },
   headerTitle: {
     fontSize: 28,
     fontWeight: '800',
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
   },
   content: {
     flex: 1,
@@ -529,87 +428,6 @@ const styles = StyleSheet.create({
   saveButtonText: {
     color: '#FFFFFF',
     fontSize: 16,
-    fontWeight: '700',
-  },
-  privacySection: {
-    width: '100%',
-    paddingTop: 20,
-    marginTop: 20,
-    borderTopWidth: 1,
-  },
-  privacyText: {
-    fontSize: 16,
-    fontWeight: '600',
-    marginBottom: 12,
-  },
-  privacyOptionsRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  privacyOption: {
-    flex: 1,
-    alignItems: 'center',
-    gap: 6,
-    paddingVertical: 12,
-    paddingHorizontal: 6,
-    borderRadius: 14,
-    borderWidth: 1.5,
-  },
-  privacyOptionLabel: {
-    fontSize: 12,
-    fontWeight: '700',
-    textAlign: 'center',
-  },
-  privacyDescription: {
-    fontSize: 13,
-    lineHeight: 18,
-    marginTop: 12,
-  },
-  blockedRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-  },
-  blockedLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    flex: 1,
-  },
-  blockedAvatar: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  blockedAvatarImage: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-  },
-  blockedAvatarText: {
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  blockedUsername: {
-    fontSize: 15,
-    fontWeight: '600',
-    flex: 1,
-  },
-  unblockButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 10,
-    borderWidth: 1.5,
-  },
-  unblockButtonText: {
-    fontSize: 12,
     fontWeight: '700',
   },
   statsCard: {
@@ -697,22 +515,8 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
 
-  signOutButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-    marginHorizontal: 16,
-    marginBottom: 32,
-    paddingVertical: 16,
-    borderRadius: 16,
-    borderWidth: 1.5,
-    borderColor: semanticColors.danger,
-  },
-  signOutText: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: semanticColors.danger,
+  bottomSpacer: {
+    height: 32,
   },
 
   positionAnalyticsCard: {

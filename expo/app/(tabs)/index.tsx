@@ -1,12 +1,12 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { View, StyleSheet, TouchableOpacity, Text, Alert, Platform, Image, Animated, Dimensions, ScrollView, ActivityIndicator, Linking } from 'react-native';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { View, StyleSheet, TouchableOpacity, Text, Alert, Platform, Image, Animated, ScrollView, FlatList, ActivityIndicator, Linking } from 'react-native';
 import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
 import * as Location from 'expo-location';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { MapPin, Power, Star, X, Navigation, Clock, User, Users, Globe } from 'lucide-react-native';
+import { MapPin, Star, X, Navigation, Clock, User, Users, Globe, Layers } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
-import { semanticColors } from '@/constants/colors';
+import { semanticColors, glowChromeSoft } from '@/constants/colors';
 import type { Pin, PinScope } from '@/types';
 
 const pinScopeConfig: Record<PinScope, { label: string; Icon: typeof User }> = {
@@ -28,7 +28,30 @@ const getPositionIcon = (pin: Pin): string => {
   return positionIcons[position] || positionIcons['other'];
 };
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
+/** Fixed height every pin-detail page snaps to when swiping through a
+ * multi-pin location stack - lets FlatList page cleanly between pins. */
+const PIN_CARD_HEIGHT = 400;
+
+/** Groups pins by location so a spot visited more than once shows one
+ * marker you can swipe through, newest visit first, instead of several
+ * overlapping markers. locationName is the reverse-geocoded address the
+ * app already captures per pin, so two pins from the same building/address
+ * naturally share a group. */
+function groupPinsByLocation(pins: Pin[]): Pin[][] {
+  const groups = new Map<string, Pin[]>();
+  pins.forEach((pin) => {
+    const key = pin.locationName.trim().toLowerCase() || `${pin.latitude.toFixed(5)},${pin.longitude.toFixed(5)}`;
+    const existing = groups.get(key);
+    if (existing) {
+      existing.push(pin);
+    } else {
+      groups.set(key, [pin]);
+    }
+  });
+  return Array.from(groups.values()).map((group) =>
+    [...group].sort((a, b) => b.timestamp - a.timestamp)
+  );
+}
 
 const allPositionLabels: { [key: string]: string } = {
   'missionary': 'Missionary',
@@ -45,15 +68,19 @@ type LocationStatus = 'loading' | 'granted' | 'denied' | 'timeout' | 'error';
 const LOCATION_TIMEOUT_MS = 12000;
 
 export default function MapScreen() {
-  const { theme, pins, isSinglePlayerMode, toggleSinglePlayerMode, pinScope, cyclePinScope } = useApp();
+  const { theme, pins, pinScope, cyclePinScope } = useApp();
   const [location, setLocation] = useState<Location.LocationObject | null>(null);
   // On web there is no native map to center, so skip the location gate
   // entirely and go straight to the "not available on this platform"
   // message instead of hanging on a permission/GPS prompt that may never
   // resolve in a browser.
   const [status, setStatus] = useState<LocationStatus>(Platform.OS === 'web' ? 'granted' : 'loading');
-  const [selectedPin, setSelectedPin] = useState<Pin | null>(null);
+  // The group of pins at whichever marker was tapped (newest first) - more
+  // than one entry means this spot has been visited before, and the detail
+  // card becomes a vertical, swipeable stack of them.
+  const [selectedGroup, setSelectedGroup] = useState<Pin[] | null>(null);
   const slideAnim = useRef(new Animated.Value(300)).current;
+  const pinStackListRef = useRef<FlatList<Pin>>(null);
 
   const requestLocation = React.useCallback(async () => {
     if (Platform.OS === 'web') return;
@@ -89,10 +116,14 @@ export default function MapScreen() {
     requestLocation();
   }, [requestLocation]);
 
-  const filteredPins = pins.filter(pin => pin.isSinglePlayer === isSinglePlayerMode);
+  // All pins together now - there's no app-wide Single Player mode to
+  // filter by anymore, single-player entries just carry a small badge in
+  // their card (see PinDetailContent). Grouped by location so a spot
+  // visited more than once gets one marker with a swipeable stack.
+  const pinGroups = useMemo(() => groupPinsByLocation(pins), [pins]);
 
-  const showPinDetail = (pin: Pin) => {
-    setSelectedPin(pin);
+  const showPinDetail = (group: Pin[]) => {
+    setSelectedGroup(group);
     slideAnim.setValue(300);
     Animated.spring(slideAnim, {
       toValue: 0,
@@ -108,7 +139,7 @@ export default function MapScreen() {
       toValue: 300,
       duration: 200,
       useNativeDriver: true,
-    }).start(() => setSelectedPin(null));
+    }).start(() => setSelectedGroup(null));
   };
 
   const formatDate = (timestamp: number) => {
@@ -209,45 +240,39 @@ export default function MapScreen() {
           showsUserLocation
           showsMyLocationButton
         >
-          {filteredPins.map((pin) => (
-            <Marker
-              key={pin.id}
-              coordinate={{ latitude: pin.latitude, longitude: pin.longitude }}
-              onPress={() => showPinDetail(pin)}
-            >
-              <View style={[
-                styles.markerContainer,
-                selectedPin?.id === pin.id && { borderColor: theme.primary, borderWidth: 4 },
-              ]}>
-                <Image
-                  source={{ uri: getPositionIcon(pin) }}
-                  style={styles.markerIcon}
-                />
-              </View>
-            </Marker>
-          ))}
+          {pinGroups.map((group) => {
+            const topPin = group[0];
+            const isSelected = selectedGroup?.[0]?.id === topPin.id;
+            return (
+              <Marker
+                key={topPin.id}
+                coordinate={{ latitude: topPin.latitude, longitude: topPin.longitude }}
+                onPress={() => showPinDetail(group)}
+              >
+                <View style={[
+                  styles.markerContainer,
+                  topPin.isSinglePlayer && { borderColor: semanticColors.pinSinglePlayer },
+                  isSelected && { borderColor: theme.primary, borderWidth: 4 },
+                ]}>
+                  <Image
+                    source={{ uri: getPositionIcon(topPin) }}
+                    style={styles.markerIcon}
+                  />
+                  {group.length > 1 && (
+                    <View style={[styles.markerStackBadge, { backgroundColor: theme.primary }]}>
+                      <Text style={styles.markerStackBadgeText}>{group.length}</Text>
+                    </View>
+                  )}
+                </View>
+              </Marker>
+            );
+          })}
         </MapView>
       )}
 
-      <View style={[styles.header, { backgroundColor: theme.cardBg }]}>
+      <View style={[styles.header, glowChromeSoft, { backgroundColor: theme.cardBg }]}>
         <Text style={[styles.appName, { color: theme.primary }]}>ShagMaps</Text>
-        <TouchableOpacity
-          style={[styles.modeButton, { backgroundColor: theme.primary }]}
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-            toggleSinglePlayerMode();
-          }}
-        >
-          <Power color="#FFFFFF" size={20} />
-          <Text style={styles.modeButtonText}>{isSinglePlayerMode ? 'Multiplayer' : 'Single Player'}</Text>
-        </TouchableOpacity>
       </View>
-
-      {isSinglePlayerMode && (
-        <View style={[styles.banner, { backgroundColor: theme.primary }]}>
-          <Text style={styles.bannerText}>Single Player</Text>
-        </View>
-      )}
 
       <TouchableOpacity
         style={[styles.dropPinButton, { backgroundColor: theme.primary }]}
@@ -268,7 +293,7 @@ export default function MapScreen() {
         <Text style={styles.pinScopeButtonText}>{pinScopeConfig[pinScope].label}</Text>
       </TouchableOpacity>
 
-      {selectedPin && (
+      {selectedGroup && (
         <Animated.View
           style={[
             styles.pinDetailOverlay,
@@ -286,57 +311,88 @@ export default function MapScreen() {
               <X color={theme.textSecondary} size={18} />
             </TouchableOpacity>
 
-            <ScrollView showsVerticalScrollIndicator={false} style={styles.pinDetailScroll}>
-              {selectedPin.image && (
-                <Image
-                  source={{ uri: selectedPin.image }}
-                  style={styles.pinDetailImage}
-                  resizeMode="cover"
-                />
-              )}
-
-              <View style={styles.pinDetailContent}>
-                <View style={styles.pinDetailHeader}>
-                  <View style={styles.pinDetailLocationRow}>
-                    <Navigation color={theme.primary} size={16} />
-                    <Text style={[styles.pinDetailLocation, { color: theme.text }]} numberOfLines={1}>
-                      {selectedPin.locationName}
-                    </Text>
-                  </View>
-                  <View style={styles.pinDetailDateRow}>
-                    <Clock color={theme.textSecondary} size={13} />
-                    <Text style={[styles.pinDetailDate, { color: theme.textSecondary }]}>
-                      {formatDate(selectedPin.timestamp)}
-                    </Text>
-                  </View>
-                </View>
-
-                <View style={styles.pinDetailMeta}>
-                  <View style={[styles.metaChip, { backgroundColor: theme.background }]}>
-                    <Image source={{ uri: getPositionIcon(selectedPin) }} style={styles.metaChipIcon} />
-                    <Text style={[styles.metaChipText, { color: theme.text }]}>
-                      {getPositionLabel(selectedPin.position)}
-                    </Text>
-                  </View>
-                  <View style={[styles.metaChip, { backgroundColor: theme.background }]}>
-                    <View style={styles.starsRow}>
-                      {[1, 2, 3, 4, 5].map((s) => (
-                        <Star
-                          key={s}
-                          color={s <= selectedPin.rating ? theme.starRating : theme.border}
-                          fill={s <= selectedPin.rating ? theme.starRating : 'transparent'}
-                          size={14}
-                        />
-                      ))}
-                    </View>
-                  </View>
-                </View>
-
-                <Text style={[styles.pinDetailDescription, { color: theme.text }]}>
-                  {selectedPin.description}
+            {selectedGroup.length > 1 && (
+              <View style={[styles.stackHint, { backgroundColor: theme.background }]}>
+                <Layers color={theme.primary} size={12} />
+                <Text style={[styles.stackHintText, { color: theme.primary }]}>
+                  {selectedGroup.length} visits here — swipe up
                 </Text>
               </View>
-            </ScrollView>
+            )}
+
+            <FlatList
+              ref={pinStackListRef}
+              data={selectedGroup}
+              keyExtractor={(pin) => pin.id}
+              showsVerticalScrollIndicator={false}
+              pagingEnabled
+              snapToInterval={PIN_CARD_HEIGHT}
+              decelerationRate="fast"
+              style={styles.pinStackList}
+              renderItem={({ item: pin }) => (
+                <View style={styles.pinStackPage}>
+                  <ScrollView showsVerticalScrollIndicator={false} style={styles.pinDetailScroll}>
+                    {pin.image && (
+                      <Image
+                        source={{ uri: pin.image }}
+                        style={styles.pinDetailImage}
+                        resizeMode="cover"
+                      />
+                    )}
+
+                    <View style={styles.pinDetailContent}>
+                      <View style={styles.pinDetailHeader}>
+                        <View style={styles.pinDetailLocationRow}>
+                          <Navigation color={theme.primary} size={16} />
+                          <Text style={[styles.pinDetailLocation, { color: theme.text }]} numberOfLines={1}>
+                            {pin.locationName}
+                          </Text>
+                        </View>
+                        <View style={styles.pinDetailDateRow}>
+                          <Clock color={theme.textSecondary} size={13} />
+                          <Text style={[styles.pinDetailDate, { color: theme.textSecondary }]}>
+                            {formatDate(pin.timestamp)}
+                          </Text>
+                        </View>
+                      </View>
+
+                      <View style={styles.pinDetailMeta}>
+                        <View style={[styles.metaChip, { backgroundColor: theme.background }]}>
+                          <Image source={{ uri: getPositionIcon(pin) }} style={styles.metaChipIcon} />
+                          <Text style={[styles.metaChipText, { color: theme.text }]}>
+                            {getPositionLabel(pin.position)}
+                          </Text>
+                        </View>
+                        <View style={[styles.metaChip, { backgroundColor: theme.background }]}>
+                          <View style={styles.starsRow}>
+                            {[1, 2, 3, 4, 5].map((s) => (
+                              <Star
+                                key={s}
+                                color={s <= pin.rating ? theme.starRating : theme.border}
+                                fill={s <= pin.rating ? theme.starRating : 'transparent'}
+                                size={14}
+                              />
+                            ))}
+                          </View>
+                        </View>
+                        {pin.isSinglePlayer && (
+                          <View style={[styles.metaChip, { backgroundColor: theme.background }]}>
+                            <User color={semanticColors.pinSinglePlayer} size={14} />
+                            <Text style={[styles.metaChipText, { color: semanticColors.pinSinglePlayer }]}>
+                              Single Player
+                            </Text>
+                          </View>
+                        )}
+                      </View>
+
+                      <Text style={[styles.pinDetailDescription, { color: theme.text }]}>
+                        {pin.description}
+                      </Text>
+                    </View>
+                  </ScrollView>
+                </View>
+              )}
+            />
           </View>
         </Animated.View>
       )}
@@ -417,34 +473,6 @@ const styles = StyleSheet.create({
     fontSize: 24,
     fontWeight: '800',
   },
-  modeButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 20,
-  },
-  modeButtonText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  banner: {
-    position: 'absolute',
-    top: 120,
-    left: 20,
-    right: 20,
-    paddingVertical: 12,
-    paddingHorizontal: 20,
-    borderRadius: 16,
-    alignItems: 'center',
-  },
-  bannerText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '700',
-  },
   dropPinButton: {
     position: 'absolute',
     bottom: 40,
@@ -502,6 +530,24 @@ const styles = StyleSheet.create({
     height: 38,
     borderRadius: 19,
   },
+  markerStackBadge: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    minWidth: 20,
+    height: 20,
+    borderRadius: 10,
+    paddingHorizontal: 4,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+  },
+  markerStackBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '800' as const,
+  },
   pinDetailOverlay: {
     position: 'absolute',
     bottom: 90,
@@ -511,7 +557,7 @@ const styles = StyleSheet.create({
   pinDetailCard: {
     borderRadius: 24,
     overflow: 'hidden',
-    maxHeight: 360,
+    maxHeight: PIN_CARD_HEIGHT + 40,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: -4 },
     shadowOpacity: 0.15,
@@ -537,8 +583,31 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  stackHint: {
+    position: 'absolute',
+    top: 12,
+    left: 12,
+    zIndex: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 12,
+    maxWidth: 200,
+  },
+  stackHintText: {
+    fontSize: 11,
+    fontWeight: '700' as const,
+  },
+  pinStackList: {
+    maxHeight: PIN_CARD_HEIGHT,
+  },
+  pinStackPage: {
+    height: PIN_CARD_HEIGHT,
+  },
   pinDetailScroll: {
-    maxHeight: 350,
+    flex: 1,
   },
   pinDetailImage: {
     width: '100%',

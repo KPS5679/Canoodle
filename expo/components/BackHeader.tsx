@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { ArrowLeft } from 'lucide-react-native';
+import { glowChromeSoft } from '@/constants/colors';
 
 interface HeaderTheme {
   cardBg: string;
@@ -54,9 +55,9 @@ export default function BackHeader({
     <View
       style={[
         styles.header,
+        glowChromeSoft,
         {
           backgroundColor: theme.cardBg,
-          borderBottomColor: theme.border,
           paddingVertical,
         },
         style,
@@ -90,7 +91,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 20,
-    borderBottomWidth: 1,
+    zIndex: 1,
   },
   headerTitle: {
     fontWeight: '800',

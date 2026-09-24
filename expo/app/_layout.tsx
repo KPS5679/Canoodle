@@ -50,6 +50,7 @@ function RootLayoutNav() {
         <Stack.Screen name="create-post" options={{ presentation: "modal", headerShown: false }} />
         <Stack.Screen name="friends" options={{ headerShown: false }} />
         <Stack.Screen name="user/[userId]" options={{ headerShown: false }} />
+        <Stack.Screen name="settings" options={{ headerShown: false }} />
         <Stack.Screen name="messages" options={{ headerShown: false }} />
         <Stack.Screen name="user-map/[userId]" options={{ headerShown: false }} />
         <Stack.Screen name="post/[postId]" options={{ headerShown: false }} />
@@ -77,7 +78,7 @@ export default function RootLayout() {
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <AppProvider>
-          <GestureHandlerRootView>
+          <GestureHandlerRootView style={{ flex: 1 }}>
             <RootLayoutNav />
           </GestureHandlerRootView>
         </AppProvider>

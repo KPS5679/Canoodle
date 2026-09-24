@@ -1,7 +1,6 @@
-// Colors that mean the same thing regardless of which theme (pink/blue) is
-// active - a gold medal or a filled star shouldn't change hue with game
-// mode. Spread into both themes below so call sites keep using the familiar
-// `theme.xyz` pattern instead of a second import.
+// Colors that mean the same thing everywhere - a gold medal or a filled
+// star shouldn't change hue. Spread into the theme below so call sites keep
+// using the familiar `theme.xyz` pattern instead of a second import.
 export const semanticColors = {
   starRating: '#FFB800',
   pinSinglePlayer: '#4169E1',
@@ -25,20 +24,48 @@ export const pinkTheme = {
   ...semanticColors,
 };
 
-export const blueTheme = {
-  primary: '#5B9FFF',
-  secondary: '#B3D4FF',
-  accent: '#3D7FE0',
-  background: '#F5F9FF',
-  cardBg: '#FFFFFF',
-  text: '#1B2D3E',
-  textSecondary: '#6A7B8F',
-  border: '#D6E6FF',
-  shadow: 'rgba(91, 159, 255, 0.2)',
-  ...semanticColors,
-};
-
 export default {
   pink: pinkTheme,
-  blue: blueTheme,
+};
+
+/**
+ * Soft ambient "glow chrome" - the everyday header/tab-bar treatment for
+ * every account, standard regardless of privacy mode. This is deliberately
+ * subtle: a colored shadow plus a hairline tinted border, meant to read as
+ * "softly lit from the pink accent" rather than a harsh drop shadow.
+ *
+ * This is distinct from the much bigger, dramatic pulsing edge glow that
+ * wraps the whole app only in Secret Diary mode (see
+ * components/SecretDiaryGlow.tsx) - that one stays exclusive to Secret
+ * Diary so it still means something when you see it. This one is everyone's
+ * everyday look.
+ */
+export const glowChrome = {
+  shadowColor: '#FF6B9D',
+  shadowOffset: { width: 0, height: 0 },
+  shadowOpacity: 0.45,
+  shadowRadius: 14,
+  elevation: 10,
+  borderColor: 'rgba(255, 107, 157, 0.35)',
+  borderWidth: 1,
+};
+
+/** Same idea, gentler - for smaller chrome (tab bar bar itself, chips, small
+ * buttons) where the full-strength radius above would look muddy. */
+export const glowChromeSoft = {
+  shadowColor: '#FF6B9D',
+  shadowOffset: { width: 0, height: 0 },
+  shadowOpacity: 0.5,
+  shadowRadius: 8,
+  elevation: 6,
+};
+
+/** White glow behind the active tab bar icon, heart-shaped in the tab bar
+ * itself - this token is just the shadow half of that effect. */
+export const activeTabGlow = {
+  shadowColor: '#FFFFFF',
+  shadowOffset: { width: 0, height: 0 },
+  shadowOpacity: 0.95,
+  shadowRadius: 10,
+  elevation: 8,
 };
