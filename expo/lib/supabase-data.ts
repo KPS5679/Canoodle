@@ -1,5 +1,5 @@
 import { supabase } from '@/lib/supabase';
-import type { Pin, Post, Comment, Friend, FriendRequest, Message, Conversation, GroupConversation, GroupMessage, GroupParticipant } from '@/types';
+import type { Pin, Post, Comment, Friend, FriendRequest, ShagAuthenticationRequest, Message, Conversation, GroupConversation, GroupMessage, GroupParticipant } from '@/types';
 import type { Json } from '@/src/integrations/supabase/types';
 
 /* ────────────────────────────────  PINS  ──────────────────────────────── */
@@ -16,6 +16,13 @@ interface PinRow {
   is_single_player: boolean;
   position: string;
   image: string | null;
+  is_authenticated: boolean;
+  authenticated_by: string | null;
+  authenticated_at: string | null;
+  // Embedded via pins.authenticated_by -> profiles(id) (the
+  // pins_authenticated_by_fkey constraint) - see the .select() calls below.
+  // Optional because a plain .insert() response doesn't have it.
+  profiles?: { username: string } | null;
 }
 
 function rowToPin(row: PinRow): Pin {
@@ -31,6 +38,10 @@ function rowToPin(row: PinRow): Pin {
     isSinglePlayer: row.is_single_player ?? false,
     position: row.position ?? 'other',
     image: row.image ?? null,
+    isAuthenticated: row.is_authenticated ?? false,
+    authenticatedBy: row.authenticated_by ?? null,
+    authenticatedAt: row.authenticated_at ? new Date(row.authenticated_at).getTime() : null,
+    authenticatedByUsername: row.profiles?.username ?? null,
   };
 }
 
@@ -38,7 +49,7 @@ function rowToPin(row: PinRow): Pin {
 export async function fetchPinsForUser(userId: string): Promise<Pin[]> {
   const { data, error } = await supabase
     .from('pins')
-    .select('*')
+    .select('*, profiles!pins_authenticated_by_fkey(username)')
     .eq('user_id', userId)
     .order('timestamp', { ascending: false });
 
@@ -54,7 +65,7 @@ export async function fetchPinsForUsers(userIds: string[]): Promise<Pin[]> {
   if (userIds.length === 0) return [];
   const { data, error } = await supabase
     .from('pins')
-    .select('*')
+    .select('*, profiles!pins_authenticated_by_fkey(username)')
     .in('user_id', userIds)
     .order('timestamp', { ascending: false });
 
@@ -73,7 +84,7 @@ const PINS_FETCH_LIMIT = 300;
 export async function fetchAllPins(): Promise<Pin[]> {
   const { data, error } = await supabase
     .from('pins')
-    .select('*')
+    .select('*, profiles!pins_authenticated_by_fkey(username)')
     .order('timestamp', { ascending: false })
     .limit(PINS_FETCH_LIMIT);
 
@@ -87,7 +98,7 @@ export async function fetchAllPins(): Promise<Pin[]> {
 /** Insert a new pin into the database. */
 export async function createPin(
   userId: string,
-  pin: Omit<Pin, 'id' | 'timestamp' | 'image' | 'userId'> & { image?: string | null },
+  pin: Omit<Pin, 'id' | 'timestamp' | 'image' | 'userId' | 'isAuthenticated' | 'authenticatedBy' | 'authenticatedAt' | 'authenticatedByUsername'> & { image?: string | null },
 ): Promise<Pin> {
   const id = `pin-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const timestamp = Date.now();
@@ -104,6 +115,13 @@ export async function createPin(
     is_single_player: pin.isSinglePlayer,
     position: pin.position,
     image: pin.image ?? null,
+    // A brand-new pin is never pre-authenticated - these three columns
+    // default the same way in the database, spelled out here so the local
+    // rowToPin({ ...row }) call below type-checks against the full PinRow
+    // shape without a second round-trip to fetch what we just inserted.
+    is_authenticated: false,
+    authenticated_by: null,
+    authenticated_at: null,
   };
 
   const { error } = await supabase.from('pins').insert(row);
@@ -469,6 +487,140 @@ export async function rejectFriendRequestDb(requestId: string): Promise<void> {
     .eq('id', requestId);
   if (error) {
     console.error('Supabase: Error rejecting friend request:', error.message);
+    throw error;
+  }
+}
+
+/* ──────────────────────────  SHAG AUTHENTICATIONS  ─────────────────────────
+ * A request to authenticate one specific pin - the pin owner tags another
+ * user as the other party; accepting flips that pin's is_authenticated to
+ * true and bumps the owner's authenticated_shags_count (both done inside
+ * the accept_shag_authentication() Postgres function, never client-side -
+ * see supabase-migration-4-authenticated-shags.sql). Mirrors the friend
+ * request functions just above, scoped to a pin instead of a relationship.
+ */
+
+interface ShagAuthenticationRow {
+  id: string;
+  pin_id: string;
+  from_user_id: string;
+  to_user_id: string;
+  status: string;
+  timestamp: number;
+  // Embedded via Supabase's pin_id -> pins(id) foreign key, and joined
+  // against profiles for the tagger's display info - see the .select()
+  // calls below. Optional because a plain .insert() response (used by
+  // createShagAuthentication, which builds the row itself) doesn't have it.
+  pins?: { location_name: string; description: string } | null;
+  profiles?: { username: string; profile_image: string | null } | null;
+}
+
+function rowToShagAuthentication(row: ShagAuthenticationRow): ShagAuthenticationRequest {
+  return {
+    id: row.id,
+    pinId: row.pin_id,
+    fromUserId: row.from_user_id,
+    toUserId: row.to_user_id,
+    timestamp: row.timestamp ?? Date.now(),
+    status: (row.status ?? 'pending') as ShagAuthenticationRequest['status'],
+    fromUsername: row.profiles?.username ?? '',
+    fromProfileImage: row.profiles?.profile_image ?? null,
+    pinLocationName: row.pins?.location_name ?? '',
+    pinDescription: row.pins?.description ?? '',
+  };
+}
+
+/** Tag another user as the other party on a pin you own. */
+export async function createShagAuthentication(
+  pinId: string,
+  fromUserId: string,
+  fromUsername: string,
+  fromProfileImage: string | null,
+  toUserId: string,
+  pinLocationName: string,
+  pinDescription: string,
+): Promise<ShagAuthenticationRequest> {
+  const id = `shagauth-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const timestamp = Date.now();
+
+  const row = {
+    id,
+    pin_id: pinId,
+    from_user_id: fromUserId,
+    to_user_id: toUserId,
+    status: 'pending',
+    timestamp,
+  };
+
+  const { error } = await supabase.from('shag_authentications').insert(row);
+  if (error) {
+    console.error('Supabase: Error creating shag authentication:', error.message);
+    throw error;
+  }
+
+  return rowToShagAuthentication({
+    ...row,
+    profiles: { username: fromUsername, profile_image: fromProfileImage },
+    pins: { location_name: pinLocationName, description: pinDescription },
+  });
+}
+
+/** Fetch pending shag-authentication requests received by a user, with
+ * enough pin/tagger context to render a confirm/reject card. */
+export async function fetchPendingShagAuthentications(userId: string): Promise<ShagAuthenticationRequest[]> {
+  const { data, error } = await supabase
+    .from('shag_authentications')
+    .select('*, pins(location_name, description), profiles!shag_authentications_from_user_id_fkey(username, profile_image)')
+    .eq('to_user_id', userId)
+    .eq('status', 'pending')
+    .order('timestamp', { ascending: false });
+
+  if (error) {
+    console.error('Supabase: Error fetching pending shag authentications:', error.message);
+    throw error;
+  }
+  return (data as unknown as ShagAuthenticationRow[] ?? []).map(rowToShagAuthentication);
+}
+
+/** Ids of pins a shag-authentication tag is currently pending out on (sent
+ * by `userId`, not yet accepted/rejected) - used to hide "tag someone" on a
+ * pin that already has a tag in flight. */
+export async function fetchSentPendingShagAuthenticationPinIds(userId: string): Promise<string[]> {
+  const { data, error } = await supabase
+    .from('shag_authentications')
+    .select('pin_id')
+    .eq('from_user_id', userId)
+    .eq('status', 'pending');
+
+  if (error) {
+    console.error('Supabase: Error fetching sent pending shag authentications:', error.message);
+    throw error;
+  }
+  return (data ?? []).map(row => row.pin_id);
+}
+
+/**
+ * Accept a shag-authentication request - flips the pin to authenticated and
+ * bumps the owner's tally, atomically, via the accept_shag_authentication
+ * Postgres function (SECURITY DEFINER), since both writes touch rows the
+ * accepting user doesn't own.
+ */
+export async function acceptShagAuthenticationDb(requestId: string): Promise<void> {
+  const { error } = await supabase.rpc('accept_shag_authentication', { p_request_id: requestId });
+  if (error) {
+    console.error('Supabase: Error accepting shag authentication:', error.message);
+    throw error;
+  }
+}
+
+/** Reject a shag-authentication request. */
+export async function rejectShagAuthenticationDb(requestId: string): Promise<void> {
+  const { error } = await supabase
+    .from('shag_authentications')
+    .update({ status: 'rejected' })
+    .eq('id', requestId);
+  if (error) {
+    console.error('Supabase: Error rejecting shag authentication:', error.message);
     throw error;
   }
 }

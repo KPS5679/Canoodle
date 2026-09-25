@@ -3,10 +3,10 @@ import { View, StyleSheet, Text, TouchableOpacity, ScrollView, Image, TextInput,
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
-import { Camera, Edit2, MapPin, Calendar, Settings as SettingsIcon } from 'lucide-react-native';
+import { Camera, Edit2, MapPin, Calendar, Settings as SettingsIcon, BadgeCheck } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
 import GlowIsland from '@/components/GlowIsland';
-import { chromeIconActive } from '@/constants/colors';
+import { chromeIconActive, semanticColors } from '@/constants/colors';
 import { useAuth } from '@/contexts/AuthContext';
 import { router } from 'expo-router';
 
@@ -220,6 +220,15 @@ export default function ProfileScreen() {
                 {currentUser?.singlePlayerCount || 0}
               </Text>
               <Text style={[styles.statLabel, { color: theme.textSecondary }]}>Single Player</Text>
+            </View>
+            <View style={[styles.statItem, { backgroundColor: theme.background }]}>
+              <View style={styles.statAuthenticatedValueRow}>
+                <BadgeCheck color={semanticColors.medalGold} size={18} />
+                <Text style={[styles.statValue, { color: semanticColors.medalGold }]}>
+                  {currentUser?.authenticatedShagsCount || 0}
+                </Text>
+              </View>
+              <Text style={[styles.statLabel, { color: theme.textSecondary }]}>Authenticated</Text>
             </View>
           </View>
 
@@ -470,11 +479,13 @@ const styles = StyleSheet.create({
   },
   statsGrid: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 12,
     marginBottom: 24,
   },
   statItem: {
-    flex: 1,
+    flexBasis: '47%',
+    flexGrow: 1,
     padding: 16,
     borderRadius: 16,
     alignItems: 'center',
@@ -482,6 +493,12 @@ const styles = StyleSheet.create({
   statValue: {
     fontSize: 28,
     fontWeight: '800',
+    marginBottom: 4,
+  },
+  statAuthenticatedValueRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     marginBottom: 4,
   },
   statLabel: {

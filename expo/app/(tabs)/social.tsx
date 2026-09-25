@@ -11,9 +11,9 @@ import { chromeIconActive } from '@/constants/colors';
 type Post = ReturnType<typeof useApp>['posts'][number];
 
 export default function SocialScreen() {
-  const { theme, posts, currentUser, likePost, getConversations, isFetchingPosts, refetchPosts, friendRequests } = useApp();
+  const { theme, posts, currentUser, likePost, getConversations, isFetchingPosts, refetchPosts, friendRequests, pendingShagAuthentications } = useApp();
   const unreadCount = getConversations().reduce((sum, c) => sum + c.unreadCount, 0);
-  const pendingRequestCount = friendRequests.length;
+  const pendingRequestCount = friendRequests.length + pendingShagAuthentications.length;
 
   const formatTime = (timestamp: number) => {
     const now = Date.now();

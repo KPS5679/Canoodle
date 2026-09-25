@@ -10,6 +10,21 @@ export interface Pin {
   isSinglePlayer: boolean;
   position: string;
   image: string | null;
+  /**
+   * "Authenticated" means the person tagged in this pin (see
+   * ShagAuthenticationRequest) confirmed it actually happened. Only ever
+   * set true by the accept_shag_authentication() Postgres function - never
+   * written directly by the client. Single Player pins can never be
+   * authenticated (there's no second person to confirm).
+   */
+  isAuthenticated: boolean;
+  /** The tagged partner's user id, once accepted. Null until then. */
+  authenticatedBy: string | null;
+  authenticatedAt: number | null;
+  /** Denormalized alongside authenticatedBy (joined at fetch time) purely
+   * for display - "Authenticated by @username" on the pin's own owner's
+   * view. Never shown to anyone else viewing the pin; see index.tsx. */
+  authenticatedByUsername: string | null;
 }
 
 export type PinScope = 'mine' | 'friends' | 'global';
@@ -34,6 +49,9 @@ export interface User {
   profileImage: string | null;
   shagsCount: number;
   singlePlayerCount: number;
+  /** Count of this user's own pins that a tagged partner has confirmed -
+   * see ShagAuthenticationRequest. Only counted for Standard pins. */
+  authenticatedShagsCount: number;
   starRatings: {
     one: number;
     two: number;
@@ -57,6 +75,28 @@ export interface FriendRequest {
   fromProfileImage: string | null;
   timestamp: number;
   status: 'pending' | 'accepted' | 'rejected';
+}
+
+/**
+ * A request to authenticate one specific pin - the pin owner (fromUserId)
+ * tags another user (toUserId) as the other party; accepting flips
+ * Pin.isAuthenticated to true and bumps the owner's
+ * User.authenticatedShagsCount. Scoped to a single pin, not a standing
+ * relationship between two accounts (contrast with FriendRequest above).
+ */
+export interface ShagAuthenticationRequest {
+  id: string;
+  pinId: string;
+  fromUserId: string;
+  toUserId: string;
+  timestamp: number;
+  status: 'pending' | 'accepted' | 'rejected';
+  // Denormalized for display in the request-list UI, same reasoning as
+  // FriendRequest.fromUsername/fromProfileImage above.
+  fromUsername: string;
+  fromProfileImage: string | null;
+  pinLocationName: string;
+  pinDescription: string;
 }
 
 export interface Friend {

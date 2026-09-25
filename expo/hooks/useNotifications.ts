@@ -48,6 +48,8 @@ export function useNotifications() {
         router.push(`/messages/${data.userId}`);
       } else if (data.type === 'friendRequest') {
         router.push('/friends');
+      } else if (data.type === 'shagTag') {
+        router.push('/friends');
       } else if (data.type === 'post' && data.postId) {
         router.push(`/post/${data.postId}`);
       }
@@ -104,6 +106,22 @@ export function useNotifications() {
     );
   }, [schedulePushNotification]);
 
+  const sendShagTagNotification = useCallback((fromUsername: string) => {
+    void schedulePushNotification(
+      'Shag Tag Request',
+      `${fromUsername} tagged you to authenticate a shag`,
+      { type: 'shagTag' }
+    );
+  }, [schedulePushNotification]);
+
+  const sendShagTagAcceptedNotification = useCallback((username: string) => {
+    void schedulePushNotification(
+      'Shag Authenticated',
+      `${username} confirmed your shag`,
+      { type: 'shagTag' }
+    );
+  }, [schedulePushNotification]);
+
   const sendPostLikeNotification = useCallback((username: string, postId: string) => {
     void schedulePushNotification(
       'New Like',
@@ -126,6 +144,8 @@ export function useNotifications() {
     sendMessageNotification,
     sendFriendRequestNotification,
     sendFriendAcceptedNotification,
+    sendShagTagNotification,
+    sendShagTagAcceptedNotification,
     sendPostLikeNotification,
     sendPostCommentNotification,
   };

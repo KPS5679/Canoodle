@@ -7,6 +7,11 @@
 // since no Supabase CLI is configured in this project to regenerate this file
 // from the live schema. Regenerate for real (`supabase gen types typescript
 // --project-id <ref> > this file`) once that's set up, and this patch can go.
+//
+// Hand-patched again 2026-09-25 to add pins.is_authenticated/authenticated_by/
+// authenticated_at, profiles.authenticated_shags_count, the new
+// shag_authentications table, and accept_shag_authentication() from
+// supabase-migration-4-authenticated-shags.sql.
 
 export type Json =
   | string
@@ -242,6 +247,9 @@ export type Database = {
           rating: number
           timestamp: number
           user_id: string
+          is_authenticated: boolean
+          authenticated_by: string | null
+          authenticated_at: string | null
         }
         Insert: {
           created_at?: string | null
@@ -256,6 +264,9 @@ export type Database = {
           rating?: number
           timestamp: number
           user_id: string
+          is_authenticated?: boolean
+          authenticated_by?: string | null
+          authenticated_at?: string | null
         }
         Update: {
           created_at?: string | null
@@ -270,8 +281,68 @@ export type Database = {
           rating?: number
           timestamp?: number
           user_id?: string
+          is_authenticated?: boolean
+          authenticated_by?: string | null
+          authenticated_at?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "pins_authenticated_by_fkey"
+            columns: ["authenticated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      shag_authentications: {
+        Row: {
+          id: string
+          pin_id: string
+          from_user_id: string
+          to_user_id: string
+          status: string
+          timestamp: number
+        }
+        Insert: {
+          id: string
+          pin_id: string
+          from_user_id: string
+          to_user_id: string
+          status?: string
+          timestamp: number
+        }
+        Update: {
+          id?: string
+          pin_id?: string
+          from_user_id?: string
+          to_user_id?: string
+          status?: string
+          timestamp?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shag_authentications_pin_id_fkey"
+            columns: ["pin_id"]
+            isOneToOne: false
+            referencedRelation: "pins"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "shag_authentications_from_user_id_fkey"
+            columns: ["from_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "shag_authentications_to_user_id_fkey"
+            columns: ["to_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       posts: {
         Row: {
@@ -326,6 +397,7 @@ export type Database = {
           profile_image: string | null
           shags_count: number
           single_player_count: number
+          authenticated_shags_count: number
           star_ratings: Json
           updated_at: string | null
           username: string
@@ -340,6 +412,7 @@ export type Database = {
           profile_image?: string | null
           shags_count?: number
           single_player_count?: number
+          authenticated_shags_count?: number
           star_ratings?: Json
           updated_at?: string | null
           username?: string
@@ -354,6 +427,7 @@ export type Database = {
           profile_image?: string | null
           shags_count?: number
           single_player_count?: number
+          authenticated_shags_count?: number
           star_ratings?: Json
           updated_at?: string | null
           username?: string
@@ -459,6 +533,10 @@ export type Database = {
       get_friends_rankings: {
         Args: { p_single_player?: boolean }
         Returns: { id: string; username: string; profile_image: string | null; count: number }[]
+      }
+      accept_shag_authentication: {
+        Args: { p_request_id: string }
+        Returns: undefined
       }
     }
     Enums: {

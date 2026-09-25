@@ -3,7 +3,7 @@ import { View, StyleSheet, Text, TextInput, TouchableOpacity, ScrollView, Image,
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { Search, UserPlus, Check, X, Trash2, UserCheck } from 'lucide-react-native';
+import { Search, UserPlus, Check, X, Trash2, UserCheck, Tag } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
 import BackHeader from '@/components/BackHeader';
 import { searchUsers } from '@/lib/supabase-users';
@@ -16,10 +16,10 @@ interface SearchUser {
 }
 
 export default function FriendsScreen() {
-  const { theme, friends, friendRequests, sentFriendRequestIds, acceptFriendRequest, rejectFriendRequest, removeFriend, sendFriendRequest, currentUser } = useApp();
+  const { theme, friends, friendRequests, sentFriendRequestIds, acceptFriendRequest, rejectFriendRequest, removeFriend, sendFriendRequest, currentUser, pendingShagAuthentications, acceptShagAuthentication, rejectShagAuthentication } = useApp();
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
-  const [activeTab, setActiveTab] = useState<'friends' | 'requests'>('friends');
+  const [activeTab, setActiveTab] = useState<'friends' | 'requests' | 'shagTags'>('friends');
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -96,6 +96,16 @@ export default function FriendsScreen() {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     rejectFriendRequest(requestId);
   }, [rejectFriendRequest]);
+
+  const handleAcceptShagTag = useCallback((requestId: string, fromUsername: string) => {
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    acceptShagAuthentication(requestId, fromUsername);
+  }, [acceptShagAuthentication]);
+
+  const handleRejectShagTag = useCallback((requestId: string) => {
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    rejectShagAuthentication(requestId);
+  }, [rejectShagAuthentication]);
 
   const handleRemove = useCallback((friendId: string, username: string) => {
     Alert.alert(
@@ -243,6 +253,17 @@ export default function FriendsScreen() {
             Requests ({pendingRequests.length})
           </Text>
         </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.tab, activeTab === 'shagTags' && { borderBottomColor: theme.primary, borderBottomWidth: 3 }]}
+          onPress={() => {
+            void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            setActiveTab('shagTags');
+          }}
+        >
+          <Text style={[styles.tabText, { color: activeTab === 'shagTags' ? theme.primary : theme.textSecondary }]}>
+            Shag Tags ({pendingShagAuthentications.length})
+          </Text>
+        </TouchableOpacity>
       </View>
 
       <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
@@ -280,7 +301,7 @@ export default function FriendsScreen() {
               </View>
             ))
           )
-        ) : (
+        ) : activeTab === 'requests' ? (
           pendingRequests.length === 0 ? (
             <View style={styles.emptyState}>
               <Text style={[styles.emptyText, { color: theme.textSecondary }]}>
@@ -312,6 +333,53 @@ export default function FriendsScreen() {
                   <TouchableOpacity
                     style={[styles.actionButton, { backgroundColor: theme.background }]}
                     onPress={() => handleReject(request.id)}
+                  >
+                    <X color={theme.textSecondary} size={18} />
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ))
+          )
+        ) : (
+          pendingShagAuthentications.length === 0 ? (
+            <View style={styles.emptyState}>
+              <Tag color={theme.textSecondary} size={28} />
+              <Text style={[styles.emptyText, { color: theme.textSecondary, marginTop: 12 }]}>
+                No pending shag tags
+              </Text>
+            </View>
+          ) : (
+            pendingShagAuthentications.map(request => (
+              <View key={request.id} style={[styles.requestItem, styles.shagTagItem, { backgroundColor: theme.cardBg }]}>
+                <View style={styles.requestLeft}>
+                  <View style={[styles.listAvatar, { backgroundColor: theme.secondary }]}>
+                    {request.fromProfileImage ? (
+                      <Image source={{ uri: request.fromProfileImage }} style={styles.listAvatarImage} />
+                    ) : (
+                      <Text style={[styles.listAvatarText, { color: theme.primary }]}>
+                        {request.fromUsername[0].toUpperCase()}
+                      </Text>
+                    )}
+                  </View>
+                  <View style={styles.shagTagInfo}>
+                    <Text style={[styles.listUsername, { color: theme.text }]}>
+                      {request.fromUsername} tagged you
+                    </Text>
+                    <Text style={[styles.shagTagContext, { color: theme.textSecondary }]} numberOfLines={1}>
+                      {request.pinLocationName}
+                    </Text>
+                  </View>
+                </View>
+                <View style={styles.requestActions}>
+                  <TouchableOpacity
+                    style={[styles.actionButton, { backgroundColor: theme.primary }]}
+                    onPress={() => handleAcceptShagTag(request.id, request.fromUsername)}
+                  >
+                    <Check color="#FFFFFF" size={18} />
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.actionButton, { backgroundColor: theme.background }]}
+                    onPress={() => handleRejectShagTag(request.id)}
                   >
                     <X color={theme.textSecondary} size={18} />
                   </TouchableOpacity>
@@ -515,6 +583,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     flex: 1,
+  },
+  shagTagItem: {
+    alignItems: 'center',
+  },
+  shagTagInfo: {
+    flex: 1,
+  },
+  shagTagContext: {
+    fontSize: 13,
+    marginTop: 2,
   },
   requestActions: {
     flexDirection: 'row',

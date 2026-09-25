@@ -4,7 +4,7 @@ import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
 import * as Location from 'expo-location';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { MapPin, Star, X, Navigation, Clock, User, Users, Globe, Layers } from 'lucide-react-native';
+import { MapPin, Star, X, Navigation, Clock, User, Users, Globe, Layers, BadgeCheck } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
 import { semanticColors, chromeIconActive } from '@/constants/colors';
 import type { Pin, PinScope } from '@/types';
@@ -68,7 +68,7 @@ type LocationStatus = 'loading' | 'granted' | 'denied' | 'timeout' | 'error';
 const LOCATION_TIMEOUT_MS = 12000;
 
 export default function MapScreen() {
-  const { theme, pins, pinScope, cyclePinScope } = useApp();
+  const { theme, currentUser, pins, pinScope, cyclePinScope, sentShagAuthenticationPinIds } = useApp();
   const [location, setLocation] = useState<Location.LocationObject | null>(null);
   // On web there is no native map to center, so skip the location gate
   // entirely and go straight to the "not available on this platform"
@@ -249,21 +249,31 @@ export default function MapScreen() {
                 coordinate={{ latitude: topPin.latitude, longitude: topPin.longitude }}
                 onPress={() => showPinDetail(group)}
               >
-                <View style={[
-                  styles.markerContainer,
-                  topPin.isSinglePlayer && { borderColor: semanticColors.pinSinglePlayer },
-                  isSelected && { borderColor: theme.primary, borderWidth: 4 },
-                ]}>
-                  <Image
-                    source={{ uri: getPositionIcon(topPin) }}
-                    style={styles.markerIcon}
-                  />
-                  {group.length > 1 && (
-                    <View style={[styles.markerStackBadge, { backgroundColor: theme.primary }]}>
-                      <Text style={styles.markerStackBadgeText}>{group.length}</Text>
+                {(() => {
+                  const markerCircle = (
+                    <View style={[
+                      styles.markerContainer,
+                      topPin.isSinglePlayer && { borderColor: semanticColors.pinSinglePlayer },
+                      isSelected && { borderColor: theme.primary, borderWidth: 4 },
+                    ]}>
+                      <Image
+                        source={{ uri: getPositionIcon(topPin) }}
+                        style={styles.markerIcon}
+                      />
+                      {group.length > 1 && (
+                        <View style={[styles.markerStackBadge, { backgroundColor: theme.primary }]}>
+                          <Text style={styles.markerStackBadgeText}>{group.length}</Text>
+                        </View>
+                      )}
                     </View>
-                  )}
-                </View>
+                  );
+                  // A gold ring OUTSIDE the existing pink/blue ring, not a
+                  // recolor - only shown once the tagged partner has
+                  // actually confirmed the pin (topPin.isAuthenticated).
+                  return topPin.isAuthenticated ? (
+                    <View style={styles.markerAuthenticatedRing}>{markerCircle}</View>
+                  ) : markerCircle;
+                })()}
               </Marker>
             );
           })}
@@ -383,7 +393,33 @@ export default function MapScreen() {
                             </Text>
                           </View>
                         )}
+                        {pin.isAuthenticated && (
+                          <View style={[styles.metaChip, { backgroundColor: theme.background }]}>
+                            <BadgeCheck color={semanticColors.medalGold} size={14} />
+                            <Text style={[styles.metaChipText, { color: semanticColors.medalGold }]}>
+                              Authenticated
+                            </Text>
+                          </View>
+                        )}
                       </View>
+
+                      {/* Who confirmed this (or that a tag is still out) is
+                          only ever shown to the pin's own owner - never to
+                          anyone else viewing the map. The gold badge above
+                          is public proof; the identity behind it is not. */}
+                      {currentUser?.id === pin.userId && (
+                        pin.isAuthenticated ? (
+                          pin.authenticatedByUsername ? (
+                            <Text style={[styles.pinDetailAuthNote, { color: semanticColors.medalGold }]}>
+                              Authenticated by @{pin.authenticatedByUsername}
+                            </Text>
+                          ) : null
+                        ) : (!pin.isSinglePlayer && sentShagAuthenticationPinIds.has(pin.id)) ? (
+                          <Text style={[styles.pinDetailAuthNote, { color: theme.textSecondary }]}>
+                            Tag sent — awaiting confirmation
+                          </Text>
+                        ) : null
+                      )}
 
                       <Text style={[styles.pinDetailDescription, { color: theme.text }]}>
                         {pin.description}
@@ -521,10 +557,29 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 5,
   },
+  pinDetailAuthNote: {
+    fontSize: 13,
+    fontWeight: '700',
+    marginTop: -4,
+    marginBottom: 12,
+  },
   markerIcon: {
     width: 38,
     height: 38,
     borderRadius: 19,
+  },
+  // Outer ring for an authenticated pin - deliberately larger than the
+  // 50x50 markerContainer with a real gap between them, so it reads as two
+  // separate concentric rings (gold outside pink/blue) rather than one
+  // thick recolored border.
+  markerAuthenticatedRing: {
+    width: 58,
+    height: 58,
+    borderRadius: 29,
+    borderWidth: 3,
+    borderColor: semanticColors.medalGold,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   markerStackBadge: {
     position: 'absolute',

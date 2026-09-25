@@ -27,8 +27,8 @@ export default function GlowIsland({ borderRadius = 24, style, children }: GlowI
   return (
     <View style={[styles.shadowWrap, { borderRadius }, islandGlow]}>
       <View style={[styles.clip, { borderRadius, borderColor: islandBorder }, style]}>
-        <BlurView intensity={45} tint="light" style={StyleSheet.absoluteFillObject} />
-        <View style={[StyleSheet.absoluteFillObject, { backgroundColor: islandTint }]} />
+        <BlurView intensity={45} tint="light" style={StyleSheet.absoluteFill} />
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: islandTint }]} />
         {children}
       </View>
     </View>

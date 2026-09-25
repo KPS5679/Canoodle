@@ -16,6 +16,7 @@ interface ProfileRow {
   profile_image: string | null;
   shags_count: number;
   single_player_count: number;
+  authenticated_shags_count: number;
   star_ratings: { one: number; two: number; three: number; four: number; five: number };
   privacy_mode: string;
 }
@@ -41,6 +42,7 @@ function rowToUser(row: ProfileRow): User {
     profileImage: row.profile_image ?? null,
     shagsCount: row.shags_count ?? 0,
     singlePlayerCount: row.single_player_count ?? 0,
+    authenticatedShagsCount: row.authenticated_shags_count ?? 0,
     starRatings: row.star_ratings ?? ZERO_STAR_RATINGS,
     privacyMode: (row.privacy_mode as PrivacyMode) ?? 'public',
   };
@@ -59,6 +61,7 @@ function publicRowToUser(row: PublicProfileRow): User {
     profileImage: row.profile_image ?? null,
     shagsCount: 0,
     singlePlayerCount: 0,
+    authenticatedShagsCount: 0,
     starRatings: ZERO_STAR_RATINGS,
     privacyMode: (row.privacy_mode as PrivacyMode) ?? 'public',
   };
@@ -73,6 +76,7 @@ function userToRow(user: User): Omit<ProfileRow, 'id'> & { id: string } {
     profile_image: user.profileImage,
     shags_count: user.shagsCount,
     single_player_count: user.singlePlayerCount,
+    authenticated_shags_count: user.authenticatedShagsCount,
     star_ratings: user.starRatings,
     privacy_mode: user.privacyMode,
   };
@@ -92,6 +96,7 @@ export async function saveUserProfile(user: User): Promise<void> {
         profile_image: row.profile_image,
         shags_count: row.shags_count,
         single_player_count: row.single_player_count,
+        authenticated_shags_count: row.authenticated_shags_count,
         star_ratings: row.star_ratings,
         privacy_mode: row.privacy_mode,
         updated_at: new Date().toISOString(),
@@ -167,6 +172,9 @@ export async function updateUserProfile(uid: string, updates: Partial<User>): Pr
   if (updates.profileImage !== undefined) updateData.profile_image = updates.profileImage;
   if (updates.shagsCount !== undefined) updateData.shags_count = updates.shagsCount;
   if (updates.singlePlayerCount !== undefined) updateData.single_player_count = updates.singlePlayerCount;
+  // authenticatedShagsCount is intentionally NOT settable here - it's only
+  // ever incremented server-side inside accept_shag_authentication(), never
+  // by a client read-modify-write (see supabase-data.ts).
   if (updates.starRatings !== undefined) updateData.star_ratings = updates.starRatings;
   if (updates.privacyMode !== undefined) updateData.privacy_mode = updates.privacyMode;
 

@@ -17,6 +17,7 @@ function buildUserFromSupabase(supabaseUser: SupabaseUser): User {
     profileImage: (supabaseUser.user_metadata?.avatar_url as string | undefined) ?? null,
     shagsCount: 0,
     singlePlayerCount: 0,
+    authenticatedShagsCount: 0,
     starRatings: { one: 0, two: 0, three: 0, four: 0, five: 0 },
     privacyMode: 'public',
   };

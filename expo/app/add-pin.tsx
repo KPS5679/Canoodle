@@ -1,11 +1,18 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { View, StyleSheet, Text, TextInput, TouchableOpacity, Modal, Pressable, ScrollView, Alert, Image, Platform, ActivityIndicator } from 'react-native';
 import { router } from 'expo-router';
 import * as Location from 'expo-location';
 import * as ImagePicker from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
-import { Star, X, Camera, ImagePlus, Trash2, Users, User } from 'lucide-react-native';
+import { Star, X, Camera, ImagePlus, Trash2, Users, User, Search, Tag } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
+import { searchUsers } from '@/lib/supabase-users';
+
+interface TagCandidate {
+  id: string;
+  username: string;
+  profileImage: string | null;
+}
 
 const multiplayerPositions = [
   { id: 'missionary', label: 'Missionary', icon: 'https://pub-e001eb4506b145aa938b5d3badbff6a5.r2.dev/attachments/wjlzk8ke65lz2v49gdtq3' },
@@ -21,7 +28,7 @@ const singlePlayerPositions = [
 ];
 
 export default function AddPinModal() {
-  const { theme, addPin } = useApp();
+  const { theme, currentUser, addPin, createShagAuthentication } = useApp();
   // Single Player used to be an app-wide mode you switched into before
   // dropping a pin; now that it's gone, this is just a per-pin choice made
   // right here, so logging a solo visit doesn't require leaving the mode
@@ -37,6 +44,19 @@ export default function AddPinModal() {
   const [selectedPosition, setSelectedPosition] = useState<string>('');
   const [customPosition, setCustomPosition] = useState('');
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
+
+  // Optional "tag a partner to authenticate this shag" - Standard pins only
+  // (see handleEntryModeChange below, which clears this when switching to
+  // Single Player). Search mirrors friends.tsx's user search exactly:
+  // debounced searchUsers() call, not limited to existing friends.
+  const [isTaggingOpen, setIsTaggingOpen] = useState(false);
+  const [taggedUser, setTaggedUser] = useState<TagCandidate | null>(null);
+  const [tagQuery, setTagQuery] = useState('');
+  const [tagDebouncedQuery, setTagDebouncedQuery] = useState('');
+  const [tagSearchResults, setTagSearchResults] = useState<TagCandidate[]>([]);
+  const [tagSearchLoading, setTagSearchLoading] = useState(false);
+  const tagDebounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const detectLocation = React.useCallback(async () => {
     setLocationStatus('loading');
@@ -126,9 +146,71 @@ export default function AddPinModal() {
     // one doesn't carry a meaningful match into the other.
     setSelectedPosition('');
     setCustomPosition('');
+    // A Single Player entry has no second person to tag/authenticate.
+    if (next === 'singlePlayer') {
+      setIsTaggingOpen(false);
+      setTaggedUser(null);
+      setTagQuery('');
+      setTagDebouncedQuery('');
+      setTagSearchResults([]);
+    }
   };
 
-  const handleSubmit = () => {
+  useEffect(() => {
+    if (tagDebounceTimerRef.current) {
+      clearTimeout(tagDebounceTimerRef.current);
+    }
+    if (tagQuery.trim().length === 0) {
+      setTagDebouncedQuery('');
+      return;
+    }
+    tagDebounceTimerRef.current = setTimeout(() => {
+      setTagDebouncedQuery(tagQuery.trim());
+    }, 400);
+    return () => {
+      if (tagDebounceTimerRef.current) {
+        clearTimeout(tagDebounceTimerRef.current);
+      }
+    };
+  }, [tagQuery]);
+
+  useEffect(() => {
+    if (tagDebouncedQuery.length < 1) {
+      setTagSearchResults([]);
+      return;
+    }
+    let cancelled = false;
+    setTagSearchLoading(true);
+    searchUsers(tagDebouncedQuery, currentUser ? [currentUser.id] : [])
+      .then((results) => {
+        if (!cancelled) setTagSearchResults(results);
+      })
+      .catch((err) => {
+        console.error('Failed to search users to tag:', err);
+        if (!cancelled) setTagSearchResults([]);
+      })
+      .finally(() => {
+        if (!cancelled) setTagSearchLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [tagDebouncedQuery, currentUser]);
+
+  const handleSelectTagCandidate = (user: TagCandidate) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setTaggedUser(user);
+    setIsTaggingOpen(false);
+    setTagQuery('');
+    setTagDebouncedQuery('');
+    setTagSearchResults([]);
+  };
+
+  const handleRemoveTaggedUser = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setTaggedUser(null);
+  };
+
+  const handleSubmit = async () => {
+    if (isSubmitting) return;
     if (rating === 0) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       Alert.alert('Rating required', 'Please select a rating');
@@ -156,18 +238,48 @@ export default function AddPinModal() {
     }
 
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    addPin({
-      latitude: location.coords.latitude,
-      longitude: location.coords.longitude,
-      rating,
-      description,
-      locationName,
-      isSinglePlayer: isSinglePlayerEntry,
-      position: selectedPosition === 'other' ? customPosition : selectedPosition,
-      image: selectedImage,
-    });
+    setIsSubmitting(true);
 
-    router.back();
+    try {
+      const createdPin = await addPin({
+        latitude: location.coords.latitude,
+        longitude: location.coords.longitude,
+        rating,
+        description,
+        locationName,
+        isSinglePlayer: isSinglePlayerEntry,
+        position: selectedPosition === 'other' ? customPosition : selectedPosition,
+        image: selectedImage,
+      });
+
+      // Tagging is best-effort and never blocks the pin itself from being
+      // created - if it fails, the pin still exists, just unauthenticated,
+      // and the owner can tag someone from the map later.
+      if (!isSinglePlayerEntry && taggedUser) {
+        try {
+          await createShagAuthentication(
+            createdPin.id,
+            taggedUser.id,
+            taggedUser.username,
+            createdPin.locationName,
+            createdPin.description,
+          );
+        } catch (tagErr) {
+          console.error('Failed to send shag authentication tag:', tagErr);
+          Alert.alert(
+            'Pin created',
+            `Your pin was dropped, but tagging ${taggedUser.username} failed. You can try tagging them again from the pin later.`,
+          );
+        }
+      }
+
+      router.back();
+    } catch (err) {
+      console.error('Failed to create pin:', err);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      Alert.alert('Something went wrong', 'Could not drop the pin. Please try again.');
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -337,13 +449,107 @@ export default function AddPinModal() {
               )}
             </View>
 
+            {!isSinglePlayerEntry && (
+              <View style={styles.section}>
+                <Text style={[styles.label, { color: theme.text }]}>Authenticate (optional)</Text>
+                {taggedUser ? (
+                  <View style={[styles.taggedUserRow, { backgroundColor: theme.background, borderColor: theme.border }]}>
+                    <View style={[styles.tagAvatar, { backgroundColor: theme.secondary }]}>
+                      {taggedUser.profileImage ? (
+                        <Image source={{ uri: taggedUser.profileImage }} style={styles.tagAvatarImage} />
+                      ) : (
+                        <Text style={[styles.tagAvatarText, { color: theme.primary }]}>
+                          {taggedUser.username[0]?.toUpperCase() ?? '?'}
+                        </Text>
+                      )}
+                    </View>
+                    <Text style={[styles.taggedUserName, { color: theme.text }]}>
+                      Tagged {taggedUser.username}
+                    </Text>
+                    <TouchableOpacity onPress={handleRemoveTaggedUser} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                      <X color={theme.textSecondary} size={20} />
+                    </TouchableOpacity>
+                  </View>
+                ) : isTaggingOpen ? (
+                  <View>
+                    <View style={[styles.searchBox, { backgroundColor: theme.background, borderColor: theme.border }]}>
+                      <Search color={theme.textSecondary} size={18} />
+                      <TextInput
+                        style={[styles.searchInput, { color: theme.text }]}
+                        placeholder="Search by username..."
+                        placeholderTextColor={theme.textSecondary}
+                        value={tagQuery}
+                        onChangeText={setTagQuery}
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                        autoFocus
+                      />
+                      <TouchableOpacity onPress={() => { setIsTaggingOpen(false); setTagQuery(''); setTagDebouncedQuery(''); }} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                        <X color={theme.textSecondary} size={18} />
+                      </TouchableOpacity>
+                    </View>
+                    {tagDebouncedQuery.length >= 1 && (
+                      tagSearchLoading ? (
+                        <View style={styles.tagSearchLoading}>
+                          <ActivityIndicator size="small" color={theme.primary} />
+                        </View>
+                      ) : tagSearchResults.length > 0 ? (
+                        <ScrollView style={[styles.tagResultsList, { borderColor: theme.border }]} keyboardShouldPersistTaps="handled" nestedScrollEnabled>
+                          {tagSearchResults.map(user => (
+                            <TouchableOpacity
+                              key={user.id}
+                              style={styles.tagResultRow}
+                              onPress={() => handleSelectTagCandidate(user)}
+                            >
+                              <View style={[styles.tagAvatar, { backgroundColor: theme.secondary }]}>
+                                {user.profileImage ? (
+                                  <Image source={{ uri: user.profileImage }} style={styles.tagAvatarImage} />
+                                ) : (
+                                  <Text style={[styles.tagAvatarText, { color: theme.primary }]}>
+                                    {user.username[0]?.toUpperCase() ?? '?'}
+                                  </Text>
+                                )}
+                              </View>
+                              <Text style={[styles.tagResultName, { color: theme.text }]}>{user.username}</Text>
+                            </TouchableOpacity>
+                          ))}
+                        </ScrollView>
+                      ) : (
+                        <Text style={[styles.tagNoResults, { color: theme.textSecondary }]}>
+                          No users found matching "{tagDebouncedQuery}"
+                        </Text>
+                      )
+                    )}
+                  </View>
+                ) : (
+                  <TouchableOpacity
+                    style={[styles.tagPromptRow, { backgroundColor: theme.background, borderColor: theme.border }]}
+                    onPress={() => {
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                      setIsTaggingOpen(true);
+                    }}
+                  >
+                    <Tag color={theme.primary} size={20} />
+                    <Text style={[styles.tagPromptText, { color: theme.text }]}>
+                      Tag someone to authenticate this shag
+                    </Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            )}
+
             <TouchableOpacity
-              style={[styles.submitButton, { backgroundColor: theme.primary }]}
+              style={[styles.submitButton, { backgroundColor: theme.primary, opacity: isSubmitting ? 0.7 : 1 }]}
               onPress={handleSubmit}
+              disabled={isSubmitting}
             >
-              <Text style={styles.submitButtonText}>
-                {isSinglePlayerEntry ? 'Log Experience' : 'Drop Pin'}
-              </Text>
+              {isSubmitting ? (
+                <ActivityIndicator color="#FFFFFF" />
+              ) : (
+                <Text style={styles.submitButtonText}>
+                  {isSinglePlayerEntry ? 'Log Experience' : 'Drop Pin'}
+                </Text>
+              )}
             </TouchableOpacity>
           </ScrollView>
         </Pressable>
@@ -504,5 +710,89 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  tagPromptRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+  },
+  tagPromptText: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  taggedUserRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  taggedUserName: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  searchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+    minHeight: 46,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 15,
+    paddingVertical: 10,
+  },
+  tagAvatar: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  tagAvatarImage: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+  },
+  tagAvatarText: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  tagSearchLoading: {
+    paddingVertical: 16,
+    alignItems: 'center',
+  },
+  tagResultsList: {
+    marginTop: 8,
+    borderRadius: 14,
+    borderWidth: 1,
+    maxHeight: 220,
+    overflow: 'hidden',
+  },
+  tagResultRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  tagResultName: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  tagNoResults: {
+    marginTop: 8,
+    fontSize: 13,
+    textAlign: 'center',
+    paddingVertical: 8,
   },
 });

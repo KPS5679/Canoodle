@@ -7,7 +7,7 @@ import { useNotifications } from '@/hooks/useNotifications';
 import { uploadImageIfLocal } from '@/lib/supabase-storage';
 import { useAuth } from '@/contexts/AuthContext';
 import { blockUser as blockUserDb, unblockUser as unblockUserDb, reportUser as reportUserDb, fetchBlockedUsers } from '@/lib/supabase-users';
-import type { Pin, Friend, Post, FriendRequest, Message, Conversation, Comment, PinScope, GroupConversation, GroupParticipant } from '@/types';
+import type { Pin, Friend, Post, FriendRequest, ShagAuthenticationRequest, Message, Conversation, Comment, PinScope, GroupConversation, GroupParticipant } from '@/types';
 
 /* Stable empty arrays so that `query.data ?? EMPTY` returns the same
  * reference across renders while data is loading.  Without this, each
@@ -16,9 +16,11 @@ import type { Pin, Friend, Post, FriendRequest, Message, Conversation, Comment, 
 const EMPTY_PINS: Pin[] = [];
 const EMPTY_FRIENDS: Friend[] = [];
 const EMPTY_REQUESTS: FriendRequest[] = [];
+const EMPTY_SHAG_AUTH_REQUESTS: ShagAuthenticationRequest[] = [];
 const EMPTY_MESSAGES: Message[] = [];
 const EMPTY_GROUP_CONVERSATIONS: GroupConversation[] = [];
 const EMPTY_SENT_REQUEST_IDS: string[] = [];
+const EMPTY_SENT_SHAG_AUTH_PIN_IDS: string[] = [];
 const EMPTY_BLOCKED_USERS: BlockedUser[] = [];
 
 import {
@@ -38,6 +40,11 @@ import {
   acceptFriendRequestDb,
   rejectFriendRequestDb,
   hasPendingRequest,
+  createShagAuthentication as createShagAuthenticationDb,
+  fetchPendingShagAuthentications,
+  fetchSentPendingShagAuthenticationPinIds,
+  acceptShagAuthenticationDb,
+  rejectShagAuthenticationDb,
   fetchConversation,
   sendMessageDb,
   markMessagesAsReadDb,
@@ -65,6 +72,8 @@ export const [AppProvider, useApp] = createContextHook(() => {
     sendFriendAcceptedNotification,
     sendPostLikeNotification,
     sendPostCommentNotification,
+    sendShagTagNotification,
+    sendShagTagAcceptedNotification,
   } = useNotifications();
 
   const currentUserId = authUser?.id ?? '';
@@ -131,6 +140,20 @@ export const [AppProvider, useApp] = createContextHook(() => {
     staleTime: 15_000,
   });
 
+  const shagAuthenticationsQuery = useQuery({
+    queryKey: ['shagAuthentications', currentUserId],
+    queryFn: () => fetchPendingShagAuthentications(currentUserId),
+    enabled: !!currentUserId,
+    staleTime: 15_000,
+  });
+
+  const sentShagAuthenticationPinIdsQuery = useQuery({
+    queryKey: ['sentShagAuthenticationPinIds', currentUserId],
+    queryFn: () => fetchSentPendingShagAuthenticationPinIds(currentUserId),
+    enabled: !!currentUserId,
+    staleTime: 15_000,
+  });
+
   const messagesQuery = useQuery({
     queryKey: ['messages', currentUserId],
     queryFn: () => fetchAllMessagesForUser(currentUserId),
@@ -156,6 +179,11 @@ export const [AppProvider, useApp] = createContextHook(() => {
     () => new Set(sentFriendRequestsQuery.data ?? EMPTY_SENT_REQUEST_IDS),
     [sentFriendRequestsQuery.data],
   );
+  const pendingShagAuthentications = shagAuthenticationsQuery.data ?? EMPTY_SHAG_AUTH_REQUESTS;
+  const sentShagAuthenticationPinIds = useMemo(
+    () => new Set(sentShagAuthenticationPinIdsQuery.data ?? EMPTY_SENT_SHAG_AUTH_PIN_IDS),
+    [sentShagAuthenticationPinIdsQuery.data],
+  );
 
   const pins = useMemo(() => {
     if (pinScope === 'friends') return friendsPinsQuery.data ?? EMPTY_PINS;
@@ -180,7 +208,7 @@ export const [AppProvider, useApp] = createContextHook(() => {
   /* PINS */
 
   const addPinMutation = useMutation({
-    mutationFn: async (pin: Omit<Pin, 'id' | 'timestamp' | 'image' | 'userId'> & { image?: string | null }) => {
+    mutationFn: async (pin: Omit<Pin, 'id' | 'timestamp' | 'image' | 'userId' | 'isAuthenticated' | 'authenticatedBy' | 'authenticatedAt' | 'authenticatedByUsername'> & { image?: string | null }) => {
       if (!authUser) throw new Error('No authenticated user');
 
       // Images come back from the picker as a local file:// URI, which only
@@ -229,9 +257,11 @@ export const [AppProvider, useApp] = createContextHook(() => {
     onError: (err) => console.error('Failed to create pin:', err),
   });
 
-  const addPin = useCallback((pin: Omit<Pin, 'id' | 'timestamp' | 'image' | 'userId'> & { image?: string | null }) => {
-    addPinMutation.mutate(pin);
-
+  // Returns the created Pin (via mutateAsync rather than fire-and-forget
+  // mutate) so callers - specifically add-pin.tsx's optional "tag a
+  // partner to authenticate this" step - can send a shag-authentication
+  // request against the real new pin id once it exists.
+  const addPin = useCallback((pin: Omit<Pin, 'id' | 'timestamp' | 'image' | 'userId' | 'isAuthenticated' | 'authenticatedBy' | 'authenticatedAt' | 'authenticatedByUsername'> & { image?: string | null }): Promise<Pin> => {
     if (authUser) {
       const updates: Partial<User> = {};
       if (pin.isSinglePlayer) {
@@ -245,6 +275,8 @@ export const [AppProvider, useApp] = createContextHook(() => {
       updates.starRatings = newStarRatings;
       updateAuthProfile(updates);
     }
+
+    return addPinMutation.mutateAsync(pin);
   }, [addPinMutation, authUser, updateAuthProfile]);
 
   /* POSTS */
@@ -387,6 +419,64 @@ export const [AppProvider, useApp] = createContextHook(() => {
     rejectFriendRequestMutation.mutate({ requestId });
   }, [rejectFriendRequestMutation]);
 
+  /* SHAG AUTHENTICATIONS */
+
+  const createShagAuthenticationMutation = useMutation({
+    mutationFn: async ({ pinId, toUserId, pinLocationName, pinDescription }: { pinId: string; toUserId: string; pinLocationName: string; pinDescription: string }) => {
+      if (!authUser) throw new Error('No authenticated user');
+      return createShagAuthenticationDb(pinId, authUser.id, authUser.username, authUser.profileImage, toUserId, pinLocationName, pinDescription);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['sentShagAuthenticationPinIds', currentUserId] });
+    },
+    onError: (err) => console.error('Failed to create shag authentication:', err),
+  });
+
+  // Returns a Promise so add-pin.tsx can send this right after a pin is
+  // created without blocking pin creation itself on the tag succeeding -
+  // the caller awaits it separately and only surfaces a tag-specific error.
+  const createShagAuthentication = useCallback((pinId: string, toUserId: string, toUsername: string, pinLocationName: string, pinDescription: string): Promise<ShagAuthenticationRequest> => {
+    if (authUser) {
+      sendShagTagNotification(authUser.username);
+    }
+    void toUsername; // kept in the signature for call-site symmetry with sendFriendRequest; not needed locally
+    return createShagAuthenticationMutation.mutateAsync({ pinId, toUserId, pinLocationName, pinDescription });
+  }, [authUser, createShagAuthenticationMutation, sendShagTagNotification]);
+
+  const acceptShagAuthenticationMutation = useMutation({
+    mutationFn: async ({ requestId }: { requestId: string }) => {
+      await acceptShagAuthenticationDb(requestId);
+    },
+    onSuccess: () => {
+      // The pin's is_authenticated flag changed and the pin owner's
+      // authenticated_shags_count changed - both live outside this query's
+      // own cache key, so invalidate broadly rather than trying to patch
+      // every cache that might show either value.
+      queryClient.invalidateQueries({ queryKey: ['shagAuthentications', currentUserId] });
+      queryClient.invalidateQueries({ queryKey: ['pins'] });
+    },
+    onError: (err) => console.error('Failed to accept shag authentication:', err),
+  });
+
+  const acceptShagAuthentication = useCallback((requestId: string, fromUsername: string) => {
+    sendShagTagAcceptedNotification(fromUsername);
+    acceptShagAuthenticationMutation.mutate({ requestId });
+  }, [acceptShagAuthenticationMutation, sendShagTagAcceptedNotification]);
+
+  const rejectShagAuthenticationMutation = useMutation({
+    mutationFn: async ({ requestId }: { requestId: string }) => {
+      await rejectShagAuthenticationDb(requestId);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['shagAuthentications', currentUserId] });
+    },
+    onError: (err) => console.error('Failed to reject shag authentication:', err),
+  });
+
+  const rejectShagAuthentication = useCallback((requestId: string) => {
+    rejectShagAuthenticationMutation.mutate({ requestId });
+  }, [rejectShagAuthenticationMutation]);
+
   const removeFriendMutation = useMutation({
     mutationFn: async ({ friendId }: { friendId: string }) => {
       if (!authUser) throw new Error('No authenticated user');
@@ -415,6 +505,10 @@ export const [AppProvider, useApp] = createContextHook(() => {
       queryClient.invalidateQueries({ queryKey: ['friends', currentUserId] });
       queryClient.invalidateQueries({ queryKey: ['friendRequests', currentUserId] });
       queryClient.invalidateQueries({ queryKey: ['sentFriendRequests', currentUserId] });
+      // block_user() also cancels any pending shag_authentications between
+      // the two people (see supabase-migration-4-authenticated-shags.sql).
+      queryClient.invalidateQueries({ queryKey: ['shagAuthentications', currentUserId] });
+      queryClient.invalidateQueries({ queryKey: ['sentShagAuthenticationPinIds', currentUserId] });
     },
     onError: (err) => console.error('Failed to block user:', err),
   });
@@ -544,6 +638,8 @@ export const [AppProvider, useApp] = createContextHook(() => {
     posts,
     friendRequests,
     sentFriendRequestIds,
+    pendingShagAuthentications,
+    sentShagAuthenticationPinIds,
     messages,
     groupConversations,
     expoPushToken,
@@ -555,6 +651,9 @@ export const [AppProvider, useApp] = createContextHook(() => {
     sendFriendRequest,
     acceptFriendRequest,
     rejectFriendRequest,
+    createShagAuthentication,
+    acceptShagAuthentication,
+    rejectShagAuthentication,
     removeFriend,
     blockedUsers,
     blockUser,
@@ -586,6 +685,8 @@ export const [AppProvider, useApp] = createContextHook(() => {
     posts,
     friendRequests,
     sentFriendRequestIds,
+    pendingShagAuthentications,
+    sentShagAuthenticationPinIds,
     messages,
     groupConversations,
     expoPushToken,
@@ -597,6 +698,9 @@ export const [AppProvider, useApp] = createContextHook(() => {
     sendFriendRequest,
     acceptFriendRequest,
     rejectFriendRequest,
+    createShagAuthentication,
+    acceptShagAuthentication,
+    rejectShagAuthentication,
     removeFriend,
     blockedUsers,
     blockUser,

@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { ArrowLeft, Star, X, Navigation, Clock } from 'lucide-react-native';
+import { ArrowLeft, Star, X, Navigation, Clock, BadgeCheck } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
 import { semanticColors } from '@/constants/colors';
 import { getUserProfile } from '@/lib/supabase-users';
@@ -36,7 +36,7 @@ const allPositionLabels: { [key: string]: string } = {
 
 export default function UserMapScreen() {
   const { userId } = useLocalSearchParams<{ userId: string }>();
-  const { theme } = useApp();
+  const { theme, currentUser, sentShagAuthenticationPinIds } = useApp();
 
   const [user, setUser] = useState<User | null>(null);
   const [userPins, setUserPins] = useState<Pin[]>([]);
@@ -165,16 +165,23 @@ export default function UserMapScreen() {
               coordinate={{ latitude: pin.latitude, longitude: pin.longitude }}
               onPress={() => showPinDetail(pin)}
             >
-              <View style={[
-                styles.markerContainer,
-                { borderColor: pin.isSinglePlayer ? theme.pinSinglePlayer : theme.pinStandard },
-                selectedPin?.id === pin.id && { borderWidth: 4 },
-              ]}>
-                <Image
-                  source={{ uri: getPositionIcon(pin) }}
-                  style={styles.markerIcon}
-                />
-              </View>
+              {(() => {
+                const markerCircle = (
+                  <View style={[
+                    styles.markerContainer,
+                    { borderColor: pin.isSinglePlayer ? theme.pinSinglePlayer : theme.pinStandard },
+                    selectedPin?.id === pin.id && { borderWidth: 4 },
+                  ]}>
+                    <Image
+                      source={{ uri: getPositionIcon(pin) }}
+                      style={styles.markerIcon}
+                    />
+                  </View>
+                );
+                return pin.isAuthenticated ? (
+                  <View style={styles.markerAuthenticatedRing}>{markerCircle}</View>
+                ) : markerCircle;
+              })()}
             </Marker>
           ))}
         </MapView>
@@ -257,7 +264,29 @@ export default function UserMapScreen() {
                       ))}
                     </View>
                   </View>
+                  {selectedPin.isAuthenticated && (
+                    <View style={[styles.metaChip, { backgroundColor: theme.background }]}>
+                      <BadgeCheck color={semanticColors.medalGold} size={14} />
+                      <Text style={[styles.metaChipText, { color: semanticColors.medalGold }]}>
+                        Authenticated
+                      </Text>
+                    </View>
+                  )}
                 </View>
+
+                {currentUser?.id === selectedPin.userId && (
+                  selectedPin.isAuthenticated ? (
+                    selectedPin.authenticatedByUsername ? (
+                      <Text style={[styles.pinDetailAuthNote, { color: semanticColors.medalGold }]}>
+                        Authenticated by @{selectedPin.authenticatedByUsername}
+                      </Text>
+                    ) : null
+                  ) : (!selectedPin.isSinglePlayer && sentShagAuthenticationPinIds.has(selectedPin.id)) ? (
+                    <Text style={[styles.pinDetailAuthNote, { color: theme.textSecondary }]}>
+                      Tag sent — awaiting confirmation
+                    </Text>
+                  ) : null
+                )}
 
                 <Text style={[styles.pinDetailDescription, { color: theme.text }]}>
                   {selectedPin.description}
@@ -354,6 +383,15 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 19,
+  },
+  markerAuthenticatedRing: {
+    width: 58,
+    height: 58,
+    borderRadius: 29,
+    borderWidth: 3,
+    borderColor: semanticColors.medalGold,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   pinDetailOverlay: {
     position: 'absolute',
@@ -454,5 +492,11 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
     fontWeight: '400' as const,
+  },
+  pinDetailAuthNote: {
+    fontSize: 13,
+    fontWeight: '700' as const,
+    marginTop: -4,
+    marginBottom: 12,
   },
 });
