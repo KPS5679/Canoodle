@@ -6,8 +6,7 @@ import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { MapPin, Star, X, Navigation, Clock, User, Users, Globe, Layers } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
-import { semanticColors } from '@/constants/colors';
-import GlowIsland from '@/components/GlowIsland';
+import { semanticColors, chromeIconActive } from '@/constants/colors';
 import type { Pin, PinScope } from '@/types';
 
 const pinScopeConfig: Record<PinScope, { label: string; Icon: typeof User }> = {
@@ -272,10 +271,7 @@ export default function MapScreen() {
       )}
 
       <View style={styles.headerWrap} pointerEvents="box-none">
-        <View style={styles.titlePill}>
-          <GlowIsland borderRadius={22} />
-          <Text style={styles.appName}>ShagMaps</Text>
-        </View>
+        <Text style={styles.appName}>ShagMaps</Text>
       </View>
 
       <TouchableOpacity
@@ -465,18 +461,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     zIndex: 5,
   },
-  titlePill: {
-    paddingHorizontal: 22,
-    paddingVertical: 10,
-    borderRadius: 22,
-  },
   appName: {
-    fontSize: 19,
+    fontSize: 20,
     fontWeight: '800',
-    color: '#FFFFFF',
-    textShadowColor: 'rgba(255,255,255,0.5)',
+    color: chromeIconActive,
+    textShadowColor: 'rgba(255,255,255,0.85)',
     textShadowOffset: { width: 0, height: 0 },
-    textShadowRadius: 8,
+    textShadowRadius: 10,
   },
   dropPinButton: {
     position: 'absolute',

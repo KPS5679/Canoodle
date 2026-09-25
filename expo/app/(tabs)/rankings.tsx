@@ -6,7 +6,7 @@ import { Crown, Medal, Award, Globe, Users, Heart, User } from 'lucide-react-nat
 import { useApp } from '@/contexts/AppContext';
 import { useRouter } from 'expo-router';
 import { fetchGlobalRankings, fetchFriendsRankings, type RankingUser } from '@/lib/supabase-data';
-import GlowIsland from '@/components/GlowIsland';
+import { chromeIconActive } from '@/constants/colors';
 
 export default function RankingsScreen() {
   const { theme, currentUser } = useApp();
@@ -91,10 +91,7 @@ export default function RankingsScreen() {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
       <View style={styles.headerWrap}>
-        <View style={styles.titlePill}>
-          <GlowIsland borderRadius={20} />
-          <Text style={styles.headerTitle}>Rankings</Text>
-        </View>
+        <Text style={styles.headerTitle}>Rankings</Text>
       </View>
 
       <View style={[styles.toggleContainer, { backgroundColor: theme.cardBg }]}>
@@ -271,15 +268,13 @@ const styles = StyleSheet.create({
     paddingTop: 16,
     paddingBottom: 12,
   },
-  titlePill: {
-    paddingHorizontal: 20,
-    paddingVertical: 9,
-    borderRadius: 20,
-  },
   headerTitle: {
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: '800' as const,
-    color: '#FFFFFF',
+    color: chromeIconActive,
+    textShadowColor: 'rgba(255,255,255,0.85)',
+    textShadowOffset: { width: 0, height: 0 },
+    textShadowRadius: 10,
   },
   toggleContainer: {
     flexDirection: 'row',

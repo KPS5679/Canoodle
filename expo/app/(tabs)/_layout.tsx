@@ -1,13 +1,13 @@
 import { Tabs, withLayoutContext } from "expo-router";
 import { createMaterialTopTabNavigator } from "expo-router/js-top-tabs";
 import type { MaterialTopTabBarProps } from "expo-router/js-top-tabs";
-import { MapPin, Users, Trophy, User, Heart } from "lucide-react-native";
+import { MapPin, Users, Trophy, User } from "lucide-react-native";
 import React from "react";
 import { Platform, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import * as Haptics from "expo-haptics";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useApp } from "@/contexts/AppContext";
-import { activeTabGlow } from "@/constants/colors";
+import { chromeIconActive, chromeIconInactive } from "@/constants/colors";
 import GlowIsland from "@/components/GlowIsland";
 
 const { Navigator } = createMaterialTopTabNavigator();
@@ -31,46 +31,45 @@ type AppTabBarProps = {
 
 // Custom bottom bar that mirrors the previous bottom-tabs bar (same icons
 // and labels) while the pager content above it slides with the swipe. Now
-// a floating "soft-fade island" - a short pink-glow pill inset from every
-// edge (map/feed content shows around it) instead of a solid bar docked
-// edge-to-edge - with the active tab keeping its soft white heart-shaped
-// glow behind its icon, a small thematic nod (this app is, after all, a
-// dating/hookup map) rather than a plain highlight circle.
+// a floating frosted-glass island - a real blurred pill inset from every
+// edge (map/feed content shows blurred through it) instead of a solid bar
+// docked edge-to-edge - with the active tab's icon in brand pink behind a
+// small soft glow blob, inactive icons in a muted mauve.
 function AppTabBar({ state, navigation }: AppTabBarProps) {
   const insets = useSafeAreaInsets();
 
   return (
-    <View style={[styles.tabBarWrap, { marginBottom: Math.max(insets.bottom, 14) }]}>
-      <GlowIsland borderRadius={30} />
-      {state.routes.map((route, index) => {
-        const config = tabConfig.find((t) => t.name === route.name);
-        if (!config) return null;
-        const focused = state.index === index;
-        return (
-          <TouchableOpacity
-            key={route.name}
-            style={styles.tabButton}
-            activeOpacity={0.7}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              navigation.navigate(route.name);
-            }}
-          >
-            <View style={styles.iconStack}>
-              {focused && (
-                <Heart
-                  color="#FFFFFF"
-                  fill="#FFFFFF"
-                  size={38}
-                  style={[styles.activeHeartGlow, activeTabGlow]}
+    <View style={[styles.tabBarPositioner, { marginBottom: Math.max(insets.bottom, 14) }]}>
+      <GlowIsland borderRadius={30} style={styles.tabBarInner}>
+        {state.routes.map((route, index) => {
+          const config = tabConfig.find((t) => t.name === route.name);
+          if (!config) return null;
+          const focused = state.index === index;
+          return (
+            <TouchableOpacity
+              key={route.name}
+              style={styles.tabButton}
+              activeOpacity={0.7}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                navigation.navigate(route.name);
+              }}
+            >
+              <View style={styles.iconStack}>
+                {focused && <View style={styles.activeIconGlow} />}
+                <config.Icon
+                  color={focused ? chromeIconActive : chromeIconInactive}
+                  size={22}
+                  strokeWidth={focused ? 2.5 : 2}
                 />
-              )}
-              <config.Icon color="#FFFFFF" size={22} strokeWidth={focused ? 2.5 : 2} opacity={focused ? 1 : 0.7} />
-            </View>
-            <Text style={[styles.tabLabel, { color: '#FFFFFF', opacity: focused ? 1 : 0.7 }]}>{config.title}</Text>
-          </TouchableOpacity>
-        );
-      })}
+              </View>
+              <Text style={[styles.tabLabel, { color: focused ? chromeIconActive : chromeIconInactive }]}>
+                {config.title}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </GlowIsland>
     </View>
   );
 }
@@ -133,10 +132,11 @@ export default function TabLayout() {
 }
 
 const styles = StyleSheet.create({
-  tabBarWrap: {
-    flexDirection: "row",
+  tabBarPositioner: {
     marginHorizontal: 20,
-    borderRadius: 30,
+  },
+  tabBarInner: {
+    flexDirection: "row",
     paddingVertical: 10,
   },
   tabButton: {
@@ -151,8 +151,16 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  activeHeartGlow: {
+  activeIconGlow: {
     position: "absolute",
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: "rgba(255, 107, 157, 0.35)",
+    shadowColor: "#FF6B9D",
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.6,
+    shadowRadius: 8,
   },
   tabLabel: {
     fontSize: 11,

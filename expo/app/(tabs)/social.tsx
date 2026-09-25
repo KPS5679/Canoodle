@@ -6,6 +6,7 @@ import { Heart, MessageCircle, Users, Plus, Mail } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
 import { router } from 'expo-router';
 import GlowIsland from '@/components/GlowIsland';
+import { chromeIconActive } from '@/constants/colors';
 
 type Post = ReturnType<typeof useApp>['posts'][number];
 
@@ -106,24 +107,22 @@ export default function SocialScreen() {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
       <View style={styles.header}>
-        <View style={styles.titlePill}>
-          <GlowIsland borderRadius={20} />
-          <Text style={styles.headerTitle}>Social Feed</Text>
-        </View>
+        <Text style={styles.headerTitle}>Social Feed</Text>
         <View style={styles.headerActions}>
           <TouchableOpacity
             onPress={() => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
               router.push('/messages');
             }}
-            style={styles.iconPill}
+            style={styles.iconButton}
             testID="open-messages"
           >
-            <GlowIsland borderRadius={20} />
-            <Mail color="#FFFFFF" size={20} />
+            <GlowIsland borderRadius={20} style={styles.iconPillInner}>
+              <Mail color={chromeIconActive} size={20} />
+            </GlowIsland>
             {unreadCount > 0 && (
-              <View style={[styles.headerBadge, { backgroundColor: '#FFFFFF' }]}>
-                <Text style={[styles.headerBadgeText, { color: theme.primary }]}>{unreadCount > 9 ? '9+' : unreadCount}</Text>
+              <View style={styles.headerBadge}>
+                <Text style={styles.headerBadgeText}>{unreadCount > 9 ? '9+' : unreadCount}</Text>
               </View>
             )}
           </TouchableOpacity>
@@ -132,14 +131,15 @@ export default function SocialScreen() {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
               router.push('/friends');
             }}
-            style={styles.iconPill}
+            style={styles.iconButton}
             testID="open-friends"
           >
-            <GlowIsland borderRadius={20} />
-            <Users color="#FFFFFF" size={20} />
+            <GlowIsland borderRadius={20} style={styles.iconPillInner}>
+              <Users color={chromeIconActive} size={20} />
+            </GlowIsland>
             {pendingRequestCount > 0 && (
-              <View style={[styles.headerBadge, { backgroundColor: '#FFFFFF' }]}>
-                <Text style={[styles.headerBadgeText, { color: theme.primary }]}>{pendingRequestCount > 9 ? '9+' : pendingRequestCount}</Text>
+              <View style={styles.headerBadge}>
+                <Text style={styles.headerBadgeText}>{pendingRequestCount > 9 ? '9+' : pendingRequestCount}</Text>
               </View>
             )}
           </TouchableOpacity>
@@ -201,26 +201,25 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingVertical: 16,
   },
-  titlePill: {
-    paddingHorizontal: 18,
-    paddingVertical: 9,
-    borderRadius: 20,
-  },
   headerTitle: {
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: chromeIconActive,
+    textShadowColor: 'rgba(255,255,255,0.85)',
+    textShadowOffset: { width: 0, height: 0 },
+    textShadowRadius: 10,
   },
   headerActions: {
     flexDirection: 'row',
     gap: 10,
   },
-  iconPill: {
+  iconButton: {
     width: 40,
     height: 40,
-    borderRadius: 20,
-    justifyContent: 'center',
-    alignItems: 'center',
+  },
+  iconPillInner: {
+    width: 40,
+    height: 40,
   },
   headerBadge: {
     position: 'absolute',
@@ -234,6 +233,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
     borderWidth: 2,
     borderColor: '#FFFFFF',
+    backgroundColor: chromeIconActive,
   },
   headerBadgeText: {
     color: '#FFFFFF',

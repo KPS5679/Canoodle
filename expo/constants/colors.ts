@@ -71,19 +71,30 @@ export const activeTabGlow = {
 };
 
 /**
- * The "soft-fade island" chrome: a floating pink glow standing in for a
- * hard-edged bar, used behind the tab bar and every main screen's header
- * title/action buttons (see components/GlowIsland.tsx). React Native has
- * no real background blur without a native module, so this approximates
- * one with a semi-transparent fill plus a wide, soft shadow - the same
- * shadow-as-glow trick `activeTabGlow` above already uses, just applied to
- * a bigger shape so the pill's own edges read as soft rather than a line.
+ * The "frosted glass island" chrome: a real background blur (see
+ * components/GlowIsland.tsx, which uses expo-blur's BlurView) standing in
+ * for a hard-edged bar, used for the tab bar and header action buttons. A
+ * faint white tint keeps whatever map/feed content is behind the glass
+ * from reading as too busy; the pink border stays visible even on Android,
+ * where a View's elevation-based shadow always renders grey/black no
+ * matter what shadowColor says (the shadowColor below only really shows
+ * up on iOS).
  */
-export const islandFill = 'rgba(255, 90, 150, 0.72)';
+export const islandTint = 'rgba(255, 255, 255, 0.32)';
+export const islandBorder = 'rgba(255, 107, 157, 0.45)';
 export const islandGlow = {
-  shadowColor: '#FF5A96',
-  shadowOffset: { width: 0, height: 0 },
-  shadowOpacity: 0.5,
-  shadowRadius: 22,
-  elevation: 12,
+  shadowColor: '#FF6B9D',
+  shadowOffset: { width: 0, height: 6 },
+  shadowOpacity: 0.35,
+  shadowRadius: 20,
+  elevation: 10,
 };
+
+/**
+ * Icon/text color for chrome that floats directly over the map/feed
+ * rather than sitting on its own opaque bar (header titles, tab bar icons,
+ * header action icons) - brand pink when active/selected, a muted mauve
+ * when not, so everything stays legible without needing a solid fill.
+ */
+export const chromeIconActive = pinkTheme.primary;
+export const chromeIconInactive = '#B98CA3';

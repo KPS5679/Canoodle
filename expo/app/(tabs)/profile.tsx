@@ -6,6 +6,7 @@ import * as Haptics from 'expo-haptics';
 import { Camera, Edit2, MapPin, Calendar, Settings as SettingsIcon } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
 import GlowIsland from '@/components/GlowIsland';
+import { chromeIconActive } from '@/constants/colors';
 import { useAuth } from '@/contexts/AuthContext';
 import { router } from 'expo-router';
 
@@ -112,30 +113,29 @@ export default function ProfileScreen() {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
       <View style={styles.header}>
-        <View style={styles.titlePill}>
-          <GlowIsland borderRadius={20} />
-          <Text style={styles.headerTitle}>Profile</Text>
-        </View>
+        <Text style={styles.headerTitle}>Profile</Text>
         <View style={styles.headerActions}>
           <TouchableOpacity
-            style={styles.iconPill}
+            style={styles.iconButton}
             onPress={() => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
               setIsEditing(!isEditing);
             }}
           >
-            <GlowIsland borderRadius={20} />
-            <Edit2 color="#FFFFFF" size={20} />
+            <GlowIsland borderRadius={20} style={styles.iconPillInner}>
+              <Edit2 color={chromeIconActive} size={20} />
+            </GlowIsland>
           </TouchableOpacity>
           <TouchableOpacity
-            style={styles.iconPill}
+            style={styles.iconButton}
             onPress={() => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
               router.push('/settings');
             }}
           >
-            <GlowIsland borderRadius={20} />
-            <SettingsIcon color="#FFFFFF" size={20} />
+            <GlowIsland borderRadius={20} style={styles.iconPillInner}>
+              <SettingsIcon color={chromeIconActive} size={20} />
+            </GlowIsland>
           </TouchableOpacity>
         </View>
       </View>
@@ -348,27 +348,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingVertical: 16,
   },
-  titlePill: {
-    paddingHorizontal: 18,
-    paddingVertical: 9,
-    borderRadius: 20,
-  },
   headerTitle: {
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: chromeIconActive,
+    textShadowColor: 'rgba(255,255,255,0.85)',
+    textShadowOffset: { width: 0, height: 0 },
+    textShadowRadius: 10,
   },
   headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
   },
-  iconPill: {
+  iconButton: {
     width: 40,
     height: 40,
-    borderRadius: 20,
-    justifyContent: 'center',
-    alignItems: 'center',
+  },
+  iconPillInner: {
+    width: 40,
+    height: 40,
   },
   content: {
     flex: 1,
