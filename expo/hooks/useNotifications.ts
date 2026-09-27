@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
+import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router } from 'expo-router';
@@ -178,10 +179,24 @@ async function registerForPushNotificationsAsync() {
     }
     
     if (Platform.OS !== 'web') {
+      // The EAS project ID below is filled in automatically (into
+      // app.json's extra.eas.projectId) the first time `eas
+      // build:configure` is run - it's what ties a push token to *your*
+      // Expo/EAS project instead of someone else's. Until that's been
+      // run once, there's no real ID to register a token against, so we
+      // skip push registration rather than send one to the wrong project.
+      const projectId =
+        Constants.expoConfig?.extra?.eas?.projectId ??
+        Constants.easConfig?.projectId ??
+        process.env.EXPO_PUBLIC_PROJECT_ID;
+
+      if (!projectId) {
+        console.log('No EAS project ID configured yet - run `eas build:configure`, then push notifications will register. Skipping for now.');
+        return;
+      }
+
       try {
-        token = (await Notifications.getExpoPushTokenAsync({
-          projectId: process.env.EXPO_PUBLIC_PROJECT_ID || 'wja4qu89o1ipd9ov54m09',
-        })).data;
+        token = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
       } catch (error) {
         console.log('Error getting push token:', error);
       }
