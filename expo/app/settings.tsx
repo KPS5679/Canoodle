@@ -12,7 +12,7 @@ import type { PrivacyMode } from '@/types';
 
 const PRIVACY_POLICY_URL = 'https://claude.ai/artifact/5NsqYXNSNW7kfQUjYStHuW';
 const TERMS_OF_SERVICE_URL = 'https://claude.ai/artifact/2jPwJZPjnKCmJARvhzEWQ8';
-const SUPPORT_EMAIL = 'support@shagg.app';
+const SUPPORT_EMAIL = 'shagg.app.support@gmail.com';
 
 const PRIVACY_OPTIONS: { mode: PrivacyMode; label: string; description: string; icon: typeof Globe }[] = [
   {
