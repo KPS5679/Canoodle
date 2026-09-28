@@ -119,6 +119,29 @@ export default function LoginScreen() {
     }
   };
 
+  // Sign in with Apple creates an account on first use even from the login
+  // tab, so it needs its own age gate: signup mode uses the checkbox (the
+  // button is dimmed and does nothing until it's ticked), login mode asks here.
+  const handleApplePress = () => {
+    if (mode === 'signup') {
+      if (!ageConfirmed) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        Alert.alert('Confirm Your Age', 'You must confirm that you are at least 18 years old to create an account.');
+        return;
+      }
+      handleAppleSignIn();
+      return;
+    }
+    Alert.alert(
+      'Adults Only',
+      'Shagg is for adults. By continuing, you confirm that you are at least 18 years old.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'I\'m 18 or Older', onPress: handleAppleSignIn },
+      ],
+    );
+  };
+
   const handleAppleSignIn = async () => {
     setIsLoading(true);
     try {
@@ -345,8 +368,8 @@ export default function LoginScreen() {
                       buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
                       buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
                       cornerRadius={14}
-                      style={styles.appleButton}
-                      onPress={handleAppleSignIn}
+                      style={[styles.appleButton, mode === 'signup' && !ageConfirmed && styles.primaryButtonDisabled]}
+                      onPress={handleApplePress}
                     />
                   </>
                 )}

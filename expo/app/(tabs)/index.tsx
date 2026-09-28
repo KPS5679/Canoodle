@@ -72,21 +72,6 @@ const LOCATION_TIMEOUT_MS = 12000;
 export default function MapScreen() {
   const { theme, currentUser, pins, pinScope, cyclePinScope, sentShagAuthenticationPinIds, reportContent } = useApp();
 
-  const REPORT_REASONS = ['Spam', 'Explicit/non-consensual content', 'Harassment', 'Fake or misleading', 'Other'] as const;
-
-  const handleReportPin = (pinId: string) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    Alert.alert('Report Pin', 'Why are you reporting this pin? It will be hidden immediately pending review.', [
-      { text: 'Cancel', style: 'cancel' },
-      ...REPORT_REASONS.map((reason) => ({
-        text: reason,
-        onPress: () => {
-          reportContent('pin', pinId, reason);
-          Alert.alert('Report Submitted', 'This pin is now hidden pending review. Thanks for letting us know.');
-        },
-      })),
-    ]);
-  };
   const [location, setLocation] = useState<Location.LocationObject | null>(null);
   // On web there is no native map to center, so skip the location gate
   // entirely and go straight to the "not available on this platform"
@@ -158,6 +143,36 @@ export default function MapScreen() {
       duration: 200,
       useNativeDriver: true,
     }).start(() => setSelectedGroup(null));
+  };
+
+  const REPORT_REASONS = ['Spam', 'Explicit/non-consensual content', 'Harassment', 'Fake or misleading', 'Other'] as const;
+
+  const handleReportPin = (pinId: string) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    Alert.alert('Report Pin', 'Why are you reporting this pin? It will be hidden immediately pending review.', [
+      { text: 'Cancel', style: 'cancel' },
+      ...REPORT_REASONS.map((reason) => ({
+        text: reason,
+        onPress: async () => {
+          try {
+            await reportContent('pin', pinId, reason);
+          } catch {
+            Alert.alert('Report Failed', 'We couldn\'t submit your report. Check your connection and try again.');
+            return;
+          }
+          // selectedGroup is a snapshot taken when the marker was tapped, so
+          // the pins refetch alone won't remove the reported pin from the
+          // open card - drop it here, and close the card if it was the last.
+          const remaining = (selectedGroup ?? []).filter((p) => p.id !== pinId);
+          if (remaining.length === 0) {
+            hidePinDetail();
+          } else {
+            setSelectedGroup(remaining);
+          }
+          Alert.alert('Report Submitted', 'This pin is now hidden pending review. Thanks for letting us know.');
+        },
+      })),
+    ]);
   };
 
   const formatDate = (timestamp: number) => {

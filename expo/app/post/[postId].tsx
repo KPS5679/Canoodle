@@ -17,7 +17,8 @@ export default function PostDetailScreen() {
 
   if (!post) {
     return (
-      <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
+      <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
+        <BackHeader theme={theme} onBack={() => router.back()} title="Post" />
         <Text style={[styles.errorText, { color: theme.text }]}>Post not found</Text>
       </SafeAreaView>
     );
@@ -33,8 +34,16 @@ export default function PostDetailScreen() {
       { text: 'Cancel', style: 'cancel' },
       ...REPORT_REASONS.map((reason) => ({
         text: reason,
-        onPress: () => {
-          reportContent('post', post.id, reason);
+        onPress: async () => {
+          try {
+            await reportContent('post', post.id, reason);
+          } catch {
+            Alert.alert('Report Failed', 'We couldn\'t submit your report. Check your connection and try again.');
+            return;
+          }
+          // The post is hidden now, so this screen would fall through to
+          // "Post not found" - go back to wherever the user came from.
+          router.back();
           Alert.alert('Report Submitted', 'This post is now hidden pending review. Thanks for letting us know.');
         },
       })),

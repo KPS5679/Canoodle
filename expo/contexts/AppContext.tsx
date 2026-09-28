@@ -555,8 +555,10 @@ export const [AppProvider, useApp] = createContextHook(() => {
     onError: (err) => console.error('Failed to report content:', err),
   });
 
-  const reportContent = useCallback((contentType: 'pin' | 'post', contentId: string, reason: string, details?: string) => {
-    reportContentMutation.mutate({ contentType, contentId, reason, details });
+  // Returns a promise (unlike reportUser) so callers only confirm the report
+  // and hide the content locally once the server has actually accepted it.
+  const reportContent = useCallback(async (contentType: 'pin' | 'post', contentId: string, reason: string, details?: string) => {
+    await reportContentMutation.mutateAsync({ contentType, contentId, reason, details });
   }, [reportContentMutation]);
 
   /* MESSAGES */
