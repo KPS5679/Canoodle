@@ -14,7 +14,7 @@ import {
   Linking,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Stack } from 'expo-router';
+import { Stack, router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import * as Crypto from 'expo-crypto';
@@ -288,6 +288,20 @@ export default function LoginScreen() {
                   </TouchableOpacity>
                 </View>
 
+                {mode === 'login' && (
+                  <TouchableOpacity
+                    style={styles.forgotPasswordButton}
+                    onPress={() => {
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                      router.push('/forgot-password');
+                    }}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    testID="forgot-password"
+                  >
+                    <Text style={[styles.forgotPasswordText, { color: theme.primary }]}>Forgot password?</Text>
+                  </TouchableOpacity>
+                )}
+
                 {mode === 'signup' && (
                   <TouchableOpacity
                     style={styles.ageCheckboxRow}
@@ -454,6 +468,14 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 16,
     height: '100%',
+  },
+  forgotPasswordButton: {
+    alignSelf: 'flex-end',
+    marginTop: -4,
+  },
+  forgotPasswordText: {
+    fontSize: 14,
+    fontWeight: '700' as const,
   },
   ageCheckboxRow: {
     flexDirection: 'row',

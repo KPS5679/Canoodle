@@ -23,8 +23,12 @@ function RootLayoutNav() {
     if (!isAuthReady) return;
 
     const inAuthGroup = segments[0] === 'login';
+    // Password reset must be reachable signed out, and verifyOtp() signs the
+    // user in partway through - so don't bounce it to the tabs either way;
+    // it navigates home itself once the new password is saved.
+    const onPasswordReset = segments[0] === 'forgot-password';
 
-    if (!isAuthenticated && !inAuthGroup) {
+    if (!isAuthenticated && !inAuthGroup && !onPasswordReset) {
       console.log('Not authenticated, redirecting to login');
       router.replace('/login');
     } else if (isAuthenticated && inAuthGroup) {
@@ -45,6 +49,7 @@ function RootLayoutNav() {
     <>
       <Stack screenOptions={{ headerBackTitle: "Back", gestureEnabled: true }}>
         <Stack.Screen name="login" options={{ headerShown: false, gestureEnabled: false }} />
+        <Stack.Screen name="forgot-password" options={{ headerShown: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="add-pin" options={{ title: "Drop Pin" }} />
         <Stack.Screen name="create-post" options={{ presentation: "modal", headerShown: false }} />
