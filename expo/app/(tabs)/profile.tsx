@@ -37,6 +37,13 @@ export default function ProfileScreen() {
 
   // Custom 'Other' text and unknown ids fall back to the Other icon.
   const getPositionIcon = (positionName: string) => findPosition(positionName).icon;
+  // Known ids get their label ("position1" -> "Position 1"); custom Other
+  // text is shown as the user typed it.
+  const getPositionLabel = (positionName: string) => {
+    if (!positionName) return 'Other';
+    const known = findPosition(positionName);
+    return known.id === positionName.toLowerCase() ? known.label : positionName;
+  };
 
   const sortedPins = [...pins].sort((a, b) => b.timestamp - a.timestamp);
 
@@ -213,7 +220,7 @@ export default function ProfileScreen() {
                   <View style={styles.pinItemInfo}>
                     <View style={styles.pinItemHeader}>
                       <Text style={[styles.pinItemPosition, { color: theme.text }]} numberOfLines={1}>
-                        {pin.position ? (pin.position.charAt(0).toUpperCase() + pin.position.slice(1)) : 'Other'}
+                        {getPositionLabel(pin.position)}
                       </Text>
                       <View style={styles.pinItemRating}>
                         {'⭐'.repeat(pin.rating).split('').map((star, i) => (

@@ -201,30 +201,33 @@ export default function ProfileAnalytics({ pins, theme }: { pins: Pin[]; theme: 
   return (
     <View style={[styles.card, { backgroundColor: theme.cardBg }]}>
       <Text style={[styles.title, { color: theme.text }]}>Analytics</Text>
-      {SECTIONS.map(({ id, title, Icon }, index) => {
+      {SECTIONS.map(({ id, title, Icon }) => {
         const isOpen = openSection === id;
         return (
           <View
             key={id}
-            style={[styles.section, index > 0 && { borderTopWidth: 1, borderTopColor: theme.border }]}
+            style={[
+              styles.section,
+              { backgroundColor: theme.background, borderColor: isOpen ? theme.primary : theme.border },
+            ]}
           >
             <TouchableOpacity style={styles.sectionHeader} onPress={() => toggleSection(id)} testID={`analytics-${id}`}>
-              <View style={[styles.sectionIcon, { backgroundColor: theme.background }]}>
-                <Icon color={theme.primary} size={18} />
+              <View style={[styles.sectionIcon, { backgroundColor: theme.cardBg }]}>
+                <Icon color={theme.primary} size={26} />
               </View>
               <View style={styles.sectionText}>
                 <Text style={[styles.sectionTitle, { color: theme.text }]}>{title}</Text>
                 {(['standard', 'single'] as const).map((m) => (
-                  <Text key={m} style={[styles.sectionSummary, { color: theme.textSecondary }]} numberOfLines={1}>
+                  <Text key={m} style={[styles.sectionSummary, { color: theme.textSecondary }]}>
                     <Text style={styles.sectionSummaryMode}>{MODE_LABELS[m]}: </Text>
                     {summaryFor(id, stats[m])}
                   </Text>
                 ))}
               </View>
               {isOpen ? (
-                <ChevronUp color={theme.textSecondary} size={20} />
+                <ChevronUp color={theme.primary} size={26} />
               ) : (
-                <ChevronDown color={theme.textSecondary} size={20} />
+                <ChevronDown color={theme.textSecondary} size={26} />
               )}
             </TouchableOpacity>
             {isOpen && renderBreakdown(id)}
@@ -239,9 +242,8 @@ const styles = StyleSheet.create({
   card: {
     marginHorizontal: 16,
     marginBottom: 16,
-    paddingHorizontal: 20,
-    paddingTop: 20,
-    paddingBottom: 8,
+    padding: 16,
+    gap: 12,
     borderRadius: 20,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
@@ -252,42 +254,45 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 20,
     fontWeight: '800',
-    marginBottom: 4,
+    marginLeft: 4,
   },
   section: {
-    paddingVertical: 14,
+    padding: 18,
+    borderRadius: 18,
+    borderWidth: 1.5,
   },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 16,
+    minHeight: 72,
   },
   sectionIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
+    width: 56,
+    height: 56,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
   },
   sectionText: {
     flex: 1,
-    gap: 2,
+    gap: 3,
   },
   sectionTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    marginBottom: 2,
+    fontSize: 19,
+    fontWeight: '800',
+    marginBottom: 3,
   },
   sectionSummary: {
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: '500',
   },
   sectionSummaryMode: {
     fontWeight: '700',
   },
   breakdown: {
-    marginTop: 14,
-    gap: 10,
+    marginTop: 18,
+    gap: 12,
   },
   modeToggle: {
     flexDirection: 'row',
