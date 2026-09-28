@@ -148,6 +148,29 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
     if (error) throw error;
   }, []);
 
+  const deleteAccountMutation = useMutation({
+    mutationFn: async () => {
+      console.log('Deleting account');
+      const { error: rpcError } = await supabase.rpc('delete_own_account');
+      if (rpcError) throw rpcError;
+      // The auth.users row (and every other trace of this account) is
+      // already gone server-side at this point; sign out purely to clear
+      // the now-invalid local session/token.
+      await supabase.auth.signOut();
+    },
+    onSuccess: () => {
+      setUser(null);
+      console.log('Account deleted successfully');
+    },
+    onError: (err) => {
+      console.error('Account deletion error:', err);
+    },
+  });
+
+  const deleteAccount = useCallback(async () => {
+    await deleteAccountMutation.mutateAsync();
+  }, [deleteAccountMutation]);
+
   return useMemo(() => ({
     user,
     supabaseUser,
@@ -160,5 +183,7 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
     signInWithEmail,
     signUpWithEmail,
     signInWithApple,
-  }), [user, supabaseUser, isAuthReady, userQuery.isLoading, userQuery.refetch, updateProfile, signOut, signInWithEmail, signUpWithEmail, signInWithApple]);
+    deleteAccount,
+    isDeletingAccount: deleteAccountMutation.isPending,
+  }), [user, supabaseUser, isAuthReady, userQuery.isLoading, userQuery.refetch, updateProfile, signOut, signInWithEmail, signUpWithEmail, signInWithApple, deleteAccount, deleteAccountMutation.isPending]);
 });

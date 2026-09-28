@@ -1,14 +1,18 @@
 import React from 'react';
-import { View, StyleSheet, Text, TouchableOpacity, ScrollView, Image, Alert } from 'react-native';
+import { View, StyleSheet, Text, TouchableOpacity, ScrollView, Image, Alert, Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { Globe, Users, EyeOff, ShieldOff, LogOut } from 'lucide-react-native';
+import { Globe, Users, EyeOff, ShieldOff, LogOut, FileText, ScrollText, Mail, Trash2 } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { semanticColors } from '@/constants/colors';
 import BackHeader from '@/components/BackHeader';
 import type { PrivacyMode } from '@/types';
+
+const PRIVACY_POLICY_URL = 'https://claude.ai/artifact/5NsqYXNSNW7kfQUjYStHuW';
+const TERMS_OF_SERVICE_URL = 'https://claude.ai/artifact/2jPwJZPjnKCmJARvhzEWQ8';
+const SUPPORT_EMAIL = 'support@shagg.app';
 
 const PRIVACY_OPTIONS: { mode: PrivacyMode; label: string; description: string; icon: typeof Globe }[] = [
   {
@@ -34,12 +38,13 @@ const PRIVACY_OPTIONS: { mode: PrivacyMode; label: string; description: string; 
 /**
  * Account-level settings, pulled out of the main Profile screen so that
  * screen can stay focused on stats/history (what people actually open it
- * for) while this one holds privacy mode, blocked users, and sign out -
- * the stuff you set once and rarely touch, not the stuff you check often.
+ * for) while this one holds privacy mode, blocked users, legal/support
+ * links, account deletion, and sign out - the stuff you set once and
+ * rarely touch, not the stuff you check often.
  */
 export default function SettingsScreen() {
   const { theme, currentUser, updateProfile, blockedUsers, unblockUser } = useApp();
-  const { signOut } = useAuth();
+  const { signOut, deleteAccount, isDeletingAccount } = useAuth();
 
   const setPrivacyMode = (mode: PrivacyMode) => {
     if (mode === currentUser?.privacyMode) return;
@@ -53,6 +58,42 @@ export default function SettingsScreen() {
       { text: 'Cancel', style: 'cancel' },
       { text: 'Unblock', onPress: () => unblockUser(userId) },
     ]);
+  };
+
+  const handleDeleteAccount = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+    Alert.alert(
+      'Delete Account',
+      'This permanently deletes your profile, pins, posts, messages, and friendships. This cannot be undone.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Continue',
+          style: 'destructive',
+          onPress: () => {
+            Alert.alert(
+              'Are you absolutely sure?',
+              'Your account and its data will be gone immediately and permanently. There is no way to recover it afterward.',
+              [
+                { text: 'Cancel', style: 'cancel' },
+                {
+                  text: 'Delete My Account',
+                  style: 'destructive',
+                  onPress: async () => {
+                    try {
+                      await deleteAccount();
+                    } catch (error) {
+                      console.error('Failed to delete account:', error);
+                      Alert.alert('Something went wrong', 'We couldn\'t delete your account. Please try again.');
+                    }
+                  },
+                },
+              ],
+            );
+          },
+        },
+      ],
+    );
   };
 
   return (
@@ -130,6 +171,31 @@ export default function SettingsScreen() {
           )}
         </View>
 
+        <View style={[styles.card, { backgroundColor: theme.cardBg }]}>
+          <Text style={[styles.cardTitle, { color: theme.text }]}>Legal & Support</Text>
+          <TouchableOpacity
+            style={[styles.legalRow, { borderColor: theme.border }]}
+            onPress={() => Linking.openURL(PRIVACY_POLICY_URL)}
+          >
+            <FileText color={theme.textSecondary} size={18} />
+            <Text style={[styles.legalRowText, { color: theme.text }]}>Privacy Policy</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.legalRow, { borderColor: theme.border }]}
+            onPress={() => Linking.openURL(TERMS_OF_SERVICE_URL)}
+          >
+            <ScrollText color={theme.textSecondary} size={18} />
+            <Text style={[styles.legalRowText, { color: theme.text }]}>Terms of Service</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.legalRow, styles.legalRowLast, { borderColor: theme.border }]}
+            onPress={() => Linking.openURL(`mailto:${SUPPORT_EMAIL}`)}
+          >
+            <Mail color={theme.textSecondary} size={18} />
+            <Text style={[styles.legalRowText, { color: theme.text }]}>Contact Support</Text>
+          </TouchableOpacity>
+        </View>
+
         <TouchableOpacity
           style={styles.signOutButton}
           onPress={() => {
@@ -142,6 +208,17 @@ export default function SettingsScreen() {
         >
           <LogOut color={theme.danger} size={20} />
           <Text style={styles.signOutText}>Sign Out</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.deleteAccountButton}
+          onPress={handleDeleteAccount}
+          disabled={isDeletingAccount}
+        >
+          <Trash2 color={theme.textSecondary} size={16} />
+          <Text style={[styles.deleteAccountText, { color: theme.textSecondary }]}>
+            {isDeletingAccount ? 'Deleting Account…' : 'Delete Account'}
+          </Text>
         </TouchableOpacity>
       </ScrollView>
     </SafeAreaView>
@@ -245,6 +322,21 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
   },
+  legalRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+  },
+  legalRowLast: {
+    borderBottomWidth: 0,
+    paddingBottom: 0,
+  },
+  legalRowText: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
   signOutButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -252,7 +344,7 @@ const styles = StyleSheet.create({
     gap: 10,
     marginHorizontal: 16,
     marginTop: 24,
-    marginBottom: 40,
+    marginBottom: 12,
     paddingVertical: 16,
     borderRadius: 16,
     borderWidth: 1.5,
@@ -262,5 +354,18 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700',
     color: semanticColors.danger,
+  },
+  deleteAccountButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginHorizontal: 16,
+    marginBottom: 40,
+    paddingVertical: 12,
+  },
+  deleteAccountText: {
+    fontSize: 13,
+    fontWeight: '600',
   },
 });

@@ -4,7 +4,7 @@ import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
 import * as Location from 'expo-location';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { MapPin, Star, X, Navigation, Clock, User, Users, Globe, Layers, BadgeCheck } from 'lucide-react-native';
+import { MapPin, Star, X, Navigation, Clock, User, Users, Globe, Layers, BadgeCheck, Flag } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
 import { semanticColors, chromeIconActive } from '@/constants/colors';
 import type { Pin, PinScope } from '@/types';
@@ -70,7 +70,23 @@ type LocationStatus = 'loading' | 'granted' | 'denied' | 'timeout' | 'error';
 const LOCATION_TIMEOUT_MS = 12000;
 
 export default function MapScreen() {
-  const { theme, currentUser, pins, pinScope, cyclePinScope, sentShagAuthenticationPinIds } = useApp();
+  const { theme, currentUser, pins, pinScope, cyclePinScope, sentShagAuthenticationPinIds, reportContent } = useApp();
+
+  const REPORT_REASONS = ['Spam', 'Explicit/non-consensual content', 'Harassment', 'Fake or misleading', 'Other'] as const;
+
+  const handleReportPin = (pinId: string) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    Alert.alert('Report Pin', 'Why are you reporting this pin? It will be hidden immediately pending review.', [
+      { text: 'Cancel', style: 'cancel' },
+      ...REPORT_REASONS.map((reason) => ({
+        text: reason,
+        onPress: () => {
+          reportContent('pin', pinId, reason);
+          Alert.alert('Report Submitted', 'This pin is now hidden pending review. Thanks for letting us know.');
+        },
+      })),
+    ]);
+  };
   const [location, setLocation] = useState<Location.LocationObject | null>(null);
   // On web there is no native map to center, so skip the location gate
   // entirely and go straight to the "not available on this platform"
@@ -361,10 +377,23 @@ export default function MapScreen() {
                           </Text>
                         </View>
                         <View style={styles.pinDetailDateRow}>
-                          <Clock color={theme.textSecondary} size={13} />
-                          <Text style={[styles.pinDetailDate, { color: theme.textSecondary }]}>
-                            {formatDate(pin.timestamp)}
-                          </Text>
+                          <View style={styles.pinDetailDateInner}>
+                            <Clock color={theme.textSecondary} size={13} />
+                            <Text style={[styles.pinDetailDate, { color: theme.textSecondary }]}>
+                              {formatDate(pin.timestamp)}
+                            </Text>
+                          </View>
+                          {pin.userId !== currentUser?.id && (
+                            <TouchableOpacity
+                              style={styles.reportPinButton}
+                              onPress={() => handleReportPin(pin.id)}
+                              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                              testID={`report-pin-${pin.id}`}
+                            >
+                              <Flag color={theme.textSecondary} size={13} />
+                              <Text style={[styles.reportPinButtonText, { color: theme.textSecondary }]}>Report</Text>
+                            </TouchableOpacity>
+                          )}
                         </View>
                       </View>
 
@@ -686,8 +715,22 @@ const styles = StyleSheet.create({
   pinDetailDateRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    justifyContent: 'space-between',
     marginTop: 2,
+  },
+  pinDetailDateInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  reportPinButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  reportPinButtonText: {
+    fontSize: 11,
+    fontWeight: '600' as const,
   },
   pinDetailDate: {
     fontSize: 12,

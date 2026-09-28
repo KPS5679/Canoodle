@@ -625,6 +625,32 @@ export async function rejectShagAuthenticationDb(requestId: string): Promise<voi
   }
 }
 
+/**
+ * Reports a specific pin or post (as opposed to reportUser in
+ * supabase-users.ts, which reports a whole account). The content is hidden
+ * from everyone but its owner immediately - see report_content() in
+ * supabase-migration-6-content-moderation.sql. There's still no admin
+ * review screen, so restoring a wrongly-hidden pin/post today means
+ * updating its is_hidden column directly in the Supabase dashboard.
+ */
+export async function reportContent(
+  contentType: 'pin' | 'post',
+  contentId: string,
+  reason: string,
+  details: string = ''
+): Promise<void> {
+  const { error } = await supabase.rpc('report_content', {
+    p_content_type: contentType,
+    p_content_id: contentId,
+    p_reason: reason,
+    p_details: details,
+  });
+  if (error) {
+    console.error('Supabase: Error reporting content:', error.message);
+    throw error;
+  }
+}
+
 /* ──────────────────────────────  MESSAGES  ────────────────────────────── */
 
 interface MessageRow {

@@ -7,6 +7,7 @@ import { useNotifications } from '@/hooks/useNotifications';
 import { uploadImageIfLocal } from '@/lib/supabase-storage';
 import { useAuth } from '@/contexts/AuthContext';
 import { blockUser as blockUserDb, unblockUser as unblockUserDb, reportUser as reportUserDb, fetchBlockedUsers } from '@/lib/supabase-users';
+import { reportContent as reportContentDb } from '@/lib/supabase-data';
 import type { Pin, Friend, Post, FriendRequest, ShagAuthenticationRequest, Message, Conversation, Comment, PinScope, GroupConversation, GroupParticipant } from '@/types';
 
 /* Stable empty arrays so that `query.data ?? EMPTY` returns the same
@@ -542,6 +543,22 @@ export const [AppProvider, useApp] = createContextHook(() => {
     reportUserMutation.mutate({ userId, reason, details });
   }, [reportUserMutation]);
 
+  const reportContentMutation = useMutation({
+    mutationFn: async ({ contentType, contentId, reason, details }: { contentType: 'pin' | 'post'; contentId: string; reason: string; details?: string }) => {
+      await reportContentDb(contentType, contentId, reason, details ?? '');
+    },
+    onSuccess: (_data, { contentType }) => {
+      // The reported pin/post is now hidden server-side - refresh so it
+      // disappears from whatever list the reporter is looking at.
+      queryClient.invalidateQueries({ queryKey: [contentType === 'pin' ? 'pins' : 'posts'] });
+    },
+    onError: (err) => console.error('Failed to report content:', err),
+  });
+
+  const reportContent = useCallback((contentType: 'pin' | 'post', contentId: string, reason: string, details?: string) => {
+    reportContentMutation.mutate({ contentType, contentId, reason, details });
+  }, [reportContentMutation]);
+
   /* MESSAGES */
 
   const sendMessageMutation = useMutation({
@@ -659,6 +676,7 @@ export const [AppProvider, useApp] = createContextHook(() => {
     blockUser,
     unblockUser,
     reportUser,
+    reportContent,
     sendMessage,
     markMessagesAsRead,
     createGroupChat,
@@ -706,6 +724,7 @@ export const [AppProvider, useApp] = createContextHook(() => {
     blockUser,
     unblockUser,
     reportUser,
+    reportContent,
     sendMessage,
     markMessagesAsRead,
     createGroupChat,

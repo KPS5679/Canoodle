@@ -2,14 +2,15 @@ import React, { useState } from 'react';
 import { View, StyleSheet, Text, TextInput, TouchableOpacity, ScrollView, Image, KeyboardAvoidingView, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
-import { Heart, MessageCircle, Send } from 'lucide-react-native';
+import { Heart, MessageCircle, Send, Flag } from 'lucide-react-native';
+import { Alert } from 'react-native';
 import { useApp } from '@/contexts/AppContext';
 import BackHeader from '@/components/BackHeader';
 import { useLocalSearchParams, router } from 'expo-router';
 
 export default function PostDetailScreen() {
   const { postId } = useLocalSearchParams();
-  const { theme, posts, currentUser, likePost, addComment } = useApp();
+  const { theme, posts, currentUser, likePost, addComment, reportContent } = useApp();
   const [commentText, setCommentText] = useState('');
 
   const post = posts.find(p => p.id === postId);
@@ -23,6 +24,22 @@ export default function PostDetailScreen() {
   }
 
   const hasLiked = currentUser ? (post.likedBy || []).includes(currentUser.id) : false;
+
+  const REPORT_REASONS = ['Spam', 'Explicit/non-consensual content', 'Harassment', 'Fake or misleading', 'Other'] as const;
+
+  const handleReportPost = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    Alert.alert('Report Post', 'Why are you reporting this post? It will be hidden immediately pending review.', [
+      { text: 'Cancel', style: 'cancel' },
+      ...REPORT_REASONS.map((reason) => ({
+        text: reason,
+        onPress: () => {
+          reportContent('post', post.id, reason);
+          Alert.alert('Report Submitted', 'This post is now hidden pending review. Thanks for letting us know.');
+        },
+      })),
+    ]);
+  };
 
   const handleLike = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -72,29 +89,41 @@ export default function PostDetailScreen() {
 
         <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
           <View style={[styles.postCard, { backgroundColor: theme.cardBg }]}>
-            <TouchableOpacity
-              style={styles.postHeader}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                router.push(`/user/${post.userId}`);
-              }}
-            >
-              <View style={[styles.postAvatar, { backgroundColor: theme.secondary }]}>
-                {post.profileImage ? (
-                  <Image source={{ uri: post.profileImage }} style={styles.avatarImage} />
-                ) : (
-                  <Text style={[styles.avatarText, { color: theme.primary }]}>
-                    {post.username[0].toUpperCase()}
+            <View style={styles.postHeader}>
+              <TouchableOpacity
+                style={styles.postHeaderIdentity}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  router.push(`/user/${post.userId}`);
+                }}
+              >
+                <View style={[styles.postAvatar, { backgroundColor: theme.secondary }]}>
+                  {post.profileImage ? (
+                    <Image source={{ uri: post.profileImage }} style={styles.avatarImage} />
+                  ) : (
+                    <Text style={[styles.avatarText, { color: theme.primary }]}>
+                      {post.username[0].toUpperCase()}
+                    </Text>
+                  )}
+                </View>
+                <View style={styles.postInfo}>
+                  <Text style={[styles.postUsername, { color: theme.text }]}>{post.username}</Text>
+                  <Text style={[styles.postTime, { color: theme.textSecondary }]}>
+                    {formatTime(post.timestamp)}
                   </Text>
-                )}
-              </View>
-              <View style={styles.postInfo}>
-                <Text style={[styles.postUsername, { color: theme.text }]}>{post.username}</Text>
-                <Text style={[styles.postTime, { color: theme.textSecondary }]}>
-                  {formatTime(post.timestamp)}
-                </Text>
-              </View>
-            </TouchableOpacity>
+                </View>
+              </TouchableOpacity>
+              {post.userId !== currentUser?.id && (
+                <TouchableOpacity
+                  style={styles.reportPostButton}
+                  onPress={handleReportPost}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  testID="report-post"
+                >
+                  <Flag color={theme.textSecondary} size={16} />
+                </TouchableOpacity>
+              )}
+            </View>
             {post.content ? (
               <Text style={[styles.postContent, { color: theme.text }]}>{post.content}</Text>
             ) : null}
@@ -231,8 +260,17 @@ const styles = StyleSheet.create({
   },
   postHeader: {
     flexDirection: 'row',
-    gap: 12,
+    alignItems: 'center',
+    justifyContent: 'space-between',
     marginBottom: 12,
+  },
+  postHeaderIdentity: {
+    flexDirection: 'row',
+    gap: 12,
+    flex: 1,
+  },
+  reportPostButton: {
+    padding: 6,
   },
   postAvatar: {
     width: 40,

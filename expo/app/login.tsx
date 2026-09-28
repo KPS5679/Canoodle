@@ -11,17 +11,21 @@ import {
   ActivityIndicator,
   Alert,
   Animated,
+  Linking,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import * as Crypto from 'expo-crypto';
-import { Mail, Lock, User, Eye, EyeOff, ArrowRight } from 'lucide-react-native';
+import { Mail, Lock, User, Eye, EyeOff, ArrowRight, Check } from 'lucide-react-native';
 import { useAuth } from '@/contexts/AuthContext';
 import { pinkTheme } from '@/constants/colors';
 
 type AuthMode = 'login' | 'signup';
+
+const TERMS_OF_SERVICE_URL = 'https://claude.ai/artifact/2jPwJZPjnKCmJARvhzEWQ8';
+const PRIVACY_POLICY_URL = 'https://claude.ai/artifact/5NsqYXNSNW7kfQUjYStHuW';
 
 export default function LoginScreen() {
   const [mode, setMode] = useState<AuthMode>('login');
@@ -31,6 +35,7 @@ export default function LoginScreen() {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [appleAvailable, setAppleAvailable] = useState(false);
+  const [ageConfirmed, setAgeConfirmed] = useState(false);
   const { signInWithEmail, signUpWithEmail, signInWithApple } = useAuth();
 
   const fadeAnim = useRef(new Animated.Value(0)).current;
@@ -67,6 +72,12 @@ export default function LoginScreen() {
     if (mode === 'signup' && !username.trim()) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       Alert.alert('Missing Fields', 'Please enter a username.');
+      return;
+    }
+
+    if (mode === 'signup' && !ageConfirmed) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      Alert.alert('Confirm Your Age', 'You must confirm that you are at least 18 years old to create an account.');
       return;
     }
 
@@ -159,6 +170,7 @@ export default function LoginScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setMode(mode === 'login' ? 'signup' : 'login');
     setPassword('');
+    setAgeConfirmed(false);
   };
 
   const theme = pinkTheme;
@@ -253,10 +265,39 @@ export default function LoginScreen() {
                   </TouchableOpacity>
                 </View>
 
+                {mode === 'signup' && (
+                  <TouchableOpacity
+                    style={styles.ageCheckboxRow}
+                    onPress={() => {
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                      setAgeConfirmed((prev) => !prev);
+                    }}
+                    activeOpacity={0.7}
+                    testID="age-confirm-checkbox"
+                  >
+                    <View
+                      style={[
+                        styles.checkbox,
+                        { borderColor: theme.border },
+                        ageConfirmed && { backgroundColor: theme.primary, borderColor: theme.primary },
+                      ]}
+                    >
+                      {ageConfirmed && <Check color="#FFFFFF" size={14} />}
+                    </View>
+                    <Text style={[styles.ageCheckboxText, { color: theme.text }]}>
+                      I confirm that I am at least 18 years old
+                    </Text>
+                  </TouchableOpacity>
+                )}
+
                 <TouchableOpacity
-                  style={[styles.primaryButton, { backgroundColor: theme.primary }]}
+                  style={[
+                    styles.primaryButton,
+                    { backgroundColor: theme.primary },
+                    mode === 'signup' && !ageConfirmed && styles.primaryButtonDisabled,
+                  ]}
                   onPress={handleEmailAuth}
-                  disabled={isLoading}
+                  disabled={isLoading || (mode === 'signup' && !ageConfirmed)}
                   activeOpacity={0.8}
                   testID="auth-button"
                 >
@@ -271,6 +312,26 @@ export default function LoginScreen() {
                     </>
                   )}
                 </TouchableOpacity>
+
+                {mode === 'signup' && (
+                  <Text style={[styles.termsText, { color: theme.textSecondary }]}>
+                    By creating an account, you agree to our{' '}
+                    <Text
+                      style={[styles.termsLink, { color: theme.primary }]}
+                      onPress={() => Linking.openURL(TERMS_OF_SERVICE_URL)}
+                    >
+                      Terms of Service
+                    </Text>
+                    {' '}and{' '}
+                    <Text
+                      style={[styles.termsLink, { color: theme.primary }]}
+                      onPress={() => Linking.openURL(PRIVACY_POLICY_URL)}
+                    >
+                      Privacy Policy
+                    </Text>
+                    .
+                  </Text>
+                )}
 
                 {appleAvailable && Platform.OS === 'ios' && (
                   <>
@@ -371,6 +432,26 @@ const styles = StyleSheet.create({
     fontSize: 16,
     height: '100%',
   },
+  ageCheckboxRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 2,
+    paddingVertical: 2,
+  },
+  checkbox: {
+    width: 22,
+    height: 22,
+    borderRadius: 6,
+    borderWidth: 1.5,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  ageCheckboxText: {
+    fontSize: 14,
+    fontWeight: '600' as const,
+    flex: 1,
+  },
   primaryButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -385,9 +466,22 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 4,
   },
+  primaryButtonDisabled: {
+    opacity: 0.5,
+  },
   primaryButtonText: {
     color: '#FFFFFF',
     fontSize: 17,
+    fontWeight: '700' as const,
+  },
+  termsText: {
+    fontSize: 12,
+    lineHeight: 17,
+    textAlign: 'center',
+    paddingHorizontal: 8,
+    marginTop: -2,
+  },
+  termsLink: {
     fontWeight: '700' as const,
   },
   dividerContainer: {

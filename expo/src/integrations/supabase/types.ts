@@ -12,6 +12,11 @@
 // authenticated_at, profiles.authenticated_shags_count, the new
 // shag_authentications table, and accept_shag_authentication() from
 // supabase-migration-4-authenticated-shags.sql.
+//
+// Hand-patched again 2026-09-28 to add pins.is_hidden / posts.is_hidden /
+// reports.content_type / reports.content_id, and the delete_own_account()
+// and report_content() functions from supabase-migration-5-account-deletion.sql
+// and supabase-migration-6-content-moderation.sql.
 
 export type Json =
   | string
@@ -250,6 +255,7 @@ export type Database = {
           is_authenticated: boolean
           authenticated_by: string | null
           authenticated_at: string | null
+          is_hidden: boolean
         }
         Insert: {
           created_at?: string | null
@@ -267,6 +273,7 @@ export type Database = {
           is_authenticated?: boolean
           authenticated_by?: string | null
           authenticated_at?: string | null
+          is_hidden?: boolean
         }
         Update: {
           created_at?: string | null
@@ -284,6 +291,7 @@ export type Database = {
           is_authenticated?: boolean
           authenticated_by?: string | null
           authenticated_at?: string | null
+          is_hidden?: boolean
         }
         Relationships: [
           {
@@ -357,6 +365,7 @@ export type Database = {
           timestamp: number
           user_id: string
           username: string
+          is_hidden: boolean
         }
         Insert: {
           comments?: Json
@@ -370,6 +379,7 @@ export type Database = {
           timestamp: number
           user_id: string
           username?: string
+          is_hidden?: boolean
         }
         Update: {
           comments?: Json
@@ -383,6 +393,7 @@ export type Database = {
           timestamp?: number
           user_id?: string
           username?: string
+          is_hidden?: boolean
         }
         Relationships: []
       }
@@ -464,6 +475,8 @@ export type Database = {
           reported_id: string
           reporter_id: string
           status: string
+          content_type: string | null
+          content_id: string | null
         }
         Insert: {
           created_at?: string
@@ -473,6 +486,8 @@ export type Database = {
           reported_id: string
           reporter_id: string
           status?: string
+          content_type?: string | null
+          content_id?: string | null
         }
         Update: {
           created_at?: string
@@ -482,6 +497,8 @@ export type Database = {
           reported_id?: string
           reporter_id?: string
           status?: string
+          content_type?: string | null
+          content_id?: string | null
         }
         Relationships: []
       }
@@ -536,6 +553,14 @@ export type Database = {
       }
       accept_shag_authentication: {
         Args: { p_request_id: string }
+        Returns: undefined
+      }
+      delete_own_account: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      report_content: {
+        Args: { p_content_type: string; p_content_id: string; p_reason: string; p_details?: string }
         Returns: undefined
       }
     }
