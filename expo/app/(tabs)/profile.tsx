@@ -10,12 +10,14 @@ import { chromeIconActive, semanticColors } from '@/constants/colors';
 import { useAuth } from '@/contexts/AuthContext';
 import { router } from 'expo-router';
 
+const otherPositionIcon = Image.resolveAssetSource(require('@/assets/images/other-category-icon.png')).uri;
+
 const positions = [
   { id: 'missionary', label: 'Missionary', icon: 'https://pub-e001eb4506b145aa938b5d3badbff6a5.r2.dev/attachments/wjlzk8ke65lz2v49gdtq3' },
   { id: 'doggy', label: 'Doggy', icon: 'https://pub-e001eb4506b145aa938b5d3badbff6a5.r2.dev/attachments/7hrn6wsf79k5lby6zkp59' },
   { id: 'cowgirl', label: 'Cowgirl', icon: 'https://pub-e001eb4506b145aa938b5d3badbff6a5.r2.dev/attachments/4gkzwx9g8178azhzxqoty' },
   { id: '69', label: '69', icon: 'https://pub-e001eb4506b145aa938b5d3badbff6a5.r2.dev/attachments/5p61150ij4fmouf31sxvx' },
-  { id: 'other', label: 'Other', icon: 'https://r2-pub.rork.com/generated-images/46c8dba9-de01-4fbd-9075-65a500d0d247.png' },
+  { id: 'other', label: 'Other', icon: otherPositionIcon },
 ];
 
 export default function ProfileScreen() {

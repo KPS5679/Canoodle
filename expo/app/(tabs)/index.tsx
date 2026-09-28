@@ -15,12 +15,14 @@ const pinScopeConfig: Record<PinScope, { label: string; Icon: typeof User }> = {
   global: { label: 'Global', Icon: Globe },
 };
 
+const otherPositionIcon = Image.resolveAssetSource(require('@/assets/images/other-category-icon.png')).uri;
+
 const positionIcons: { [key: string]: string } = {
   'missionary': 'https://pub-e001eb4506b145aa938b5d3badbff6a5.r2.dev/attachments/wjlzk8ke65lz2v49gdtq3',
   'doggy': 'https://pub-e001eb4506b145aa938b5d3badbff6a5.r2.dev/attachments/7hrn6wsf79k5lby6zkp59',
   'cowgirl': 'https://pub-e001eb4506b145aa938b5d3badbff6a5.r2.dev/attachments/4gkzwx9g8178azhzxqoty',
   '69': 'https://pub-e001eb4506b145aa938b5d3badbff6a5.r2.dev/attachments/5p61150ij4fmouf31sxvx',
-  'other': 'https://r2-pub.rork.com/generated-images/46c8dba9-de01-4fbd-9075-65a500d0d247.png',
+  'other': otherPositionIcon,
 };
 
 const getPositionIcon = (pin: Pin): string => {
