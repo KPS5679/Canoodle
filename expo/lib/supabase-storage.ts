@@ -62,3 +62,32 @@ export async function uploadImageIfLocal(
   console.log('Supabase Storage: uploaded to', data.publicUrl);
   return data.publicUrl;
 }
+
+/**
+ * Deletes every file this user has uploaded (profile photo, pin and post
+ * images) from the media bucket. Called on account deletion, before
+ * delete_own_account() - storage files can't be removed from SQL, and once
+ * the auth user is gone the owner-only delete policy no longer matches.
+ */
+export async function deleteOwnMedia(userId: string): Promise<void> {
+  const folders: ('pins' | 'posts' | 'avatars')[] = ['pins', 'posts', 'avatars'];
+  for (const folder of folders) {
+    const prefix = `${userId}/${folder}`;
+    // Removing a page shifts the next files to the front, so keep listing
+    // from the start until the folder is empty.
+    for (;;) {
+      const { data, error } = await supabase.storage.from(BUCKET).list(prefix, { limit: 100 });
+      if (error) throw error;
+      if (!data || data.length === 0) break;
+      const { data: removed, error: removeError } = await supabase.storage
+        .from(BUCKET)
+        .remove(data.map((file) => `${prefix}/${file.name}`));
+      if (removeError) throw removeError;
+      // A delete the storage policy refuses comes back as an empty list,
+      // not an error - stop rather than list the same files forever.
+      if (!removed || removed.length === 0) {
+        throw new Error(`Could not delete files in ${prefix}`);
+      }
+    }
+  }
+}

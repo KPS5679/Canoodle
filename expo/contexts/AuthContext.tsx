@@ -6,7 +6,7 @@ import { useQuery, useMutation } from '@tanstack/react-query';
 import type { Session, User as SupabaseUser } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
 import { saveUserProfile, getUserProfile } from '@/lib/supabase-users';
-import { uploadImageIfLocal } from '@/lib/supabase-storage';
+import { uploadImageIfLocal, deleteOwnMedia } from '@/lib/supabase-storage';
 import type { User } from '@/types';
 
 function buildUserFromSupabase(supabaseUser: SupabaseUser): User {
@@ -167,6 +167,16 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
           // Don't block deletion on Apple's API (or on the function not
           // being deployed yet) - the user's right to delete comes first.
           if (revokeError) console.error('Apple token revocation failed:', revokeError);
+        }
+      }
+      if (supabaseUser) {
+        // Photos must go first, while the user still owns them (see
+        // deleteOwnMedia). Best-effort, like the Apple revocation above -
+        // a storage hiccup shouldn't stop the account itself being deleted.
+        try {
+          await deleteOwnMedia(supabaseUser.id);
+        } catch (mediaErr) {
+          console.error('Failed to delete uploaded photos:', mediaErr);
         }
       }
       const { error: rpcError } = await supabase.rpc('delete_own_account');
