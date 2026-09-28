@@ -8,27 +8,13 @@ import { Star, X, Camera, ImagePlus, Trash2, Users, User, Search, Tag } from 'lu
 import { useApp } from '@/contexts/AppContext';
 import { searchUsers } from '@/lib/supabase-users';
 import { DURATIONS, type DurationId } from '@/constants/durations';
+import { MULTIPLAYER_POSITIONS, SINGLE_PLAYER_POSITIONS } from '@/constants/positions';
 
 interface TagCandidate {
   id: string;
   username: string;
   profileImage: string | null;
 }
-
-const otherPositionIcon = Image.resolveAssetSource(require('@/assets/images/other-category-icon.png')).uri;
-
-const multiplayerPositions = [
-  { id: 'missionary', label: 'Missionary', icon: 'https://pub-e001eb4506b145aa938b5d3badbff6a5.r2.dev/attachments/wjlzk8ke65lz2v49gdtq3' },
-  { id: 'doggy', label: 'Doggy', icon: 'https://pub-e001eb4506b145aa938b5d3badbff6a5.r2.dev/attachments/7hrn6wsf79k5lby6zkp59' },
-  { id: 'cowgirl', label: 'Cowgirl', icon: 'https://pub-e001eb4506b145aa938b5d3badbff6a5.r2.dev/attachments/4gkzwx9g8178azhzxqoty' },
-  { id: '69', label: '69', icon: 'https://pub-e001eb4506b145aa938b5d3badbff6a5.r2.dev/attachments/5p61150ij4fmouf31sxvx' },
-  { id: 'other', label: 'Other', icon: otherPositionIcon },
-];
-
-const singlePlayerPositions = [
-  { id: 'position1', label: 'Position 1', icon: 'https://pub-e001eb4506b145aa938b5d3badbff6a5.r2.dev/attachments/wpikc0g06ei65oyjnml8b' },
-  { id: 'position2', label: 'Position 2', icon: 'https://pub-e001eb4506b145aa938b5d3badbff6a5.r2.dev/attachments/v9f32j8o72psr4liapeyn' },
-];
 
 export default function AddPinModal() {
   const { theme, currentUser, addPin, createShagAuthentication } = useApp();
@@ -38,7 +24,7 @@ export default function AddPinModal() {
   // switched on (or remembering to switch it back).
   const [entryMode, setEntryMode] = useState<'standard' | 'singlePlayer'>('standard');
   const isSinglePlayerEntry = entryMode === 'singlePlayer';
-  const positions = isSinglePlayerEntry ? singlePlayerPositions : multiplayerPositions;
+  const positions = isSinglePlayerEntry ? SINGLE_PLAYER_POSITIONS : MULTIPLAYER_POSITIONS;
   const [rating, setRating] = useState(0);
   const [description, setDescription] = useState('');
   const [location, setLocation] = useState<Location.LocationObject | null>(null);

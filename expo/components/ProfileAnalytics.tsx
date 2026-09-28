@@ -1,0 +1,354 @@
+import React, { useMemo, useState } from 'react';
+import { View, Text, TouchableOpacity, Image, StyleSheet, LayoutAnimation, Platform, UIManager } from 'react-native';
+import * as Haptics from 'expo-haptics';
+import { Star, Layers, Timer, ChevronDown, ChevronUp } from 'lucide-react-native';
+import type { Pin } from '@/types';
+import type { pinkTheme } from '@/constants/colors';
+import { DURATIONS } from '@/constants/durations';
+import { MULTIPLAYER_POSITIONS, SINGLE_PLAYER_POSITIONS, OTHER_POSITION, type PositionOption } from '@/constants/positions';
+
+if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
+
+type Theme = typeof pinkTheme;
+type Mode = 'standard' | 'single';
+type Section = 'ratings' | 'positions' | 'duration';
+
+const MODE_LABELS: Record<Mode, string> = { standard: 'Standard', single: 'Single Player' };
+
+interface BreakdownRow {
+  key: string;
+  label: string;
+  icon?: string;
+  count: number;
+  percentage: number;
+}
+
+interface ModeStats {
+  pinCount: number;
+  averageRating: number | null;
+  ratingRows: BreakdownRow[];
+  topPosition: BreakdownRow | null;
+  positionRows: BreakdownRow[];
+  timedCount: number;
+  averageMinutes: number | null;
+  durationRows: BreakdownRow[];
+}
+
+function toRows(items: { key: string; label: string; icon?: string; count: number }[], total: number): BreakdownRow[] {
+  return items.map((item) => ({ ...item, percentage: total === 0 ? 0 : Math.round((item.count / total) * 100) }));
+}
+
+function computeStats(pins: Pin[], positions: PositionOption[]): ModeStats {
+  const ratingCounts = [0, 0, 0, 0, 0];
+  const positionCounts: Record<string, number> = {};
+  const durationCounts: Record<string, number> = {};
+  let ratingSum = 0;
+  let ratedCount = 0;
+  let minutesSum = 0;
+  let timedCount = 0;
+
+  for (const pin of pins) {
+    if (pin.rating >= 1 && pin.rating <= 5) {
+      ratingCounts[pin.rating - 1] += 1;
+      ratingSum += pin.rating;
+      ratedCount += 1;
+    }
+    // Custom "Other" text and unknown ids all count as Other.
+    const known = positions.find((p) => p.id === pin.position?.toLowerCase());
+    const positionKey = known ? known.id : OTHER_POSITION.id;
+    positionCounts[positionKey] = (positionCounts[positionKey] || 0) + 1;
+
+    const duration = DURATIONS.find((d) => d.id === pin.duration);
+    if (duration) {
+      durationCounts[duration.id] = (durationCounts[duration.id] || 0) + 1;
+      minutesSum += duration.minutes;
+      timedCount += 1;
+    }
+  }
+
+  // Show Other in the breakdown only when it was actually used, since
+  // Single Player has no Other option of its own.
+  const positionOptions = positions.some((p) => p.id === OTHER_POSITION.id) || !positionCounts[OTHER_POSITION.id]
+    ? positions
+    : [...positions, OTHER_POSITION];
+  const positionRows = toRows(
+    positionOptions.map((p) => ({ key: p.id, label: p.label, icon: p.icon, count: positionCounts[p.id] || 0 })),
+    pins.length,
+  );
+  const topPosition = positionRows.reduce<BreakdownRow | null>(
+    (best, row) => (row.count > (best?.count ?? 0) ? row : best),
+    null,
+  );
+
+  return {
+    pinCount: pins.length,
+    averageRating: ratedCount ? ratingSum / ratedCount : null,
+    ratingRows: toRows(
+      [5, 4, 3, 2, 1].map((stars) => ({ key: String(stars), label: '★'.repeat(stars), count: ratingCounts[stars - 1] })),
+      ratedCount,
+    ),
+    topPosition,
+    positionRows,
+    timedCount,
+    averageMinutes: timedCount ? minutesSum / timedCount : null,
+    durationRows: toRows(DURATIONS.map((d) => ({ key: d.id, label: d.label, count: durationCounts[d.id] || 0 })), timedCount),
+  };
+}
+
+function formatMinutes(minutes: number): string {
+  if (minutes < 1) return '< 1 min';
+  if (minutes >= 60) return `${(minutes / 60).toFixed(1).replace(/\.0$/, '')} hr`;
+  return `${Math.round(minutes)} min`;
+}
+
+function summaryFor(section: Section, stats: ModeStats): string {
+  if (stats.pinCount === 0) return 'No pins yet';
+  if (section === 'ratings') return stats.averageRating === null ? '—' : `${stats.averageRating.toFixed(1)} ★ avg`;
+  if (section === 'positions') return stats.topPosition ? `${stats.topPosition.label} (${stats.topPosition.percentage}%)` : '—';
+  return stats.averageMinutes === null ? 'Not timed yet' : `≈ ${formatMinutes(stats.averageMinutes)} avg`;
+}
+
+const SECTIONS: { id: Section; title: string; Icon: typeof Star }[] = [
+  { id: 'ratings', title: 'Ratings', Icon: Star },
+  { id: 'positions', title: 'Positions', Icon: Layers },
+  { id: 'duration', title: 'Duration', Icon: Timer },
+];
+
+export default function ProfileAnalytics({ pins, theme }: { pins: Pin[]; theme: Theme }) {
+  const [openSection, setOpenSection] = useState<Section | null>(null);
+  const [mode, setMode] = useState<Mode>('standard');
+
+  const stats = useMemo<Record<Mode, ModeStats>>(() => ({
+    standard: computeStats(pins.filter((p) => !p.isSinglePlayer), MULTIPLAYER_POSITIONS),
+    single: computeStats(pins.filter((p) => p.isSinglePlayer), SINGLE_PLAYER_POSITIONS),
+  }), [pins]);
+
+  const toggleSection = (section: Section) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setOpenSection((current) => (current === section ? null : section));
+  };
+
+  const selectMode = (next: Mode) => {
+    if (next === mode) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setMode(next);
+  };
+
+  const renderBreakdown = (section: Section) => {
+    const modeStats = stats[mode];
+    const rows = section === 'ratings' ? modeStats.ratingRows : section === 'positions' ? modeStats.positionRows : modeStats.durationRows;
+    const total = section === 'duration' ? modeStats.timedCount : modeStats.pinCount;
+
+    return (
+      <View style={styles.breakdown}>
+        <View style={[styles.modeToggle, { backgroundColor: theme.background, borderColor: theme.border }]}>
+          {(['standard', 'single'] as const).map((m) => (
+            <TouchableOpacity
+              key={m}
+              style={[styles.modeOption, mode === m && { backgroundColor: theme.primary }]}
+              onPress={() => selectMode(m)}
+              testID={`analytics-mode-${m}`}
+            >
+              <Text style={[styles.modeOptionText, { color: mode === m ? '#FFFFFF' : theme.textSecondary }]}>
+                {MODE_LABELS[m]}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        {total === 0 ? (
+          <Text style={[styles.emptyText, { color: theme.textSecondary }]}>
+            {section === 'duration' && modeStats.pinCount > 0
+              ? `None of your ${MODE_LABELS[mode]} pins have a duration yet.`
+              : `No ${MODE_LABELS[mode]} pins yet.`}
+          </Text>
+        ) : (
+          <>
+            <Text style={[styles.breakdownCaption, { color: theme.textSecondary }]}>
+              {section === 'duration'
+                ? `${modeStats.timedCount} of ${modeStats.pinCount} pins timed · ${summaryFor(section, modeStats)}`
+                : `${total} ${total === 1 ? 'pin' : 'pins'} · ${summaryFor(section, modeStats)}`}
+            </Text>
+            {rows.map((row) => (
+              <View key={row.key} style={styles.row}>
+                <View style={styles.rowLabel}>
+                  {row.icon ? <Image source={{ uri: row.icon }} style={styles.rowIcon} /> : null}
+                  <Text
+                    style={[
+                      styles.rowLabelText,
+                      { color: section === 'ratings' ? theme.starRating : theme.textSecondary },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {row.label}
+                  </Text>
+                </View>
+                <View style={[styles.bar, { backgroundColor: theme.border }]}>
+                  <View style={[styles.barFill, { backgroundColor: theme.primary, width: `${row.percentage}%` }]} />
+                </View>
+                <Text style={[styles.rowPercentage, { color: theme.textSecondary }]}>{row.percentage}%</Text>
+              </View>
+            ))}
+          </>
+        )}
+      </View>
+    );
+  };
+
+  return (
+    <View style={[styles.card, { backgroundColor: theme.cardBg }]}>
+      <Text style={[styles.title, { color: theme.text }]}>Analytics</Text>
+      {SECTIONS.map(({ id, title, Icon }, index) => {
+        const isOpen = openSection === id;
+        return (
+          <View
+            key={id}
+            style={[styles.section, index > 0 && { borderTopWidth: 1, borderTopColor: theme.border }]}
+          >
+            <TouchableOpacity style={styles.sectionHeader} onPress={() => toggleSection(id)} testID={`analytics-${id}`}>
+              <View style={[styles.sectionIcon, { backgroundColor: theme.background }]}>
+                <Icon color={theme.primary} size={18} />
+              </View>
+              <View style={styles.sectionText}>
+                <Text style={[styles.sectionTitle, { color: theme.text }]}>{title}</Text>
+                {(['standard', 'single'] as const).map((m) => (
+                  <Text key={m} style={[styles.sectionSummary, { color: theme.textSecondary }]} numberOfLines={1}>
+                    <Text style={styles.sectionSummaryMode}>{MODE_LABELS[m]}: </Text>
+                    {summaryFor(id, stats[m])}
+                  </Text>
+                ))}
+              </View>
+              {isOpen ? (
+                <ChevronUp color={theme.textSecondary} size={20} />
+              ) : (
+                <ChevronDown color={theme.textSecondary} size={20} />
+              )}
+            </TouchableOpacity>
+            {isOpen && renderBreakdown(id)}
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: {
+    marginHorizontal: 16,
+    marginBottom: 16,
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    paddingBottom: 8,
+    borderRadius: 20,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+  title: {
+    fontSize: 20,
+    fontWeight: '800',
+    marginBottom: 4,
+  },
+  section: {
+    paddingVertical: 14,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  sectionIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sectionText: {
+    flex: 1,
+    gap: 2,
+  },
+  sectionTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    marginBottom: 2,
+  },
+  sectionSummary: {
+    fontSize: 13,
+    fontWeight: '500',
+  },
+  sectionSummaryMode: {
+    fontWeight: '700',
+  },
+  breakdown: {
+    marginTop: 14,
+    gap: 10,
+  },
+  modeToggle: {
+    flexDirection: 'row',
+    borderRadius: 12,
+    borderWidth: 1,
+    padding: 3,
+  },
+  modeOption: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 8,
+    borderRadius: 10,
+  },
+  modeOptionText: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  breakdownCaption: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  emptyText: {
+    fontSize: 13,
+    fontWeight: '500',
+    paddingVertical: 4,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  rowLabel: {
+    width: 104,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  rowIcon: {
+    width: 22,
+    height: 22,
+    borderRadius: 5,
+  },
+  rowLabelText: {
+    fontSize: 12,
+    fontWeight: '600',
+    flexShrink: 1,
+  },
+  bar: {
+    flex: 1,
+    height: 8,
+    borderRadius: 4,
+    overflow: 'hidden',
+  },
+  barFill: {
+    height: '100%',
+    borderRadius: 4,
+  },
+  rowPercentage: {
+    fontSize: 13,
+    fontWeight: '600',
+    width: 40,
+    textAlign: 'right',
+  },
+});

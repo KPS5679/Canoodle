@@ -21,7 +21,7 @@ const tabConfig = [
   { name: "index", title: "Map", Icon: MapPin },
   { name: "social", title: "Social", Icon: Users },
   { name: "rankings", title: "Rankings", Icon: Trophy },
-  { name: "profile", title: "Profile", Icon: User },
+  { name: "profile", title: "Personal", Icon: User },
 ] as const;
 
 type AppTabBarProps = {
@@ -103,7 +103,7 @@ export default function TabLayout() {
         />
         <Tabs.Screen
           name="profile"
-          options={{ title: "Profile", tabBarIcon: ({ color, size }) => <User color={color} size={size} /> }}
+          options={{ title: "Personal", tabBarIcon: ({ color, size }) => <User color={color} size={size} /> }}
         />
       </Tabs>
     );
@@ -126,7 +126,7 @@ export default function TabLayout() {
       <MaterialTopTabs.Screen name="index" options={{ title: "Map", swipeEnabled: false }} />
       <MaterialTopTabs.Screen name="social" options={{ title: "Social", swipeEnabled: true }} />
       <MaterialTopTabs.Screen name="rankings" options={{ title: "Rankings", swipeEnabled: true }} />
-      <MaterialTopTabs.Screen name="profile" options={{ title: "Profile", swipeEnabled: true }} />
+      <MaterialTopTabs.Screen name="profile" options={{ title: "Personal", swipeEnabled: true }} />
     </MaterialTopTabs>
   );
 }

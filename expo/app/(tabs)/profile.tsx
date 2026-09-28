@@ -9,17 +9,8 @@ import GlowIsland from '@/components/GlowIsland';
 import { chromeIconActive, semanticColors } from '@/constants/colors';
 import { useAuth } from '@/contexts/AuthContext';
 import { router } from 'expo-router';
-import { DURATIONS } from '@/constants/durations';
-
-const otherPositionIcon = Image.resolveAssetSource(require('@/assets/images/other-category-icon.png')).uri;
-
-const positions = [
-  { id: 'missionary', label: 'Missionary', icon: 'https://pub-e001eb4506b145aa938b5d3badbff6a5.r2.dev/attachments/wjlzk8ke65lz2v49gdtq3' },
-  { id: 'doggy', label: 'Doggy', icon: 'https://pub-e001eb4506b145aa938b5d3badbff6a5.r2.dev/attachments/7hrn6wsf79k5lby6zkp59' },
-  { id: 'cowgirl', label: 'Cowgirl', icon: 'https://pub-e001eb4506b145aa938b5d3badbff6a5.r2.dev/attachments/4gkzwx9g8178azhzxqoty' },
-  { id: '69', label: '69', icon: 'https://pub-e001eb4506b145aa938b5d3badbff6a5.r2.dev/attachments/5p61150ij4fmouf31sxvx' },
-  { id: 'other', label: 'Other', icon: otherPositionIcon },
-];
+import { findPosition } from '@/constants/positions';
+import ProfileAnalytics from '@/components/ProfileAnalytics';
 
 export default function ProfileScreen() {
   // myPins, not pins: pins follows the map's Mine/Friends/Global filter.
@@ -43,53 +34,9 @@ export default function ProfileScreen() {
   }, [refetchUser, refetchPins]);
 
   const totalExperiences = (currentUser?.shagsCount || 0) + (currentUser?.singlePlayerCount || 0);
-  const totalRatings = currentUser
-    ? currentUser.starRatings.one +
-      currentUser.starRatings.two +
-      currentUser.starRatings.three +
-      currentUser.starRatings.four +
-      currentUser.starRatings.five
-    : 0;
 
-  const getStarPercentage = (count: number) => {
-    if (totalRatings === 0) return 0;
-    return Math.round((count / totalRatings) * 100);
-  };
-
-  const getPositionStats = () => {
-    const stats: Record<string, number> = {};
-    pins.forEach((pin) => {
-      if (!pin.position) return;
-      const positionKey = positions.find(p => p.id === pin.position.toLowerCase()) ? pin.position.toLowerCase() : 'other';
-      stats[positionKey] = (stats[positionKey] || 0) + 1;
-    });
-    return stats;
-  };
-
-  const positionStats = getPositionStats();
-  const totalPositionCount = Object.values(positionStats).reduce((sum, count) => sum + count, 0);
-
-  const getPositionPercentage = (count: number) => {
-    if (totalPositionCount === 0) return 0;
-    return Math.round((count / totalPositionCount) * 100);
-  };
-
-  // Duration is optional, so these only count pins that have one.
-  const durationCounts: Record<string, number> = {};
-  pins.forEach((pin) => {
-    if (pin.duration) durationCounts[pin.duration] = (durationCounts[pin.duration] || 0) + 1;
-  });
-  const totalDurationCount = DURATIONS.reduce((sum, d) => sum + (durationCounts[d.id] || 0), 0);
-  const mostCommonDuration = DURATIONS.reduce<(typeof DURATIONS)[number] | null>(
-    (best, d) => ((durationCounts[d.id] || 0) > (best ? durationCounts[best.id] || 0 : 0) ? d : best),
-    null,
-  );
-
-  const getPositionIcon = (positionName: string) => {
-    if (!positionName) return positions[4].icon;
-    const pos = positions.find(p => p.id === positionName.toLowerCase() || p.label.toLowerCase() === positionName.toLowerCase());
-    return pos?.icon || positions[4].icon;
-  };
+  // Custom 'Other' text and unknown ids fall back to the Other icon.
+  const getPositionIcon = (positionName: string) => findPosition(positionName).icon;
 
   const sortedPins = [...pins].sort((a, b) => b.timestamp - a.timestamp);
 
@@ -128,7 +75,7 @@ export default function ProfileScreen() {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>Profile</Text>
+        <Text style={styles.headerTitle}>Personal</Text>
         <View style={styles.headerActions}>
           <TouchableOpacity
             style={styles.iconButton}
@@ -246,82 +193,9 @@ export default function ProfileScreen() {
               <Text style={[styles.statLabel, { color: theme.textSecondary }]}>Authenticated</Text>
             </View>
           </View>
-
-          <View style={styles.ratingsContainer}>
-            <Text style={[styles.ratingsTitle, { color: theme.text }]}>Star Ratings</Text>
-            {currentUser && [5, 4, 3, 2, 1].map((stars) => {
-              const keys = ['one', 'two', 'three', 'four', 'five'] as const;
-              const key = keys[stars - 1];
-              const count = currentUser.starRatings[key] || 0;
-              const percentage = getStarPercentage(count);
-              return (
-                <View key={stars} style={styles.ratingRow}>
-                  <Text style={[styles.ratingStars, { color: theme.textSecondary }]}>
-                    {'⭐'.repeat(stars)}
-                  </Text>
-                  <View style={[styles.ratingBar, { backgroundColor: theme.border }]}>
-                    <View
-                      style={[styles.ratingBarFill, { backgroundColor: theme.primary, width: `${percentage}%` }]}
-                    />
-                  </View>
-                  <Text style={[styles.ratingPercentage, { color: theme.textSecondary }]}>
-                    {percentage}%
-                  </Text>
-                </View>
-              );
-            })}
-          </View>
         </View>
 
-        {totalPositionCount > 0 && (
-          <View style={[styles.positionAnalyticsCard, { backgroundColor: theme.cardBg }]}>
-            <Text style={[styles.statsTitle, { color: theme.text }]}>Position Analytics</Text>
-            <View style={styles.positionStatsGrid}>
-              {positions.map((position) => {
-                const count = positionStats[position.id] || 0;
-                const percentage = getPositionPercentage(count);
-                if (count === 0) return null;
-                return (
-                  <View key={position.id} style={[styles.positionStatCard, { backgroundColor: theme.background }]}>
-                    <Image source={{ uri: position.icon }} style={styles.positionStatIcon} />
-                    <Text style={[styles.positionStatLabel, { color: theme.text }]}>{position.label}</Text>
-                    <Text style={[styles.positionStatCount, { color: theme.primary }]}>{count}</Text>
-                    <Text style={[styles.positionStatPercentage, { color: theme.textSecondary }]}>{percentage}%</Text>
-                  </View>
-                );
-              })}
-            </View>
-          </View>
-        )}
-
-        {totalDurationCount > 0 && (
-          <View style={[styles.positionAnalyticsCard, { backgroundColor: theme.cardBg }]}>
-            <Text style={[styles.durationTitle, { color: theme.text }]}>Duration Analytics</Text>
-            <Text style={[styles.durationSummary, { color: theme.textSecondary }]}>
-              {mostCommonDuration ? `Usually ${mostCommonDuration.label}` : ''}
-              {` · ${totalDurationCount} of ${pins.length} ${pins.length === 1 ? 'pin' : 'pins'} timed`}
-            </Text>
-            <View style={styles.durationRows}>
-              {DURATIONS.map((duration) => {
-                const count = durationCounts[duration.id] || 0;
-                const percentage = Math.round((count / totalDurationCount) * 100);
-                return (
-                  <View key={duration.id} style={styles.ratingRow}>
-                    <Text style={[styles.durationLabel, { color: theme.textSecondary }]}>{duration.label}</Text>
-                    <View style={[styles.ratingBar, { backgroundColor: theme.border }]}>
-                      <View
-                        style={[styles.ratingBarFill, { backgroundColor: theme.primary, width: `${percentage}%` }]}
-                      />
-                    </View>
-                    <Text style={[styles.ratingPercentage, { color: theme.textSecondary }]}>
-                      {percentage}%
-                    </Text>
-                  </View>
-                );
-              })}
-            </View>
-          </View>
-        )}
+        <ProfileAnalytics pins={pins} theme={theme} />
 
         {sortedPins.length > 0 && (
           <View style={[styles.pinsListCard, { backgroundColor: theme.cardBg }]}>
@@ -549,57 +423,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
   },
-  ratingsContainer: {
-    gap: 12,
-  },
-  ratingsTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    marginBottom: 8,
-  },
-  ratingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  ratingStars: {
-    fontSize: 12,
-    width: 70,
-  },
-  ratingBar: {
-    flex: 1,
-    height: 8,
-    borderRadius: 4,
-    overflow: 'hidden',
-  },
-  ratingBarFill: {
-    height: '100%',
-    borderRadius: 4,
-  },
-  durationTitle: {
-    fontSize: 20,
-    fontWeight: '800',
-    marginBottom: 4,
-  },
-  durationSummary: {
-    fontSize: 13,
-    fontWeight: '600',
-    marginBottom: 16,
-  },
-  durationRows: {
-    gap: 10,
-  },
-  durationLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-    width: 72,
-  },
-  ratingPercentage: {
-    fontSize: 13,
-    fontWeight: '600',
-    width: 40,
-    textAlign: 'right',
-  },
   mapButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -620,48 +443,6 @@ const styles = StyleSheet.create({
     height: 32,
   },
 
-  positionAnalyticsCard: {
-    marginHorizontal: 16,
-    marginBottom: 16,
-    padding: 20,
-    borderRadius: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  positionStatsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-    marginTop: 8,
-  },
-  positionStatCard: {
-    width: '30%',
-    padding: 12,
-    borderRadius: 16,
-    alignItems: 'center',
-    gap: 6,
-  },
-  positionStatIcon: {
-    width: 50,
-    height: 50,
-    borderRadius: 8,
-  },
-  positionStatLabel: {
-    fontSize: 13,
-    fontWeight: '700',
-    textAlign: 'center',
-  },
-  positionStatCount: {
-    fontSize: 24,
-    fontWeight: '800',
-  },
-  positionStatPercentage: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
   pinsListCard: {
     marginHorizontal: 16,
     marginBottom: 32,
