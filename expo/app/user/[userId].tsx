@@ -7,6 +7,9 @@ import { MapPin, MessageCircle, Lock, UserPlus, Check, MoreVertical } from 'luci
 import { useApp } from '@/contexts/AppContext';
 import BackHeader from '@/components/BackHeader';
 import { getUserProfile } from '@/lib/supabase-users';
+import { fetchPinsForUser } from '@/lib/supabase-data';
+import ProfileAnalytics from '@/components/ProfileAnalytics';
+import type { Pin } from '@/types';
 
 const REPORT_REASONS = ['Spam', 'Harassment', 'Inappropriate content', 'Fake profile', 'Other'] as const;
 
@@ -38,6 +41,38 @@ export default function UserProfileScreen() {
   }, [userId]);
   const friend = friends.find(f => f.id === userId);
   const isFriend = !!friend;
+
+  // Same rules as the pins RLS policy: Public - everyone, Friends - friends
+  // only, Secret Diary - nobody but the owner. Waits for the real profile
+  // (fetchedUser) rather than trusting the friend-list fallback below,
+  // whose privacyMode is only a placeholder.
+  const canViewAnalytics = !!fetchedUser && (
+    currentUser?.id === userId ||
+    fetchedUser.privacyMode === 'public' ||
+    (fetchedUser.privacyMode === 'friends' && isFriend)
+  );
+  const [userPins, setUserPins] = useState<Pin[]>([]);
+  const [isLoadingPins, setIsLoadingPins] = useState(false);
+
+  useEffect(() => {
+    if (!userId || !canViewAnalytics) {
+      setUserPins([]);
+      return;
+    }
+    let cancelled = false;
+    setIsLoadingPins(true);
+    fetchPinsForUser(userId)
+      .then((pins) => {
+        if (!cancelled) setUserPins(pins);
+      })
+      .catch((err) => {
+        console.error('Error fetching pins for user analytics:', err);
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingPins(false);
+      });
+    return () => { cancelled = true; };
+  }, [userId, canViewAnalytics]);
 
   const displayUser = fetchedUser ?? (friend ? {
     ...friend,
@@ -75,12 +110,6 @@ export default function UserProfileScreen() {
   }
 
   const totalExperiences = displayUser.shagsCount + displayUser.singlePlayerCount;
-  const totalRatings = displayUser.starRatings.one + displayUser.starRatings.two + displayUser.starRatings.three + displayUser.starRatings.four + displayUser.starRatings.five;
-
-  const getStarPercentage = (count: number) => {
-    if (totalRatings === 0) return 0;
-    return Math.round((count / totalRatings) * 100);
-  };
 
   const isOwnProfile = currentUser?.id === userId;
 
@@ -202,50 +231,45 @@ export default function UserProfileScreen() {
           )}
         </View>
 
-        <View style={[styles.statsCard, { backgroundColor: theme.cardBg }]}>
-          <Text style={[styles.statsTitle, { color: theme.text }]}>Experience Breakdown</Text>
-          <View style={styles.statsGrid}>
-            <View style={[styles.statItem, { backgroundColor: theme.background }]}>
-              <Text style={[styles.statValue, { color: theme.primary }]}>{totalExperiences}</Text>
-              <Text style={[styles.statLabel, { color: theme.textSecondary }]}>Total</Text>
-            </View>
-            <View style={[styles.statItem, { backgroundColor: theme.background }]}>
-              <Text style={[styles.statValue, { color: theme.primary }]}>{displayUser.shagsCount}</Text>
-              <Text style={[styles.statLabel, { color: theme.textSecondary }]}>Shags</Text>
-            </View>
-            <View style={[styles.statItem, { backgroundColor: theme.background }]}>
-              <Text style={[styles.statValue, { color: theme.primary }]}>{displayUser.singlePlayerCount}</Text>
-              <Text style={[styles.statLabel, { color: theme.textSecondary }]}>Single Player</Text>
+        {/* A locked profile's counts come back as zeros (the database only
+            returns identity fields), so hide them instead of showing 0s. */}
+        {!isLocked && (
+          <View style={[styles.statsCard, { backgroundColor: theme.cardBg }]}>
+            <Text style={[styles.statsTitle, { color: theme.text }]}>Experience Breakdown</Text>
+            <View style={styles.statsGrid}>
+              <View style={[styles.statItem, { backgroundColor: theme.background }]}>
+                <Text style={[styles.statValue, { color: theme.primary }]}>{totalExperiences}</Text>
+                <Text style={[styles.statLabel, { color: theme.textSecondary }]}>Total</Text>
+              </View>
+              <View style={[styles.statItem, { backgroundColor: theme.background }]}>
+                <Text style={[styles.statValue, { color: theme.primary }]}>{displayUser.shagsCount}</Text>
+                <Text style={[styles.statLabel, { color: theme.textSecondary }]}>Shags</Text>
+              </View>
+              <View style={[styles.statItem, { backgroundColor: theme.background }]}>
+                <Text style={[styles.statValue, { color: theme.primary }]}>{displayUser.singlePlayerCount}</Text>
+                <Text style={[styles.statLabel, { color: theme.textSecondary }]}>Single Player</Text>
+              </View>
             </View>
           </View>
+        )}
 
-          {!isLocked ? (
-            <View style={styles.ratingsContainer}>
-              <Text style={[styles.ratingsTitle, { color: theme.text }]}>Star Ratings</Text>
-              {[5, 4, 3, 2, 1].map((stars) => {
-                const keys = ['one', 'two', 'three', 'four', 'five'] as const;
-                const key = keys[stars - 1];
-                const count = displayUser.starRatings[key] || 0;
-                const percentage = getStarPercentage(count);
-                return (
-                  <View key={stars} style={styles.ratingRow}>
-                    <Text style={[styles.ratingStars, { color: theme.textSecondary }]}>
-                      {'⭐'.repeat(stars)}
-                    </Text>
-                    <View style={[styles.ratingBar, { backgroundColor: theme.border }]}>
-                      <View
-                        style={[styles.ratingBarFill, { backgroundColor: theme.primary, width: `${percentage}%` }]}
-                      />
-                    </View>
-                    <Text style={[styles.ratingPercentage, { color: theme.textSecondary }]}>
-                      {percentage}%
-                    </Text>
-                  </View>
-                );
-              })}
+        {canViewAnalytics ? (
+          isLoadingPins ? (
+            <View style={[styles.statsCard, styles.analyticsLoading, { backgroundColor: theme.cardBg }]}>
+              <ActivityIndicator color={theme.primary} />
             </View>
-          ) : null}
-        </View>
+          ) : (
+            <ProfileAnalytics pins={userPins} theme={theme} />
+          )
+        ) : isLocked ? (
+          <View style={[styles.statsCard, styles.analyticsLocked, { backgroundColor: theme.cardBg }]}>
+            <Lock color={theme.textSecondary} size={22} />
+            <Text style={[styles.analyticsLockedTitle, { color: theme.text }]}>Analytics are private</Text>
+            <Text style={[styles.analyticsLockedText, { color: theme.textSecondary }]}>
+              {displayUser.username} only shares their ratings, positions and durations with certain people.
+            </Text>
+          </View>
+        ) : null}
 
         <View style={styles.actions}>
           {!isOwnProfile && !isFriend && (
@@ -363,6 +387,23 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600' as const,
   },
+  analyticsLoading: {
+    alignItems: 'center',
+    paddingVertical: 32,
+  },
+  analyticsLocked: {
+    alignItems: 'center',
+    gap: 8,
+  },
+  analyticsLockedTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+  },
+  analyticsLockedText: {
+    fontSize: 14,
+    textAlign: 'center',
+    lineHeight: 20,
+  },
   statsCard: {
     marginHorizontal: 16,
     marginBottom: 16,
@@ -398,39 +439,6 @@ const styles = StyleSheet.create({
   statLabel: {
     fontSize: 13,
     fontWeight: '600' as const,
-  },
-  ratingsContainer: {
-    gap: 12,
-  },
-  ratingsTitle: {
-    fontSize: 16,
-    fontWeight: '700' as const,
-    marginBottom: 8,
-  },
-  ratingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  ratingStars: {
-    fontSize: 12,
-    width: 70,
-  },
-  ratingBar: {
-    flex: 1,
-    height: 8,
-    borderRadius: 4,
-    overflow: 'hidden',
-  },
-  ratingBarFill: {
-    height: '100%',
-    borderRadius: 4,
-  },
-  ratingPercentage: {
-    fontSize: 13,
-    fontWeight: '600' as const,
-    width: 40,
-    textAlign: 'right',
   },
   actions: {
     paddingHorizontal: 16,
