@@ -60,6 +60,16 @@ export default function SettingsScreen() {
     ]);
   };
 
+  const handleContactSupport = async () => {
+    try {
+      await Linking.openURL(`mailto:${SUPPORT_EMAIL}`);
+    } catch {
+      // No mail app to handle mailto: (the iOS Simulator, or a phone with
+      // Mail deleted) - show the address so it can still be used.
+      Alert.alert('Contact Support', `Email us at ${SUPPORT_EMAIL}`);
+    }
+  };
+
   const handleDeleteAccount = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
     Alert.alert(
@@ -192,7 +202,7 @@ export default function SettingsScreen() {
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.legalRow, styles.legalRowLast, { borderColor: theme.border }]}
-            onPress={() => Linking.openURL(`mailto:${SUPPORT_EMAIL}`)}
+            onPress={handleContactSupport}
           >
             <Mail color={theme.textSecondary} size={18} />
             <Text style={[styles.legalRowText, { color: theme.text }]}>Contact Support</Text>
