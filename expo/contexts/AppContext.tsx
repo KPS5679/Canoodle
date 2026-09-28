@@ -6,6 +6,7 @@ import { pinkTheme } from '@/constants/colors';
 import { useNotifications } from '@/hooks/useNotifications';
 import { uploadImageIfLocal, deleteUploadedImage } from '@/lib/supabase-storage';
 import { supabase } from '@/lib/supabase';
+import { isNetworkError } from '@/lib/network';
 import { useAuth } from '@/contexts/AuthContext';
 import { blockUser as blockUserDb, unblockUser as unblockUserDb, reportUser as reportUserDb, fetchBlockedUsers } from '@/lib/supabase-users';
 import { reportContent as reportContentDb } from '@/lib/supabase-data';
@@ -30,6 +31,7 @@ import {
   fetchPinsForUsers,
   fetchAllPins,
   createPin as createPinDb,
+  newPinId,
   deleteOwnPin,
   fetchAllPosts,
   createPost as createPostDb,
@@ -211,7 +213,11 @@ export const [AppProvider, useApp] = createContextHook(() => {
   /* PINS */
 
   const addPinMutation = useMutation({
-    mutationFn: async (pin: Omit<Pin, 'id' | 'timestamp' | 'image' | 'userId' | 'isAuthenticated' | 'authenticatedBy' | 'authenticatedAt' | 'authenticatedByUsername'> & { image?: string | null }) => {
+    // A dropped connection shouldn't lose the pin. Retrying is safe because
+    // the pin id is fixed per addPin() call (see createPin's `id`).
+    retry: (failureCount, err) => failureCount < 2 && isNetworkError(err),
+    retryDelay: 1000,
+    mutationFn: async ({ pinId, ...pin }: Omit<Pin, 'id' | 'timestamp' | 'image' | 'userId' | 'isAuthenticated' | 'authenticatedBy' | 'authenticatedAt' | 'authenticatedByUsername'> & { image?: string | null; pinId: string }) => {
       if (!authUser) throw new Error('No authenticated user');
 
       // Images come back from the picker as a local file:// URI, which only
@@ -220,7 +226,7 @@ export const [AppProvider, useApp] = createContextHook(() => {
       const uploadedImage = await uploadImageIfLocal(pin.image, 'pins', authUser.id);
       const pinToSave = { ...pin, image: uploadedImage };
 
-      const createdPin = await createPinDb(authUser.id, pinToSave);
+      const createdPin = await createPinDb(authUser.id, pinToSave, pinId);
 
       // Auto-generate a social feed post from the pin data - but only for
       // Public-mode users. The social feed is universally visible, so a
@@ -264,7 +270,12 @@ export const [AppProvider, useApp] = createContextHook(() => {
   // mutate) so callers - specifically add-pin.tsx's optional "tag a
   // partner to authenticate this" step - can send a shag-authentication
   // request against the real new pin id once it exists.
-  const addPin = useCallback((pin: Omit<Pin, 'id' | 'timestamp' | 'image' | 'userId' | 'isAuthenticated' | 'authenticatedBy' | 'authenticatedAt' | 'authenticatedByUsername'> & { image?: string | null }): Promise<Pin> => {
+  const addPin = useCallback(async (pin: Omit<Pin, 'id' | 'timestamp' | 'image' | 'userId' | 'isAuthenticated' | 'authenticatedBy' | 'authenticatedAt' | 'authenticatedByUsername'> & { image?: string | null }): Promise<Pin> => {
+    const createdPin = await addPinMutation.mutateAsync({ ...pin, pinId: newPinId() });
+
+    // Only count the pin in the profile totals once it has actually been
+    // saved - updating them first left the counts too high whenever the
+    // insert failed.
     if (authUser) {
       const updates: Partial<User> = {};
       if (pin.isSinglePlayer) {
@@ -279,7 +290,7 @@ export const [AppProvider, useApp] = createContextHook(() => {
       updateAuthProfile(updates);
     }
 
-    return addPinMutation.mutateAsync(pin);
+    return createdPin;
   }, [addPinMutation, authUser, updateAuthProfile]);
 
   const deletePinMutation = useMutation({

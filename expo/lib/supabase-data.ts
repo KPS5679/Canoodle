@@ -97,12 +97,19 @@ export async function fetchAllPins(): Promise<Pin[]> {
   return (data as PinRow[] ?? []).map(rowToPin);
 }
 
+export function newPinId(): string {
+  return `pin-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
 /** Insert a new pin into the database. */
 export async function createPin(
   userId: string,
   pin: Omit<Pin, 'id' | 'timestamp' | 'image' | 'userId' | 'isAuthenticated' | 'authenticatedBy' | 'authenticatedAt' | 'authenticatedByUsername'> & { image?: string | null },
+  /** Pass a fixed id to make retries safe: if an earlier attempt's insert
+   * landed but its response was lost, the retry's duplicate-key error is
+   * treated as success instead of creating a second pin. */
+  id: string = newPinId(),
 ): Promise<Pin> {
-  const id = `pin-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const timestamp = Date.now();
 
   const row = {
@@ -128,6 +135,10 @@ export async function createPin(
   };
 
   const { error } = await supabase.from('pins').insert(row);
+  if (error && error.code === '23505') {
+    // unique_violation on the primary key: this exact pin already exists.
+    return rowToPin({ ...row });
+  }
   if (error) {
     console.error('Supabase: Error creating pin:', error.message);
     throw error;
