@@ -1,5 +1,7 @@
 import createContextHook from '@nkzw/create-context-hook';
 import { useState, useEffect, useCallback, useMemo } from 'react';
+import { Platform } from 'react-native';
+import * as AppleAuthentication from 'expo-apple-authentication';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import type { Session, User as SupabaseUser } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
@@ -151,6 +153,22 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
   const deleteAccountMutation = useMutation({
     mutationFn: async () => {
       console.log('Deleting account');
+      const signedInWithApple = supabaseUser?.identities?.some((identity) => identity.provider === 'apple') ?? false;
+      if (signedInWithApple && Platform.OS === 'ios') {
+        // Apple requires revoking the user's Apple tokens on account
+        // deletion. We only get a fresh authorization code by showing the
+        // Apple sheet again; cancelling it cancels the deletion (throws
+        // ERR_REQUEST_CANCELED, which the caller treats as a no-op).
+        const credential = await AppleAuthentication.signInAsync({ requestedScopes: [] });
+        if (credential.authorizationCode) {
+          const { error: revokeError } = await supabase.functions.invoke('revoke-apple-token', {
+            body: { authorizationCode: credential.authorizationCode },
+          });
+          // Don't block deletion on Apple's API (or on the function not
+          // being deployed yet) - the user's right to delete comes first.
+          if (revokeError) console.error('Apple token revocation failed:', revokeError);
+        }
+      }
       const { error: rpcError } = await supabase.rpc('delete_own_account');
       if (rpcError) throw rpcError;
       // The auth.users row (and every other trace of this account) is

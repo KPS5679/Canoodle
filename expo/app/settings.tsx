@@ -83,6 +83,9 @@ export default function SettingsScreen() {
                     try {
                       await deleteAccount();
                     } catch (error) {
+                      // Dismissing the Apple re-authentication sheet just cancels the deletion.
+                      const code = (error as { code?: string }).code;
+                      if (code === 'ERR_REQUEST_CANCELED' || code === 'ERR_CANCELED') return;
                       console.error('Failed to delete account:', error);
                       Alert.alert('Something went wrong', 'We couldn\'t delete your account. Please try again.');
                     }
