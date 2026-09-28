@@ -11,11 +11,13 @@ import { useAuth } from '@/contexts/AuthContext';
 import { router } from 'expo-router';
 import { findPosition } from '@/constants/positions';
 import ProfileAnalytics from '@/components/ProfileAnalytics';
+import { useTabBarInset } from '@/hooks/useTabBarInset';
 
 export default function ProfileScreen() {
   // myPins, not pins: pins follows the map's Mine/Friends/Global filter.
   const { theme, currentUser, updateProfile, myPins: pins, refetchPins } = useApp();
   const { refetchUser } = useAuth();
+  const tabBarInset = useTabBarInset();
   const [isEditing, setIsEditing] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [username, setUsername] = useState(currentUser?.username || '');
@@ -111,6 +113,7 @@ export default function ProfileScreen() {
 
       <ScrollView
         style={styles.content}
+        contentContainerStyle={{ paddingBottom: tabBarInset }}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl

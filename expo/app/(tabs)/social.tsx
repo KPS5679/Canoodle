@@ -7,11 +7,13 @@ import { useApp } from '@/contexts/AppContext';
 import { router } from 'expo-router';
 import GlowIsland from '@/components/GlowIsland';
 import { chromeIconActive } from '@/constants/colors';
+import { useTabBarInset } from '@/hooks/useTabBarInset';
 
 type Post = ReturnType<typeof useApp>['posts'][number];
 
 export default function SocialScreen() {
   const { theme, posts, currentUser, likePost, getConversations, isFetchingPosts, refetchPosts, friendRequests, pendingShagAuthentications } = useApp();
+  const tabBarInset = useTabBarInset();
   const unreadCount = getConversations().reduce((sum, c) => sum + c.unreadCount, 0);
   const pendingRequestCount = friendRequests.length + pendingShagAuthentications.length;
 
@@ -148,7 +150,8 @@ export default function SocialScreen() {
 
       <FlatList
         style={styles.feed}
-        contentContainerStyle={styles.feedContent}
+        // Clears the floating tab island plus the compose button above it.
+        contentContainerStyle={{ paddingBottom: tabBarInset + 80 }}
         showsVerticalScrollIndicator={false}
         data={posts}
         keyExtractor={(post) => post.id}
@@ -177,7 +180,7 @@ export default function SocialScreen() {
       />
 
       <TouchableOpacity
-        style={[styles.fab, { backgroundColor: theme.primary }]}
+        style={[styles.fab, { backgroundColor: theme.primary, bottom: tabBarInset + 16 }]}
         onPress={() => {
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
           router.push('/create-post');
@@ -242,9 +245,6 @@ const styles = StyleSheet.create({
   },
   feed: {
     flex: 1,
-  },
-  feedContent: {
-    paddingBottom: 80,
   },
   feedBottomSpacer: {
     height: 20,
@@ -337,7 +337,6 @@ const styles = StyleSheet.create({
   },
   fab: {
     position: 'absolute',
-    bottom: 24,
     right: 20,
     width: 56,
     height: 56,

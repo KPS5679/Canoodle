@@ -5,7 +5,7 @@ import { MapPin, Users, Trophy, User } from "lucide-react-native";
 import React from "react";
 import { Platform, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import * as Haptics from "expo-haptics";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { TAB_ISLAND_HEIGHT, useTabIslandBottom } from "@/hooks/useTabBarInset";
 import { useApp } from "@/contexts/AppContext";
 import { chromeIconActive, chromeIconInactive } from "@/constants/colors";
 import GlowIsland from "@/components/GlowIsland";
@@ -35,11 +35,15 @@ type AppTabBarProps = {
 // edge (map/feed content shows blurred through it) instead of a solid bar
 // docked edge-to-edge - with the active tab's icon in brand pink behind a
 // small soft glow blob, inactive icons in a muted mauve.
+//
+// It's absolutely positioned, so it takes no space of its own: each tab
+// screen runs to the bottom edge underneath it (the map fills the whole
+// screen) and uses useTabBarInset() to keep its own bottom content clear.
 function AppTabBar({ state, navigation }: AppTabBarProps) {
-  const insets = useSafeAreaInsets();
+  const islandBottom = useTabIslandBottom();
 
   return (
-    <View style={[styles.tabBarPositioner, { marginBottom: Math.max(insets.bottom, 14) }]}>
+    <View style={[styles.tabBarPositioner, { bottom: islandBottom }]}>
       <GlowIsland borderRadius={30} style={styles.tabBarInner}>
         {state.routes.map((route, index) => {
           const config = tabConfig.find((t) => t.name === route.name);
@@ -133,11 +137,14 @@ export default function TabLayout() {
 
 const styles = StyleSheet.create({
   tabBarPositioner: {
-    marginHorizontal: 20,
+    position: "absolute",
+    left: 20,
+    right: 20,
   },
   tabBarInner: {
     flexDirection: "row",
-    paddingVertical: 10,
+    alignItems: "center",
+    height: TAB_ISLAND_HEIGHT,
   },
   tabButton: {
     flex: 1,

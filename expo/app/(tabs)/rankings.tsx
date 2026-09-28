@@ -7,9 +7,11 @@ import { useApp } from '@/contexts/AppContext';
 import { useRouter } from 'expo-router';
 import { fetchGlobalRankings, fetchFriendsRankings, type RankingUser } from '@/lib/supabase-data';
 import { chromeIconActive } from '@/constants/colors';
+import { useTabBarInset } from '@/hooks/useTabBarInset';
 
 export default function RankingsScreen() {
   const { theme, currentUser } = useApp();
+  const tabBarInset = useTabBarInset();
   const router = useRouter();
 
   const [rankingsScope, setRankingsScope] = useState<'global' | 'friends'>('global');
@@ -187,6 +189,7 @@ export default function RankingsScreen() {
       ) : (
         <ScrollView
           style={styles.content}
+          contentContainerStyle={{ paddingBottom: tabBarInset }}
           showsVerticalScrollIndicator={false}
           refreshControl={
             <RefreshControl

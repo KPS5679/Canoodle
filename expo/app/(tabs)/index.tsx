@@ -9,6 +9,7 @@ import { useApp } from '@/contexts/AppContext';
 import { semanticColors, chromeIconActive } from '@/constants/colors';
 import type { Pin, PinScope } from '@/types';
 import { getDurationLabel } from '@/constants/durations';
+import { useTabBarInset } from '@/hooks/useTabBarInset';
 
 const pinScopeConfig: Record<PinScope, { label: string; Icon: typeof User }> = {
   mine: { label: 'My Pins', Icon: User },
@@ -85,6 +86,7 @@ export default function MapScreen() {
   const [selectedGroup, setSelectedGroup] = useState<Pin[] | null>(null);
   const slideAnim = useRef(new Animated.Value(300)).current;
   const pinStackListRef = useRef<FlatList<Pin>>(null);
+  const tabBarInset = useTabBarInset();
 
   const requestLocation = React.useCallback(async () => {
     if (Platform.OS === 'web') return;
@@ -319,14 +321,14 @@ export default function MapScreen() {
       </View>
 
       <TouchableOpacity
-        style={[styles.dropPinButton, { backgroundColor: theme.primary }]}
+        style={[styles.dropPinButton, { backgroundColor: theme.primary, bottom: tabBarInset + 16 }]}
         onPress={handleDropPin}
       >
         <MapPin color="#FFFFFF" size={28} />
       </TouchableOpacity>
 
       <TouchableOpacity
-        style={[styles.pinScopeButton, { backgroundColor: theme.primary }]}
+        style={[styles.pinScopeButton, { backgroundColor: theme.primary, bottom: tabBarInset + 16 }]}
         onPress={() => {
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
           cyclePinScope();
@@ -341,6 +343,7 @@ export default function MapScreen() {
         <Animated.View
           style={[
             styles.pinDetailOverlay,
+            { bottom: tabBarInset + 12 },
             { transform: [{ translateY: slideAnim }] },
           ]}
         >
@@ -562,7 +565,6 @@ const styles = StyleSheet.create({
   },
   dropPinButton: {
     position: 'absolute',
-    bottom: 40,
     right: 20,
     width: 64,
     height: 64,
@@ -577,7 +579,6 @@ const styles = StyleSheet.create({
   },
   pinScopeButton: {
     position: 'absolute',
-    bottom: 40,
     left: 20,
     flexDirection: 'row',
     alignItems: 'center',
@@ -656,7 +657,6 @@ const styles = StyleSheet.create({
   },
   pinDetailOverlay: {
     position: 'absolute',
-    bottom: 90,
     left: 12,
     right: 12,
   },
