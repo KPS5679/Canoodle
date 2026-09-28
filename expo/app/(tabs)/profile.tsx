@@ -3,21 +3,30 @@ import { View, StyleSheet, Text, TouchableOpacity, ScrollView, Image, TextInput,
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
-import { Camera, Edit2, MapPin, Calendar, Settings as SettingsIcon, BadgeCheck } from 'lucide-react-native';
+import { Camera, Edit2, MapPin, Settings as SettingsIcon, BadgeCheck, History, ChevronRight } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
 import GlowIsland from '@/components/GlowIsland';
 import { chromeIconActive, semanticColors } from '@/constants/colors';
 import { useAuth } from '@/contexts/AuthContext';
 import { router } from 'expo-router';
-import { findPosition } from '@/constants/positions';
 import ProfileAnalytics from '@/components/ProfileAnalytics';
 import { useTabBarInset } from '@/hooks/useTabBarInset';
+import { useQuery } from '@tanstack/react-query';
+import { fetchPostsForUser, myPostsQueryKey } from '@/lib/supabase-data';
 
 export default function ProfileScreen() {
   // myPins, not pins: pins follows the map's Mine/Friends/Global filter.
   const { theme, currentUser, updateProfile, myPins: pins, refetchPins } = useApp();
   const { refetchUser } = useAuth();
   const tabBarInset = useTabBarInset();
+  // Same query as the Experience History page, so its posts are already
+  // loaded when it opens.
+  const myPostsQuery = useQuery({
+    queryKey: myPostsQueryKey(currentUser?.id),
+    queryFn: () => fetchPostsForUser(currentUser!.id),
+    enabled: !!currentUser,
+  });
+  const myPosts = myPostsQuery.data ?? [];
   const [isEditing, setIsEditing] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [username, setUsername] = useState(currentUser?.username || '');
@@ -36,23 +45,6 @@ export default function ProfileScreen() {
   }, [refetchUser, refetchPins]);
 
   const totalExperiences = (currentUser?.shagsCount || 0) + (currentUser?.singlePlayerCount || 0);
-
-  // Custom 'Other' text and unknown ids fall back to the Other icon.
-  const getPositionIcon = (positionName: string) => findPosition(positionName).icon;
-  // Known ids get their label ("position1" -> "Position 1"); custom Other
-  // text is shown as the user typed it.
-  const getPositionLabel = (positionName: string) => {
-    if (!positionName) return 'Other';
-    const known = findPosition(positionName);
-    return known.id === positionName.toLowerCase() ? known.label : positionName;
-  };
-
-  const sortedPins = [...pins].sort((a, b) => b.timestamp - a.timestamp);
-
-  const formatDate = (timestamp: number) => {
-    const date = new Date(timestamp);
-    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-  };
 
   const pickImage = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -207,55 +199,25 @@ export default function ProfileScreen() {
 
         <ProfileAnalytics pins={pins} theme={theme} />
 
-        {sortedPins.length > 0 && (
-          <View style={[styles.pinsListCard, { backgroundColor: theme.cardBg }]}>
-            <Text style={[styles.statsTitle, { color: theme.text }]}>Experience History</Text>
-            {sortedPins.map((pin) => (
-              <TouchableOpacity
-                key={pin.id}
-                style={[styles.pinItem, { backgroundColor: theme.background, borderColor: theme.border }]}
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                }}
-              >
-                <View style={styles.pinItemLeft}>
-                  <Image source={{ uri: getPositionIcon(pin.position) }} style={styles.pinItemIcon} />
-                  <View style={styles.pinItemInfo}>
-                    <View style={styles.pinItemHeader}>
-                      <Text style={[styles.pinItemPosition, { color: theme.text }]} numberOfLines={1}>
-                        {getPositionLabel(pin.position)}
-                      </Text>
-                      <View style={styles.pinItemRating}>
-                        {'⭐'.repeat(pin.rating).split('').map((star, i) => (
-                          <Text key={i} style={styles.pinItemStar}>{star}</Text>
-                        ))}
-                      </View>
-                    </View>
-                    <View style={styles.pinItemMeta}>
-                      <Calendar color={theme.textSecondary} size={12} />
-                      <Text style={[styles.pinItemDate, { color: theme.textSecondary }]}>
-                        {formatDate(pin.timestamp)}
-                      </Text>
-                    </View>
-                    <Text style={[styles.pinItemLocation, { color: theme.textSecondary }]} numberOfLines={1}>
-                      {pin.locationName}
-                    </Text>
-                    {pin.description && (
-                      <Text style={[styles.pinItemDescription, { color: theme.text }]} numberOfLines={2}>
-                        {pin.description}
-                      </Text>
-                    )}
-                    {pin.isSinglePlayer && (
-                      <View style={[styles.singlePlayerBadge, { backgroundColor: theme.secondary }]}>
-                        <Text style={[styles.singlePlayerBadgeText, { color: theme.primary }]}>Single Player</Text>
-                      </View>
-                    )}
-                  </View>
-                </View>
-              </TouchableOpacity>
-            ))}
+        <TouchableOpacity
+          style={[styles.historyButton, { backgroundColor: theme.cardBg }]}
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            router.push('/history');
+          }}
+          testID="open-history"
+        >
+          <View style={[styles.historyIcon, { backgroundColor: theme.background }]}>
+            <History color={theme.primary} size={26} />
           </View>
-        )}
+          <View style={styles.historyText}>
+            <Text style={[styles.historyTitle, { color: theme.text }]}>Experience History</Text>
+            <Text style={[styles.historySubtitle, { color: theme.textSecondary }]}>
+              {pins.length} {pins.length === 1 ? 'pin' : 'pins'} · {myPosts.length} {myPosts.length === 1 ? 'post' : 'posts'}
+            </Text>
+          </View>
+          <ChevronRight color={theme.textSecondary} size={24} />
+        </TouchableOpacity>
 
         <TouchableOpacity
           style={[styles.mapButton, { backgroundColor: theme.primary }]}
@@ -453,10 +415,13 @@ const styles = StyleSheet.create({
     height: 32,
   },
 
-  pinsListCard: {
+  historyButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
     marginHorizontal: 16,
-    marginBottom: 32,
-    padding: 20,
+    marginBottom: 16,
+    padding: 18,
     borderRadius: 20,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
@@ -464,68 +429,23 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 3,
   },
-  pinItem: {
-    marginTop: 12,
-    padding: 12,
+  historyIcon: {
+    width: 56,
+    height: 56,
     borderRadius: 16,
-    borderWidth: 1,
-  },
-  pinItemLeft: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  pinItemIcon: {
-    width: 60,
-    height: 60,
-    borderRadius: 12,
-  },
-  pinItemInfo: {
-    flex: 1,
-    gap: 4,
-  },
-  pinItemHeader: {
-    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'center',
   },
-  pinItemPosition: {
-    fontSize: 16,
+  historyText: {
+    flex: 1,
+    gap: 3,
+  },
+  historyTitle: {
+    fontSize: 19,
     fontWeight: '800',
-    flex: 1,
   },
-  pinItemRating: {
-    flexDirection: 'row',
-  },
-  pinItemStar: {
-    fontSize: 14,
-  },
-  pinItemMeta: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  pinItemDate: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  pinItemLocation: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  pinItemDescription: {
-    fontSize: 13,
-    lineHeight: 18,
-    marginTop: 4,
-  },
-  singlePlayerBadge: {
-    alignSelf: 'flex-start',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
-    marginTop: 4,
-  },
-  singlePlayerBadgeText: {
-    fontSize: 11,
-    fontWeight: '700',
+  historySubtitle: {
+    fontSize: 15,
+    fontWeight: '500',
   },
 });

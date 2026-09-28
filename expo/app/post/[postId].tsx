@@ -7,13 +7,22 @@ import { Alert } from 'react-native';
 import { useApp } from '@/contexts/AppContext';
 import BackHeader from '@/components/BackHeader';
 import { useLocalSearchParams, router } from 'expo-router';
+import { useQuery } from '@tanstack/react-query';
+import { fetchPostsForUser, myPostsQueryKey } from '@/lib/supabase-data';
 
 export default function PostDetailScreen() {
   const { postId } = useLocalSearchParams();
   const { theme, posts, currentUser, likePost, addComment, reportContent } = useApp();
   const [commentText, setCommentText] = useState('');
 
-  const post = posts.find(p => p.id === postId);
+  // The feed only holds the latest 100 posts, so also look in the user's own
+  // posts (loaded by Experience History) to open older ones from there.
+  const myPostsQuery = useQuery({
+    queryKey: myPostsQueryKey(currentUser?.id),
+    queryFn: () => fetchPostsForUser(currentUser!.id),
+    enabled: !!currentUser,
+  });
+  const post = posts.find(p => p.id === postId) ?? myPostsQuery.data?.find(p => p.id === postId);
 
   if (!post) {
     return (

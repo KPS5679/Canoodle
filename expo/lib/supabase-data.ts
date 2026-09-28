@@ -188,6 +188,28 @@ export async function fetchAllPosts(): Promise<Post[]> {
   return (data as PostRow[] ?? []).map(rowToPost);
 }
 
+/** Fetch every post by one user, newest first (not capped like the feed,
+ * so the Experience History page can reach a user's oldest posts). */
+export async function fetchPostsForUser(userId: string): Promise<Post[]> {
+  const { data, error } = await supabase
+    .from('posts')
+    .select('*')
+    .eq('user_id', userId)
+    .order('timestamp', { ascending: false });
+
+  if (error) {
+    console.error('Supabase: Error fetching posts for user:', error.message);
+    throw error;
+  }
+  return (data as PostRow[] ?? []).map(rowToPost);
+}
+
+/** Query key for the signed-in user's own posts - shared with the Personal
+ * tab (for its count) and post/[postId] (to open posts older than the
+ * feed's 100-post window). Prefixed with 'posts' so every existing
+ * invalidateQueries({ queryKey: ['posts'] }) refreshes it too. */
+export const myPostsQueryKey = (userId: string | undefined) => ['posts', 'user', userId] as const;
+
 /** Create a new post. */
 export async function createPost(
   userId: string,
