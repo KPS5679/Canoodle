@@ -19,7 +19,8 @@
 // and supabase-migration-6-content-moderation.sql.
 //
 // Hand-patched again to add pins.duration from
-// supabase-migration-8-pin-duration.sql.
+// supabase-migration-8-pin-duration.sql, and delete_own_pin() from
+// supabase-migration-10-delete-own-pin.sql.
 
 export type Json =
   | string
@@ -563,6 +564,10 @@ export type Database = {
       }
       delete_own_account: {
         Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      delete_own_pin: {
+        Args: { p_pin_id: string }
         Returns: undefined
       }
       report_content: {

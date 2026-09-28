@@ -136,6 +136,17 @@ export async function createPin(
   return rowToPin({ ...row });
 }
 
+/** Delete one of the current user's pins and take it back out of their
+ * profile counters - see delete_own_pin() in
+ * supabase-migration-10-delete-own-pin.sql. */
+export async function deleteOwnPin(pinId: string): Promise<void> {
+  const { error } = await supabase.rpc('delete_own_pin', { p_pin_id: pinId });
+  if (error) {
+    console.error('Supabase: Error deleting pin:', error.message);
+    throw error;
+  }
+}
+
 /* ────────────────────────────────  POSTS  ─────────────────────────────── */
 
 interface PostRow {

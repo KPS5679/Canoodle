@@ -4,12 +4,13 @@ import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
 import * as Location from 'expo-location';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { MapPin, Star, X, Navigation, Clock, User, Users, Globe, Layers, BadgeCheck, Flag, Timer } from 'lucide-react-native';
+import { MapPin, Star, X, Navigation, Clock, User, Users, Globe, Layers, BadgeCheck, Flag, Timer, Tag, Trash2 } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
 import { semanticColors, chromeIconActive } from '@/constants/colors';
 import type { Pin, PinScope } from '@/types';
 import { getDurationLabel } from '@/constants/durations';
 import { useTabBarInset } from '@/hooks/useTabBarInset';
+import { usePinActions } from '@/hooks/usePinActions';
 
 const pinScopeConfig: Record<PinScope, { label: string; Icon: typeof User }> = {
   mine: { label: 'My Pins', Icon: User },
@@ -87,6 +88,7 @@ export default function MapScreen() {
   const slideAnim = useRef(new Animated.Value(300)).current;
   const pinStackListRef = useRef<FlatList<Pin>>(null);
   const tabBarInset = useTabBarInset();
+  const { isOwnPin, canTag, openTag, confirmDelete } = usePinActions();
 
   const requestLocation = React.useCallback(async () => {
     if (Platform.OS === 'web') return;
@@ -148,6 +150,18 @@ export default function MapScreen() {
     }).start(() => setSelectedGroup(null));
   };
 
+  // selectedGroup is a snapshot taken when the marker was tapped, so a pins
+  // refetch alone won't remove a reported or deleted pin from the open card -
+  // drop it here, and close the card if it was the last one.
+  const removeFromOpenCard = (pinId: string) => {
+    const remaining = (selectedGroup ?? []).filter((p) => p.id !== pinId);
+    if (remaining.length === 0) {
+      hidePinDetail();
+    } else {
+      setSelectedGroup(remaining);
+    }
+  };
+
   const REPORT_REASONS = ['Spam', 'Explicit/non-consensual content', 'Harassment', 'Fake or misleading', 'Other'] as const;
 
   const handleReportPin = (pinId: string) => {
@@ -163,15 +177,7 @@ export default function MapScreen() {
             Alert.alert('Report Failed', 'We couldn\'t submit your report. Check your connection and try again.');
             return;
           }
-          // selectedGroup is a snapshot taken when the marker was tapped, so
-          // the pins refetch alone won't remove the reported pin from the
-          // open card - drop it here, and close the card if it was the last.
-          const remaining = (selectedGroup ?? []).filter((p) => p.id !== pinId);
-          if (remaining.length === 0) {
-            hidePinDetail();
-          } else {
-            setSelectedGroup(remaining);
-          }
+          removeFromOpenCard(pinId);
           Alert.alert('Report Submitted', 'This pin is now hidden pending review. Thanks for letting us know.');
         },
       })),
@@ -482,6 +488,29 @@ export default function MapScreen() {
                       <Text style={[styles.pinDetailDescription, { color: theme.text }]}>
                         {pin.description}
                       </Text>
+
+                      {isOwnPin(pin) && (
+                        <View style={styles.ownerActions}>
+                          {canTag(pin) && (
+                            <TouchableOpacity
+                              style={[styles.ownerActionButton, { backgroundColor: theme.background }]}
+                              onPress={() => openTag(pin)}
+                              testID={`tag-pin-${pin.id}`}
+                            >
+                              <Tag color={theme.primary} size={16} />
+                              <Text style={[styles.ownerActionText, { color: theme.primary }]}>Tag Partner</Text>
+                            </TouchableOpacity>
+                          )}
+                          <TouchableOpacity
+                            style={[styles.ownerActionButton, { backgroundColor: theme.background }]}
+                            onPress={() => confirmDelete(pin, () => removeFromOpenCard(pin.id))}
+                            testID={`delete-pin-${pin.id}`}
+                          >
+                            <Trash2 color={theme.danger} size={16} />
+                            <Text style={[styles.ownerActionText, { color: theme.danger }]}>Delete</Text>
+                          </TouchableOpacity>
+                        </View>
+                      )}
                     </View>
                   </ScrollView>
                 </View>
@@ -746,6 +775,24 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
+  },
+  ownerActions: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 14,
+  },
+  ownerActionButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 11,
+    borderRadius: 14,
+  },
+  ownerActionText: {
+    fontSize: 14,
+    fontWeight: '700' as const,
   },
   reportPinButton: {
     flexDirection: 'row',

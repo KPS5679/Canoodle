@@ -4,12 +4,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { Calendar, Heart, MapPin, MessageCircle, MessageSquare, Timer } from 'lucide-react-native';
+import { BadgeCheck, Calendar, Heart, MapPin, MessageCircle, MessageSquare, Tag, Timer, Trash2 } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
 import BackHeader from '@/components/BackHeader';
 import { fetchPostsForUser, myPostsQueryKey } from '@/lib/supabase-data';
 import { findPosition } from '@/constants/positions';
 import { getDurationLabel } from '@/constants/durations';
+import { usePinActions } from '@/hooks/usePinActions';
 import type { Pin, Post } from '@/types';
 
 type HistoryKind = 'pins' | 'posts';
@@ -39,7 +40,8 @@ function getPositionLabel(position: string) {
  * Experience History row on the Personal tab.
  */
 export default function HistoryScreen() {
-  const { theme, currentUser, myPins, refetchPins } = useApp();
+  const { theme, currentUser, myPins, refetchPins, sentShagAuthenticationPinIds } = useApp();
+  const { canTag, openTag, confirmDelete } = usePinActions();
   const [kind, setKind] = useState<HistoryKind>('pins');
   const [pinFilter, setPinFilter] = useState<PinFilter>('all');
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -88,6 +90,7 @@ export default function HistoryScreen() {
 
   const renderPin = ({ item: pin }: { item: Pin }) => {
     const durationLabel = getDurationLabel(pin.duration);
+    const tagPending = !pin.isSinglePlayer && !pin.isAuthenticated && sentShagAuthenticationPinIds.has(pin.id);
     return (
       <View style={[styles.itemCard, { backgroundColor: theme.cardBg }]}>
         <View style={styles.pinRow}>
@@ -111,8 +114,20 @@ export default function HistoryScreen() {
                 {pin.description}
               </Text>
             ) : null}
-            {(pin.isSinglePlayer || durationLabel) && (
+            {(pin.isSinglePlayer || durationLabel || pin.isAuthenticated || tagPending) && (
               <View style={styles.badgeRow}>
+                {pin.isAuthenticated && (
+                  <View style={[styles.badge, { backgroundColor: theme.background }]}>
+                    <BadgeCheck color={theme.medalGold} size={11} />
+                    <Text style={[styles.badgeText, { color: theme.medalGold }]}>Authenticated</Text>
+                  </View>
+                )}
+                {tagPending && (
+                  <View style={[styles.badge, { backgroundColor: theme.background }]}>
+                    <Tag color={theme.textSecondary} size={11} />
+                    <Text style={[styles.badgeText, { color: theme.textSecondary }]}>Tag pending</Text>
+                  </View>
+                )}
                 {pin.isSinglePlayer && (
                   <View style={[styles.badge, { backgroundColor: theme.secondary }]}>
                     <Text style={[styles.badgeText, { color: theme.primary }]}>Single Player</Text>
@@ -127,6 +142,18 @@ export default function HistoryScreen() {
               </View>
             )}
           </View>
+        </View>
+        <View style={[styles.pinActions, { borderTopColor: theme.border }]}>
+          {canTag(pin) && (
+            <TouchableOpacity style={styles.pinAction} onPress={() => openTag(pin)} testID={`history-tag-${pin.id}`}>
+              <Tag color={theme.primary} size={15} />
+              <Text style={[styles.pinActionText, { color: theme.primary }]}>Tag Partner</Text>
+            </TouchableOpacity>
+          )}
+          <TouchableOpacity style={styles.pinAction} onPress={() => confirmDelete(pin)} testID={`history-delete-${pin.id}`}>
+            <Trash2 color={theme.danger} size={15} />
+            <Text style={[styles.pinActionText, { color: theme.danger }]}>Delete</Text>
+          </TouchableOpacity>
         </View>
       </View>
     );
@@ -364,6 +391,24 @@ const styles = StyleSheet.create({
   },
   badgeText: {
     fontSize: 11,
+    fontWeight: '700',
+  },
+  pinActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 20,
+    marginTop: 12,
+    paddingTop: 10,
+    borderTopWidth: 1,
+  },
+  pinAction: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingVertical: 2,
+  },
+  pinActionText: {
+    fontSize: 14,
     fontWeight: '700',
   },
   postContent: {

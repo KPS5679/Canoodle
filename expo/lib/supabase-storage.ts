@@ -91,3 +91,18 @@ export async function deleteOwnMedia(userId: string): Promise<void> {
     }
   }
 }
+
+/**
+ * Removes one previously uploaded image, given the public URL that
+ * uploadImageIfLocal() returned. Does nothing for anything else (a null,
+ * a local file, or a URL outside the media bucket).
+ */
+export async function deleteUploadedImage(url: string | null | undefined): Promise<void> {
+  if (!url) return;
+  const marker = `/object/public/${BUCKET}/`;
+  const index = url.indexOf(marker);
+  if (index === -1) return;
+  const path = decodeURIComponent(url.slice(index + marker.length).split('?')[0]);
+  const { error } = await supabase.storage.from(BUCKET).remove([path]);
+  if (error) throw error;
+}

@@ -4,7 +4,8 @@ import { useState, useMemo, useCallback } from 'react';
 import type { BlockedUser, User } from '@/types';
 import { pinkTheme } from '@/constants/colors';
 import { useNotifications } from '@/hooks/useNotifications';
-import { uploadImageIfLocal } from '@/lib/supabase-storage';
+import { uploadImageIfLocal, deleteUploadedImage } from '@/lib/supabase-storage';
+import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/contexts/AuthContext';
 import { blockUser as blockUserDb, unblockUser as unblockUserDb, reportUser as reportUserDb, fetchBlockedUsers } from '@/lib/supabase-users';
 import { reportContent as reportContentDb } from '@/lib/supabase-data';
@@ -29,6 +30,7 @@ import {
   fetchPinsForUsers,
   fetchAllPins,
   createPin as createPinDb,
+  deleteOwnPin,
   fetchAllPosts,
   createPost as createPostDb,
   togglePostLike as togglePostLikeDb,
@@ -56,7 +58,7 @@ import {
 } from '@/lib/supabase-data';
 
 export const [AppProvider, useApp] = createContextHook(() => {
-  const { user: authUser, updateProfile: updateAuthProfile, isAuthenticated } = useAuth();
+  const { user: authUser, updateProfile: updateAuthProfile, isAuthenticated, refetchUser } = useAuth();
   const queryClient = useQueryClient();
 
   // The app has a single visual theme now - there's no more app-wide
@@ -279,6 +281,36 @@ export const [AppProvider, useApp] = createContextHook(() => {
 
     return addPinMutation.mutateAsync(pin);
   }, [addPinMutation, authUser, updateAuthProfile]);
+
+  const deletePinMutation = useMutation({
+    mutationFn: async (pin: Pin) => {
+      await deleteOwnPin(pin.id);
+      // Best-effort photo cleanup. A Public user's auto-created feed post
+      // reuses the pin's uploaded photo, so keep it while a post uses it.
+      if (pin.image) {
+        try {
+          const { data: postsUsingImage } = await supabase.from('posts').select('id').eq('image', pin.image).limit(1);
+          if (!postsUsingImage || postsUsingImage.length === 0) {
+            await deleteUploadedImage(pin.image);
+          }
+        } catch (imageErr) {
+          console.error('Failed to delete pin photo:', imageErr);
+        }
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['pins'] });
+      queryClient.invalidateQueries({ queryKey: ['sentShagAuthenticationPinIds', currentUserId] });
+      // delete_own_pin() updated the profile counters server-side.
+      void refetchUser();
+    },
+    onError: (err) => console.error('Failed to delete pin:', err),
+  });
+
+  // Returns a Promise so callers can close the pin card / show an error.
+  const deletePin = useCallback(async (pin: Pin) => {
+    await deletePinMutation.mutateAsync(pin);
+  }, [deletePinMutation]);
 
   /* POSTS */
 
@@ -666,6 +698,7 @@ export const [AppProvider, useApp] = createContextHook(() => {
     groupConversations,
     expoPushToken,
     addPin,
+    deletePin,
     addPost,
     likePost,
     addComment,
@@ -715,6 +748,7 @@ export const [AppProvider, useApp] = createContextHook(() => {
     groupConversations,
     expoPushToken,
     addPin,
+    deletePin,
     addPost,
     likePost,
     addComment,
