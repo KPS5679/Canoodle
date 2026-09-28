@@ -4,10 +4,11 @@ import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
 import * as Location from 'expo-location';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { MapPin, Star, X, Navigation, Clock, User, Users, Globe, Layers, BadgeCheck, Flag } from 'lucide-react-native';
+import { MapPin, Star, X, Navigation, Clock, User, Users, Globe, Layers, BadgeCheck, Flag, Timer } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
 import { semanticColors, chromeIconActive } from '@/constants/colors';
 import type { Pin, PinScope } from '@/types';
+import { getDurationLabel } from '@/constants/durations';
 
 const pinScopeConfig: Record<PinScope, { label: string; Icon: typeof User }> = {
   mine: { label: 'My Pins', Icon: User },
@@ -431,6 +432,14 @@ export default function MapScreen() {
                             ))}
                           </View>
                         </View>
+                        {getDurationLabel(pin.duration) && (
+                          <View style={[styles.metaChip, { backgroundColor: theme.background }]}>
+                            <Timer color={theme.textSecondary} size={14} />
+                            <Text style={[styles.metaChipText, { color: theme.text }]}>
+                              {getDurationLabel(pin.duration)}
+                            </Text>
+                          </View>
+                        )}
                         {pin.isSinglePlayer && (
                           <View style={[styles.metaChip, { backgroundColor: theme.background }]}>
                             <User color={semanticColors.pinSinglePlayer} size={14} />

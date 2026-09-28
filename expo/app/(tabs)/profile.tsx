@@ -9,6 +9,7 @@ import GlowIsland from '@/components/GlowIsland';
 import { chromeIconActive, semanticColors } from '@/constants/colors';
 import { useAuth } from '@/contexts/AuthContext';
 import { router } from 'expo-router';
+import { DURATIONS } from '@/constants/durations';
 
 const otherPositionIcon = Image.resolveAssetSource(require('@/assets/images/other-category-icon.png')).uri;
 
@@ -21,7 +22,8 @@ const positions = [
 ];
 
 export default function ProfileScreen() {
-  const { theme, currentUser, updateProfile, pins, refetchPins } = useApp();
+  // myPins, not pins: pins follows the map's Mine/Friends/Global filter.
+  const { theme, currentUser, updateProfile, myPins: pins, refetchPins } = useApp();
   const { refetchUser } = useAuth();
   const [isEditing, setIsEditing] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -71,6 +73,17 @@ export default function ProfileScreen() {
     if (totalPositionCount === 0) return 0;
     return Math.round((count / totalPositionCount) * 100);
   };
+
+  // Duration is optional, so these only count pins that have one.
+  const durationCounts: Record<string, number> = {};
+  pins.forEach((pin) => {
+    if (pin.duration) durationCounts[pin.duration] = (durationCounts[pin.duration] || 0) + 1;
+  });
+  const totalDurationCount = DURATIONS.reduce((sum, d) => sum + (durationCounts[d.id] || 0), 0);
+  const mostCommonDuration = DURATIONS.reduce<(typeof DURATIONS)[number] | null>(
+    (best, d) => ((durationCounts[d.id] || 0) > (best ? durationCounts[best.id] || 0 : 0) ? d : best),
+    null,
+  );
 
   const getPositionIcon = (positionName: string) => {
     if (!positionName) return positions[4].icon;
@@ -274,6 +287,35 @@ export default function ProfileScreen() {
                     <Text style={[styles.positionStatLabel, { color: theme.text }]}>{position.label}</Text>
                     <Text style={[styles.positionStatCount, { color: theme.primary }]}>{count}</Text>
                     <Text style={[styles.positionStatPercentage, { color: theme.textSecondary }]}>{percentage}%</Text>
+                  </View>
+                );
+              })}
+            </View>
+          </View>
+        )}
+
+        {totalDurationCount > 0 && (
+          <View style={[styles.positionAnalyticsCard, { backgroundColor: theme.cardBg }]}>
+            <Text style={[styles.durationTitle, { color: theme.text }]}>Duration Analytics</Text>
+            <Text style={[styles.durationSummary, { color: theme.textSecondary }]}>
+              {mostCommonDuration ? `Usually ${mostCommonDuration.label}` : ''}
+              {` · ${totalDurationCount} of ${pins.length} ${pins.length === 1 ? 'pin' : 'pins'} timed`}
+            </Text>
+            <View style={styles.durationRows}>
+              {DURATIONS.map((duration) => {
+                const count = durationCounts[duration.id] || 0;
+                const percentage = Math.round((count / totalDurationCount) * 100);
+                return (
+                  <View key={duration.id} style={styles.ratingRow}>
+                    <Text style={[styles.durationLabel, { color: theme.textSecondary }]}>{duration.label}</Text>
+                    <View style={[styles.ratingBar, { backgroundColor: theme.border }]}>
+                      <View
+                        style={[styles.ratingBarFill, { backgroundColor: theme.primary, width: `${percentage}%` }]}
+                      />
+                    </View>
+                    <Text style={[styles.ratingPercentage, { color: theme.textSecondary }]}>
+                      {percentage}%
+                    </Text>
                   </View>
                 );
               })}
@@ -533,6 +575,24 @@ const styles = StyleSheet.create({
   ratingBarFill: {
     height: '100%',
     borderRadius: 4,
+  },
+  durationTitle: {
+    fontSize: 20,
+    fontWeight: '800',
+    marginBottom: 4,
+  },
+  durationSummary: {
+    fontSize: 13,
+    fontWeight: '600',
+    marginBottom: 16,
+  },
+  durationRows: {
+    gap: 10,
+  },
+  durationLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    width: 72,
   },
   ratingPercentage: {
     fontSize: 13,

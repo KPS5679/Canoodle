@@ -17,6 +17,9 @@
 // reports.content_type / reports.content_id, and the delete_own_account()
 // and report_content() functions from supabase-migration-5-account-deletion.sql
 // and supabase-migration-6-content-moderation.sql.
+//
+// Hand-patched again to add pins.duration from
+// supabase-migration-8-pin-duration.sql.
 
 export type Json =
   | string
@@ -249,6 +252,7 @@ export type Database = {
           location_name: string
           longitude: number
           position: string
+          duration: string | null
           rating: number
           timestamp: number
           user_id: string
@@ -267,6 +271,7 @@ export type Database = {
           location_name?: string
           longitude: number
           position?: string
+          duration?: string | null
           rating?: number
           timestamp: number
           user_id: string
@@ -285,6 +290,7 @@ export type Database = {
           location_name?: string
           longitude?: number
           position?: string
+          duration?: string | null
           rating?: number
           timestamp?: number
           user_id?: string

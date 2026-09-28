@@ -651,6 +651,9 @@ export const [AppProvider, useApp] = createContextHook(() => {
     currentUser: authUser,
     isAuthenticated,
     pins,
+    // Always just the current user's pins, whatever the map filter is set
+    // to - for the profile screen's own stats and history.
+    myPins,
     pinScope,
     cyclePinScope,
     friends,
@@ -699,6 +702,7 @@ export const [AppProvider, useApp] = createContextHook(() => {
     authUser,
     isAuthenticated,
     pins,
+    myPins,
     pinScope,
     cyclePinScope,
     friends,

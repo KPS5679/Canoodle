@@ -15,6 +15,7 @@ interface PinRow {
   timestamp: number;
   is_single_player: boolean;
   position: string;
+  duration: string | null;
   image: string | null;
   is_authenticated: boolean;
   authenticated_by: string | null;
@@ -37,6 +38,7 @@ function rowToPin(row: PinRow): Pin {
     timestamp: row.timestamp ?? Date.now(),
     isSinglePlayer: row.is_single_player ?? false,
     position: row.position ?? 'other',
+    duration: row.duration ?? null,
     image: row.image ?? null,
     isAuthenticated: row.is_authenticated ?? false,
     authenticatedBy: row.authenticated_by ?? null,
@@ -114,6 +116,7 @@ export async function createPin(
     timestamp,
     is_single_player: pin.isSinglePlayer,
     position: pin.position,
+    duration: pin.duration,
     image: pin.image ?? null,
     // A brand-new pin is never pre-authenticated - these three columns
     // default the same way in the database, spelled out here so the local

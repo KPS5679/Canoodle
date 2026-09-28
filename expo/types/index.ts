@@ -9,6 +9,8 @@ export interface Pin {
   timestamp: number;
   isSinglePlayer: boolean;
   position: string;
+  /** A range id from constants/durations.ts, or null if not given. */
+  duration: string | null;
   image: string | null;
   /**
    * "Authenticated" means the person tagged in this pin (see

@@ -7,6 +7,7 @@ import * as Haptics from 'expo-haptics';
 import { Star, X, Camera, ImagePlus, Trash2, Users, User, Search, Tag } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
 import { searchUsers } from '@/lib/supabase-users';
+import { DURATIONS, type DurationId } from '@/constants/durations';
 
 interface TagCandidate {
   id: string;
@@ -45,6 +46,7 @@ export default function AddPinModal() {
   const [locationStatus, setLocationStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [selectedPosition, setSelectedPosition] = useState<string>('');
   const [customPosition, setCustomPosition] = useState('');
+  const [selectedDuration, setSelectedDuration] = useState<DurationId | null>(null);
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
 
   // Optional "tag a partner to authenticate this shag" - Standard pins only
@@ -251,6 +253,7 @@ export default function AddPinModal() {
         locationName,
         isSinglePlayer: isSinglePlayerEntry,
         position: selectedPosition === 'other' ? customPosition : selectedPosition,
+        duration: selectedDuration,
         image: selectedImage,
       });
 
@@ -383,6 +386,35 @@ export default function AddPinModal() {
                   onChangeText={setCustomPosition}
                 />
               )}
+            </View>
+
+            <View style={styles.section}>
+              <Text style={[styles.label, { color: theme.text }]}>Duration (optional)</Text>
+              <View style={styles.durationGrid}>
+                {DURATIONS.map((duration) => {
+                  const isSelected = selectedDuration === duration.id;
+                  return (
+                    <TouchableOpacity
+                      key={duration.id}
+                      style={[
+                        styles.durationChip,
+                        { backgroundColor: theme.background, borderColor: theme.border },
+                        isSelected && { backgroundColor: theme.primary, borderColor: theme.primary },
+                      ]}
+                      onPress={() => {
+                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                        // Tapping the selected range again clears it, since it's optional.
+                        setSelectedDuration(isSelected ? null : duration.id);
+                      }}
+                      testID={`duration-${duration.id}`}
+                    >
+                      <Text style={[styles.durationChipText, { color: isSelected ? '#FFFFFF' : theme.text }]}>
+                        {duration.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
             </View>
 
             <View style={styles.section}>
@@ -676,6 +708,23 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     marginTop: 4,
     textAlign: 'center',
+  },
+  durationGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+    justifyContent: 'space-between',
+  },
+  durationChip: {
+    width: '31%',
+    paddingVertical: 12,
+    borderRadius: 14,
+    borderWidth: 2,
+    alignItems: 'center',
+  },
+  durationChipText: {
+    fontSize: 13,
+    fontWeight: '700',
   },
   mediaButtons: {
     flexDirection: 'row',
