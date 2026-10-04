@@ -15,6 +15,7 @@ import { getDurationLabel } from '@/constants/durations';
 import { findPosition } from '@/constants/positions';
 import { useTabBarInset } from '@/hooks/useTabBarInset';
 import { usePinActions } from '@/hooks/usePinActions';
+import { rateLimitMessage } from '@/lib/errors';
 
 const pinScopeConfig: Record<PinScope, { label: string; Icon: typeof User }> = {
   mine: { label: 'My Pins', Icon: User },
@@ -169,8 +170,8 @@ export default function MapScreen() {
         onPress: async () => {
           try {
             await reportContent('pin', pinId, reason);
-          } catch {
-            Alert.alert('Report Failed', 'We couldn\'t submit your report. Check your connection and try again.');
+          } catch (err) {
+            Alert.alert('Report Failed', rateLimitMessage(err) ?? 'We couldn\'t submit your report. Check your connection and try again.');
             return;
           }
           removeFromOpenCard(pinId);

@@ -7,6 +7,7 @@ import { useNotifications } from '@/hooks/useNotifications';
 import { uploadImageIfLocal, deleteUploadedImage } from '@/lib/supabase-storage';
 import { supabase } from '@/lib/supabase';
 import { isNetworkError } from '@/lib/network';
+import { alertIfRateLimited } from '@/lib/errors';
 import { useAuth } from '@/contexts/AuthContext';
 import { blockUser as blockUserDb, unblockUser as unblockUserDb, reportUser as reportUserDb, fetchBlockedUsers } from '@/lib/supabase-users';
 import { reportContent as reportContentDb } from '@/lib/supabase-data';
@@ -334,7 +335,10 @@ export const [AppProvider, useApp] = createContextHook(() => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['posts'] });
     },
-    onError: (err) => console.error('Failed to create post:', err),
+    onError: (err) => {
+      console.error('Failed to create post:', err);
+      alertIfRateLimited(err);
+    },
   });
 
   const addPost = useCallback((content: string, image: string | null) => {
@@ -348,7 +352,10 @@ export const [AppProvider, useApp] = createContextHook(() => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['posts'] });
     },
-    onError: (err) => console.error('Failed to toggle like:', err),
+    onError: (err) => {
+      console.error('Failed to toggle like:', err);
+      alertIfRateLimited(err);
+    },
   });
 
   const likePost = useCallback((postId: string) => {
@@ -368,7 +375,10 @@ export const [AppProvider, useApp] = createContextHook(() => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['posts'] });
     },
-    onError: (err) => console.error('Failed to add comment:', err),
+    onError: (err) => {
+      console.error('Failed to add comment:', err);
+      alertIfRateLimited(err);
+    },
   });
 
   const addComment = useCallback((postId: string, content: string) => {
@@ -421,7 +431,10 @@ export const [AppProvider, useApp] = createContextHook(() => {
       queryClient.invalidateQueries({ queryKey: ['friendRequests', currentUserId] });
       queryClient.invalidateQueries({ queryKey: ['sentFriendRequests', currentUserId] });
     },
-    onError: (err) => console.error('Failed to send friend request:', err),
+    onError: (err) => {
+      console.error('Failed to send friend request:', err);
+      alertIfRateLimited(err);
+    },
   });
 
   const sendFriendRequest = useCallback((toUserId: string, _toUsername: string) => {
@@ -579,7 +592,10 @@ export const [AppProvider, useApp] = createContextHook(() => {
     mutationFn: async ({ userId, reason, details }: { userId: string; reason: string; details?: string }) => {
       await reportUserDb(userId, reason, details ?? '');
     },
-    onError: (err) => console.error('Failed to report user:', err),
+    onError: (err) => {
+      console.error('Failed to report user:', err);
+      alertIfRateLimited(err);
+    },
   });
 
   const reportUser = useCallback((userId: string, reason: string, details?: string) => {
@@ -614,7 +630,10 @@ export const [AppProvider, useApp] = createContextHook(() => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['messages', currentUserId] });
     },
-    onError: (err) => console.error('Failed to send message:', err),
+    onError: (err) => {
+      console.error('Failed to send message:', err);
+      alertIfRateLimited(err);
+    },
   });
 
   const sendMessage = useCallback((toUserId: string, content: string) => {
@@ -656,7 +675,10 @@ export const [AppProvider, useApp] = createContextHook(() => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['groupConversations', currentUserId] });
     },
-    onError: (err) => console.error('Failed to create group chat:', err),
+    onError: (err) => {
+      console.error('Failed to create group chat:', err);
+      alertIfRateLimited(err);
+    },
   });
 
   const createGroupChat = useCallback((friendIds: string[]): Promise<string> => {

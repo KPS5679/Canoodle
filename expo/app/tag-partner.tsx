@@ -8,6 +8,7 @@ import { useApp } from '@/contexts/AppContext';
 import Avatar from '@/components/Avatar';
 import BackHeader from '@/components/BackHeader';
 import { searchUsers } from '@/lib/supabase-users';
+import { rateLimitMessage } from '@/lib/errors';
 
 interface TagCandidate {
   id: string;
@@ -81,7 +82,7 @@ export default function TagPartnerScreen() {
     } catch (err) {
       console.error('Failed to send tag:', err);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      Alert.alert('Couldn\'t send tag', 'This pin may already have a tag waiting, or you can\'t tag this person. Please try again.');
+      Alert.alert('Couldn\'t send tag', rateLimitMessage(err) ?? 'This pin may already have a tag waiting, or you can\'t tag this person. Please try again.');
     } finally {
       setIsSending(false);
     }

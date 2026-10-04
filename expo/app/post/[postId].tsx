@@ -13,6 +13,7 @@ import PostCard from '@/components/PostCard';
 import Avatar from '@/components/Avatar';
 import { type, radius, elevation } from '@/constants/design';
 import { formatRelativeTime } from '@/lib/format';
+import { rateLimitMessage } from '@/lib/errors';
 
 export default function PostDetailScreen() {
   const { postId } = useLocalSearchParams();
@@ -48,8 +49,8 @@ export default function PostDetailScreen() {
         onPress: async () => {
           try {
             await reportContent('post', post.id, reason);
-          } catch {
-            Alert.alert('Report Failed', 'We couldn\'t submit your report. Check your connection and try again.');
+          } catch (err) {
+            Alert.alert('Report Failed', rateLimitMessage(err) ?? 'We couldn\'t submit your report. Check your connection and try again.');
             return;
           }
           // The post is hidden now, so this screen would fall through to

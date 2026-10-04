@@ -13,6 +13,7 @@ import { MULTIPLAYER_POSITIONS, SINGLE_PLAYER_POSITIONS } from '@/constants/posi
 import SegmentedControl from '@/components/SegmentedControl';
 import PressableScale from '@/components/motion/PressableScale';
 import PopOnSelect from '@/components/motion/PopOnSelect';
+import { rateLimitMessage } from '@/lib/errors';
 import { type, radius, elevation } from '@/constants/design';
 
 interface TagCandidate {
@@ -273,7 +274,7 @@ export default function AddPinModal() {
     } catch (err) {
       console.error('Failed to create pin:', err);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      Alert.alert('Something went wrong', 'Could not drop the pin. Please try again.');
+      Alert.alert('Couldn\'t drop pin', rateLimitMessage(err) ?? 'Could not drop the pin. Please try again.');
       setIsSubmitting(false);
     }
   };

@@ -7,6 +7,7 @@ import * as Haptics from 'expo-haptics';
 import { ChevronLeft, ArrowUp, Users } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
 import { formatChatTimestamp } from '@/lib/format';
+import { alertIfRateLimited } from '@/lib/errors';
 import { fetchGroupMessages, sendGroupMessageDb, markGroupConversationAsReadDb } from '@/lib/supabase-data';
 
 export default function GroupChatScreen() {
@@ -36,7 +37,10 @@ export default function GroupChatScreen() {
       queryClient.invalidateQueries({ queryKey: ['groupMessages', conversationId] });
       queryClient.invalidateQueries({ queryKey: ['groupConversations', currentUser?.id] });
     },
-    onError: (err) => console.error('Failed to send group message:', err),
+    onError: (err) => {
+      console.error('Failed to send group message:', err);
+      alertIfRateLimited(err);
+    },
   });
 
   useEffect(() => {
