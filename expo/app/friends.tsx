@@ -3,8 +3,11 @@ import { View, StyleSheet, Text, TextInput, TouchableOpacity, ScrollView, Image,
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { Search, UserPlus, Check, X, Trash2, UserCheck, Tag } from 'lucide-react-native';
+import { Search, UserPlus, Check, X, UserMinus, UserCheck, Tag } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
+import Avatar from '@/components/Avatar';
+import SegmentedControl from '@/components/SegmentedControl';
+import { elevation } from '@/constants/design';
 import BackHeader from '@/components/BackHeader';
 import { searchUsers } from '@/lib/supabase-users';
 
@@ -136,8 +139,8 @@ export default function FriendsScreen() {
         title="Friends"
       />
 
-      <View style={[styles.searchContainer, { backgroundColor: theme.cardBg }]}>
-        <View style={[styles.searchBox, { backgroundColor: theme.background, borderColor: theme.border }]}>
+      <View style={styles.searchContainer}>
+        <View style={[styles.searchBox, { backgroundColor: theme.cardBg }]}>
           <Search color={theme.textSecondary} size={20} />
           <TextInput
             style={[styles.searchInput, { color: theme.text }]}
@@ -181,15 +184,7 @@ export default function FriendsScreen() {
                       activeOpacity={0.7}
                     >
                       <View style={styles.searchResultLeft}>
-                        <View style={[styles.avatar, { backgroundColor: theme.secondary }]}>
-                          {user.profileImage ? (
-                            <Image source={{ uri: user.profileImage }} style={styles.avatarImage} />
-                          ) : (
-                            <Text style={[styles.avatarText, { color: theme.primary }]}>
-                              {user.username[0].toUpperCase()}
-                            </Text>
-                          )}
-                        </View>
+                        <Avatar uri={user.profileImage} name={user.username} size={44} />
                         <View style={styles.searchResultInfo}>
                           <Text style={[styles.username, { color: theme.text }]}>{user.username}</Text>
                           {user.bio ? (
@@ -230,41 +225,20 @@ export default function FriendsScreen() {
         )}
       </View>
 
-      <View style={styles.tabs}>
-        <TouchableOpacity
-          style={[styles.tab, activeTab === 'friends' && { borderBottomColor: theme.primary, borderBottomWidth: 3 }]}
-          onPress={() => {
-            void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            setActiveTab('friends');
-          }}
-        >
-          <Text style={[styles.tabText, { color: activeTab === 'friends' ? theme.primary : theme.textSecondary }]}>
-            Friends ({friends.length})
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.tab, activeTab === 'requests' && { borderBottomColor: theme.primary, borderBottomWidth: 3 }]}
-          onPress={() => {
-            void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            setActiveTab('requests');
-          }}
-        >
-          <Text style={[styles.tabText, { color: activeTab === 'requests' ? theme.primary : theme.textSecondary }]}>
-            Requests ({pendingRequests.length})
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.tab, activeTab === 'shagTags' && { borderBottomColor: theme.primary, borderBottomWidth: 3 }]}
-          onPress={() => {
-            void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            setActiveTab('shagTags');
-          }}
-        >
-          <Text style={[styles.tabText, { color: activeTab === 'shagTags' ? theme.primary : theme.textSecondary }]}>
-            Shag Tags ({pendingShagAuthentications.length})
-          </Text>
-        </TouchableOpacity>
-      </View>
+      <SegmentedControl
+        style={styles.tabs}
+        size="compact"
+        segments={[
+          { value: 'friends', label: `Friends · ${friends.length}` },
+          { value: 'requests', label: `Requests · ${pendingRequests.length}` },
+          { value: 'shagTags', label: `Tags · ${pendingShagAuthentications.length}` },
+        ]}
+        value={activeTab}
+        onChange={(tab) => {
+          void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          setActiveTab(tab);
+        }}
+      />
 
       <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
         {activeTab === 'friends' ? (
@@ -281,22 +255,14 @@ export default function FriendsScreen() {
                   style={styles.listLeft}
                   onPress={() => router.push(`/user/${friend.id}` as any)}
                 >
-                  <View style={[styles.listAvatar, { backgroundColor: theme.secondary }]}>
-                    {friend.profileImage ? (
-                      <Image source={{ uri: friend.profileImage }} style={styles.listAvatarImage} />
-                    ) : (
-                      <Text style={[styles.listAvatarText, { color: theme.primary }]}>
-                        {friend.username[0].toUpperCase()}
-                      </Text>
-                    )}
-                  </View>
+                  <Avatar uri={friend.profileImage} name={friend.username} size={48} />
                   <Text style={[styles.listUsername, { color: theme.text }]}>{friend.username}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={[styles.removeButton, { backgroundColor: theme.background }]}
                   onPress={() => handleRemove(friend.id, friend.username)}
                 >
-                  <Trash2 color={theme.textSecondary} size={18} />
+                  <UserMinus color={theme.textSecondary} size={18} />
                 </TouchableOpacity>
               </View>
             ))
@@ -312,15 +278,7 @@ export default function FriendsScreen() {
             pendingRequests.map(request => (
               <View key={request.id} style={[styles.requestItem, { backgroundColor: theme.cardBg }]}>
                 <View style={styles.requestLeft}>
-                  <View style={[styles.listAvatar, { backgroundColor: theme.secondary }]}>
-                    {request.fromProfileImage ? (
-                      <Image source={{ uri: request.fromProfileImage }} style={styles.listAvatarImage} />
-                    ) : (
-                      <Text style={[styles.listAvatarText, { color: theme.primary }]}>
-                        {request.fromUsername[0].toUpperCase()}
-                      </Text>
-                    )}
-                  </View>
+                  <Avatar uri={request.fromProfileImage} name={request.fromUsername} size={48} />
                   <Text style={[styles.listUsername, { color: theme.text }]}>{request.fromUsername}</Text>
                 </View>
                 <View style={styles.requestActions}>
@@ -352,15 +310,7 @@ export default function FriendsScreen() {
             pendingShagAuthentications.map(request => (
               <View key={request.id} style={[styles.requestItem, styles.shagTagItem, { backgroundColor: theme.cardBg }]}>
                 <View style={styles.requestLeft}>
-                  <View style={[styles.listAvatar, { backgroundColor: theme.secondary }]}>
-                    {request.fromProfileImage ? (
-                      <Image source={{ uri: request.fromProfileImage }} style={styles.listAvatarImage} />
-                    ) : (
-                      <Text style={[styles.listAvatarText, { color: theme.primary }]}>
-                        {request.fromUsername[0].toUpperCase()}
-                      </Text>
-                    )}
-                  </View>
+                  <Avatar uri={request.fromProfileImage} name={request.fromUsername} size={48} />
                   <View style={styles.shagTagInfo}>
                     <Text style={[styles.listUsername, { color: theme.text }]}>
                       {request.fromUsername} tagged you
@@ -398,16 +348,18 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   searchContainer: {
-    padding: 16,
+    paddingHorizontal: 16,
+    paddingTop: 6,
+    paddingBottom: 12,
   },
   searchBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 16,
+    gap: 10,
+    paddingHorizontal: 14,
     paddingVertical: 12,
-    borderRadius: 16,
-    borderWidth: 1,
+    borderRadius: 14,
+    ...elevation.card,
   },
   searchInput: {
     flex: 1,
@@ -494,17 +446,8 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   tabs: {
-    flexDirection: 'row',
-    paddingHorizontal: 16,
-  },
-  tab: {
-    flex: 1,
-    paddingVertical: 16,
-    alignItems: 'center',
-  },
-  tabText: {
-    fontSize: 15,
-    fontWeight: '700' as const,
+    marginHorizontal: 16,
+    marginBottom: 8,
   },
   content: {
     flex: 1,

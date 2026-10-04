@@ -6,6 +6,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
 import { Star, X, Camera, ImagePlus, Trash2, Users, User, Search, Tag, MapPin } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
+import Avatar from '@/components/Avatar';
 import { searchUsers } from '@/lib/supabase-users';
 import { DURATIONS, type DurationId } from '@/constants/durations';
 import { MULTIPLAYER_POSITIONS, SINGLE_PLAYER_POSITIONS } from '@/constants/positions';
@@ -469,15 +470,7 @@ export default function AddPinModal() {
                 <Text style={[styles.label, { color: theme.text }]}>Authenticate (optional)</Text>
                 {taggedUser ? (
                   <View style={[styles.taggedUserRow, { backgroundColor: theme.surfaceMuted, borderColor: 'transparent' }]}>
-                    <View style={[styles.tagAvatar, { backgroundColor: theme.secondary }]}>
-                      {taggedUser.profileImage ? (
-                        <Image source={{ uri: taggedUser.profileImage }} style={styles.tagAvatarImage} />
-                      ) : (
-                        <Text style={[styles.tagAvatarText, { color: theme.primary }]}>
-                          {taggedUser.username[0]?.toUpperCase() ?? '?'}
-                        </Text>
-                      )}
-                    </View>
+                    <Avatar uri={taggedUser.profileImage} name={taggedUser.username} size={36} />
                     <Text style={[styles.taggedUserName, { color: theme.text }]}>
                       Tagged {taggedUser.username}
                     </Text>
@@ -516,15 +509,7 @@ export default function AddPinModal() {
                               style={styles.tagResultRow}
                               onPress={() => handleSelectTagCandidate(user)}
                             >
-                              <View style={[styles.tagAvatar, { backgroundColor: theme.secondary }]}>
-                                {user.profileImage ? (
-                                  <Image source={{ uri: user.profileImage }} style={styles.tagAvatarImage} />
-                                ) : (
-                                  <Text style={[styles.tagAvatarText, { color: theme.primary }]}>
-                                    {user.username[0]?.toUpperCase() ?? '?'}
-                                  </Text>
-                                )}
-                              </View>
+                              <Avatar uri={user.profileImage} name={user.username} size={36} />
                               <Text style={[styles.tagResultName, { color: theme.text }]}>{user.username}</Text>
                             </TouchableOpacity>
                           ))}

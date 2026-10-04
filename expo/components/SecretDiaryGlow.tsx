@@ -21,9 +21,9 @@ import { LinearGradient } from 'expo-linear-gradient';
  */
 
 const GLOW_SIZE = 56;
-const GLOW_COLOR_STRONG = 'rgba(255, 45, 120, 0.75)';
-const GLOW_COLOR_MID = 'rgba(255, 45, 120, 0.25)';
-const GLOW_COLOR_SOFT = 'rgba(255, 45, 120, 0)';
+const GLOW_COLOR_STRONG = 'rgba(224, 53, 110, 0.7)';
+const GLOW_COLOR_MID = 'rgba(224, 53, 110, 0.22)';
+const GLOW_COLOR_SOFT = 'rgba(224, 53, 110, 0)';
 const PULSE_DURATION_MS = 1800;
 
 export default function SecretDiaryGlow() {

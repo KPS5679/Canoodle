@@ -4,8 +4,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
-import { ArrowLeft, Plus, Send, Users } from 'lucide-react-native';
+import { ChevronLeft, ArrowUp, Users } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
+import { formatChatTimestamp } from '@/lib/format';
 import { fetchGroupMessages, sendGroupMessageDb, markGroupConversationAsReadDb } from '@/lib/supabase-data';
 
 export default function GroupChatScreen() {
@@ -55,13 +56,6 @@ export default function GroupChatScreen() {
     }, 100);
   };
 
-  const formatTime = (timestamp: number) => {
-    const date = new Date(timestamp);
-    const hours = date.getHours();
-    const minutes = date.getMinutes();
-    return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}`;
-  };
-
   const others = (conversation?.participants ?? []).filter(p => p.id !== currentUser?.id);
   const title = conversation?.name && conversation.name.trim().length > 0
     ? conversation.name
@@ -81,9 +75,14 @@ export default function GroupChatScreen() {
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top', 'bottom']}>
-      <View style={[styles.header, { backgroundColor: theme.cardBg, borderBottomColor: theme.border }]}>
-        <TouchableOpacity onPress={() => router.back()} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
-          <ArrowLeft color={theme.primary} size={24} />
+      <View style={[styles.header, { backgroundColor: theme.background, borderBottomColor: theme.hairline }]}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          style={[styles.backButton, { backgroundColor: theme.cardBg }]}
+          accessibilityRole="button"
+          accessibilityLabel="Back"
+        >
+          <ChevronLeft color={theme.text} size={22} strokeWidth={2.4} style={{ marginLeft: -2 }} />
         </TouchableOpacity>
         <View style={styles.headerCenter}>
           <View style={[styles.headerAvatar, { backgroundColor: theme.secondary }]}>
@@ -96,7 +95,7 @@ export default function GroupChatScreen() {
             </Text>
           </View>
         </View>
-        <View style={{ width: 24 }} />
+        <View style={{ width: 40 }} />
       </View>
 
       <KeyboardAvoidingView
@@ -126,8 +125,8 @@ export default function GroupChatScreen() {
               return (
                 <View key={msg.id}>
                   {showTimestamp && (
-                    <Text style={[styles.timestampText, { color: theme.textSecondary }]}>
-                      {formatTime(msg.timestamp)}
+                    <Text style={[styles.timestampText, { color: theme.textTertiary }]}>
+                      {formatChatTimestamp(msg.timestamp)}
                     </Text>
                   )}
                   <View style={[styles.messageRow, isFromMe && styles.messageRowMe]}>
@@ -136,7 +135,7 @@ export default function GroupChatScreen() {
                         styles.messageBubble,
                         isFromMe
                           ? { backgroundColor: theme.primary }
-                          : { backgroundColor: theme.cardBg },
+                          : [styles.bubbleTheirs, { backgroundColor: theme.cardBg }],
                       ]}
                     >
                       {!isFromMe && (
@@ -160,21 +159,11 @@ export default function GroupChatScreen() {
           )}
         </ScrollView>
 
-        <View style={[styles.inputContainer, { backgroundColor: theme.cardBg, borderTopColor: theme.border }]}>
-          <TouchableOpacity
-            style={[styles.plusButton, { backgroundColor: theme.primary }]}
-            onPress={() => {
-              if (Platform.OS !== 'web') {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              }
-            }}
-          >
-            <Plus color="#FFFFFF" size={20} />
-          </TouchableOpacity>
+        <View style={[styles.inputContainer, { backgroundColor: theme.cardBg, borderTopColor: theme.hairline }]}>
           <TextInput
-            style={[styles.input, { color: theme.text, backgroundColor: theme.background, borderColor: theme.border }]}
-            placeholder="Type a message..."
-            placeholderTextColor={theme.textSecondary}
+            style={[styles.input, { color: theme.text, backgroundColor: theme.surfaceMuted }]}
+            placeholder="Message…"
+            placeholderTextColor={theme.textTertiary}
             value={messageText}
             onChangeText={setMessageText}
             multiline
@@ -182,11 +171,13 @@ export default function GroupChatScreen() {
             keyboardAppearance="light"
           />
           <TouchableOpacity
-            style={[styles.sendButton, { backgroundColor: theme.primary }]}
+            style={[styles.sendButton, { backgroundColor: messageText.trim() ? theme.primary : theme.border }]}
             onPress={handleSend}
             disabled={!messageText.trim()}
+            accessibilityRole="button"
+            accessibilityLabel="Send"
           >
-            <Send color="#FFFFFF" size={18} />
+            <ArrowUp color="#FFFFFF" size={18} strokeWidth={2.6} />
           </TouchableOpacity>
         </View>
       </KeyboardAvoidingView>
@@ -207,9 +198,28 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  backButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#171215',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.05,
+    shadowRadius: 14,
+    elevation: 2,
+  },
+  bubbleTheirs: {
+    shadowColor: '#171215',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    elevation: 1,
   },
   headerCenter: {
     flexDirection: 'row',
@@ -261,16 +271,16 @@ const styles = StyleSheet.create({
   },
   messageRow: {
     flexDirection: 'row',
-    marginBottom: 8,
+    marginBottom: 4,
     justifyContent: 'flex-start',
   },
   messageRowMe: {
     justifyContent: 'flex-end',
   },
   messageBubble: {
-    maxWidth: '75%',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+    maxWidth: '78%',
+    paddingHorizontal: 14,
+    paddingVertical: 9,
     borderRadius: 20,
   },
   senderName: {
@@ -279,8 +289,9 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   messageText: {
-    fontSize: 15,
-    lineHeight: 20,
+    fontSize: 16,
+    lineHeight: 21,
+    letterSpacing: -0.1,
   },
   inputContainer: {
     flexDirection: 'row',
@@ -290,13 +301,6 @@ const styles = StyleSheet.create({
     gap: 10,
     borderTopWidth: 1,
   },
-  plusButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
   input: {
     flex: 1,
     maxHeight: 100,
@@ -304,7 +308,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 20,
-    borderWidth: 1,
     fontSize: 16,
   },
   sendButton: {

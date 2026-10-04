@@ -5,6 +5,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { Search, X, Tag, MapPin } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
+import Avatar from '@/components/Avatar';
 import BackHeader from '@/components/BackHeader';
 import { searchUsers } from '@/lib/supabase-users';
 
@@ -95,13 +96,7 @@ export default function TagPartnerScreen() {
   };
 
   const renderAvatar = (user: TagCandidate) => (
-    <View style={[styles.avatar, { backgroundColor: theme.secondary }]}>
-      {user.profileImage ? (
-        <Image source={{ uri: user.profileImage }} style={styles.avatarImage} />
-      ) : (
-        <Text style={[styles.avatarText, { color: theme.primary }]}>{user.username[0]?.toUpperCase() ?? '?'}</Text>
-      )}
-    </View>
+    <Avatar uri={user.profileImage} name={user.username} size={40} />
   );
 
   return (

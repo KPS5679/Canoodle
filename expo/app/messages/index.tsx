@@ -1,11 +1,14 @@
 import React, { useMemo } from 'react';
-import { View, StyleSheet, Text, TouchableOpacity, ScrollView, Image, RefreshControl } from 'react-native';
+import { View, StyleSheet, Text, TouchableOpacity, ScrollView, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { MessageCircle, SquarePen, Users } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
 import BackHeader from '@/components/BackHeader';
+import Avatar from '@/components/Avatar';
+import { type, radius, elevation } from '@/constants/design';
+import { formatRelativeTime } from '@/lib/format';
 
 type InboxItem =
   | { kind: 'direct'; key: string; userId: string; username: string; profileImage: string | null; lastMessage: string; timestamp: number; unreadCount: number }
@@ -61,37 +64,31 @@ export default function MessagesListScreen() {
     refetchGroupConversations();
   };
 
-  const formatTime = (timestamp: number) => {
-    const now = Date.now();
-    const diff = now - timestamp;
-    const minutes = Math.floor(diff / 60000);
-    const hours = Math.floor(diff / 3600000);
-    const days = Math.floor(diff / 86400000);
-
-    if (minutes < 1) return 'Just now';
-    if (minutes < 60) return `${minutes}m ago`;
-    if (hours < 24) return `${hours}h ago`;
-    return `${days}d ago`;
-  };
-
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
-      <BackHeader theme={theme} onBack={() => router.back()} title="Messages" />
-
-      <TouchableOpacity
-        style={[styles.newMessageBar, { backgroundColor: theme.cardBg, borderColor: theme.border }]}
-        onPress={() => {
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-          router.push('/messages/new' as any);
-        }}
-        testID="new-message"
-      >
-        <SquarePen color={theme.primary} size={20} />
-        <Text style={[styles.newMessageText, { color: theme.primary }]}>Send New Message</Text>
-      </TouchableOpacity>
+      <BackHeader
+        theme={theme}
+        onBack={() => router.back()}
+        title="Messages"
+        rightElement={
+          <TouchableOpacity
+            style={[styles.headerButton, { backgroundColor: theme.cardBg }]}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              router.push('/messages/new' as any);
+            }}
+            testID="new-message"
+            accessibilityRole="button"
+            accessibilityLabel="New message"
+          >
+            <SquarePen color={theme.text} size={18} strokeWidth={2.2} />
+          </TouchableOpacity>
+        }
+      />
 
       <ScrollView
         style={styles.content}
+        contentContainerStyle={styles.contentInner}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
@@ -104,71 +101,74 @@ export default function MessagesListScreen() {
       >
         {items.length === 0 ? (
           <View style={styles.emptyState}>
-            <MessageCircle color={theme.textSecondary} size={64} />
-            <Text style={[styles.emptyText, { color: theme.textSecondary }]}>
-              No messages yet
-            </Text>
+            <View style={[styles.emptyIcon, { backgroundColor: theme.secondary }]}>
+              <MessageCircle color={theme.primary} size={28} />
+            </View>
+            <Text style={[styles.emptyText, { color: theme.text }]}>No messages yet</Text>
             <Text style={[styles.emptySubtext, { color: theme.textSecondary }]}>
-              Start a conversation with your friends!
+              Start a conversation with a friend.
             </Text>
+            <TouchableOpacity
+              style={[styles.emptyButton, { backgroundColor: theme.primary }]}
+              onPress={() => router.push('/messages/new' as any)}
+            >
+              <Text style={styles.emptyButtonText}>New Message</Text>
+            </TouchableOpacity>
           </View>
         ) : (
-          items.map(item => {
-            const isGroup = item.kind === 'group';
-            const title = isGroup ? item.title : item.username;
-            const avatarUri = isGroup ? null : item.profileImage;
+          <View style={[styles.list, { backgroundColor: theme.cardBg }]}>
+            {items.map((item, index) => {
+              const isGroup = item.kind === 'group';
+              const title = isGroup ? item.title : item.username;
+              const unread = item.unreadCount > 0;
 
-            return (
-              <TouchableOpacity
-                key={item.key}
-                style={[styles.conversationItem, { backgroundColor: theme.cardBg }]}
-                onPress={() => {
-                  if (isGroup) {
-                    router.push(`/messages/group/${item.conversationId}` as any);
-                  } else {
-                    router.push(`/messages/${item.userId}` as any);
-                  }
-                }}
-              >
-                <View style={[styles.avatar, { backgroundColor: theme.secondary }]}>
-                  {avatarUri ? (
-                    <Image source={{ uri: avatarUri }} style={styles.avatarImage} />
-                  ) : isGroup ? (
-                    <Users color={theme.primary} size={24} />
+              return (
+                <TouchableOpacity
+                  key={item.key}
+                  style={[styles.row, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.hairline }]}
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    if (isGroup) {
+                      router.push(`/messages/group/${item.conversationId}` as any);
+                    } else {
+                      router.push(`/messages/${item.userId}` as any);
+                    }
+                  }}
+                >
+                  {isGroup ? (
+                    <View style={[styles.groupAvatar, { backgroundColor: theme.secondary }]}>
+                      <Users color={theme.primary} size={22} strokeWidth={2.2} />
+                    </View>
                   ) : (
-                    <Text style={[styles.avatarText, { color: theme.primary }]}>
-                      {title[0]?.toUpperCase() ?? '?'}
-                    </Text>
+                    <Avatar uri={item.profileImage} name={title} size={52} />
                   )}
-                </View>
-                <View style={styles.conversationContent}>
-                  <View style={styles.conversationHeader}>
-                    <Text style={[styles.username, { color: theme.text }]} numberOfLines={1}>{title}</Text>
-                    <Text style={[styles.timestamp, { color: theme.textSecondary }]}>
-                      {formatTime(item.timestamp)}
-                    </Text>
+                  <View style={styles.rowContent}>
+                    <View style={styles.rowHeader}>
+                      <Text style={[styles.username, { color: theme.text }, unread && styles.unreadText]} numberOfLines={1}>
+                        {title}
+                      </Text>
+                      <Text style={[styles.timestamp, { color: unread ? theme.primary : theme.textTertiary }]}>
+                        {formatRelativeTime(item.timestamp)}
+                      </Text>
+                    </View>
+                    <View style={styles.lastMessageRow}>
+                      <Text
+                        style={[styles.lastMessage, { color: unread ? theme.text : theme.textSecondary }, unread && styles.unreadText]}
+                        numberOfLines={1}
+                      >
+                        {item.lastMessage}
+                      </Text>
+                      {unread && (
+                        <View style={[styles.unreadBadge, { backgroundColor: theme.primary }]}>
+                          <Text style={styles.unreadCount}>{item.unreadCount}</Text>
+                        </View>
+                      )}
+                    </View>
                   </View>
-                  <View style={styles.lastMessageRow}>
-                    <Text
-                      style={[
-                        styles.lastMessage,
-                        { color: item.unreadCount > 0 ? theme.text : theme.textSecondary },
-                        item.unreadCount > 0 && styles.unreadMessage
-                      ]}
-                      numberOfLines={1}
-                    >
-                      {item.lastMessage}
-                    </Text>
-                    {item.unreadCount > 0 && (
-                      <View style={[styles.unreadBadge, { backgroundColor: theme.primary }]}>
-                        <Text style={styles.unreadCount}>{item.unreadCount}</Text>
-                      </View>
-                    )}
-                  </View>
-                </View>
-              </TouchableOpacity>
-            );
-          })
+                </TouchableOpacity>
+              );
+            })}
+          </View>
         )}
       </ScrollView>
     </SafeAreaView>
@@ -182,106 +182,115 @@ const styles = StyleSheet.create({
   content: {
     flex: 1,
   },
-  newMessageBar: {
-    flexDirection: 'row',
+  contentInner: {
+    paddingHorizontal: 16,
+    paddingTop: 6,
+    paddingBottom: 40,
+  },
+  headerButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    marginHorizontal: 16,
-    marginTop: 12,
-    paddingVertical: 12,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    minHeight: 44,
+    ...elevation.card,
   },
-  newMessageText: {
-    fontSize: 15,
-    fontWeight: '700',
+  list: {
+    borderRadius: radius.xl,
+    overflow: 'hidden',
+    ...elevation.card,
   },
-  emptyState: {
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 13,
+  },
+  groupAvatar: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  rowContent: {
     flex: 1,
-    paddingVertical: 120,
-    alignItems: 'center',
-    gap: 16,
+    gap: 3,
   },
-  emptyText: {
-    fontSize: 20,
-    fontWeight: '700',
-    marginTop: 16,
-  },
-  emptySubtext: {
-    fontSize: 15,
-  },
-  conversationItem: {
+  rowHeader: {
     flexDirection: 'row',
-    padding: 16,
-    marginHorizontal: 16,
-    marginTop: 12,
-    borderRadius: 16,
-    gap: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  avatar: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  avatarImage: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-  },
-  avatarText: {
-    fontSize: 24,
-    fontWeight: '700',
-  },
-  conversationContent: {
-    flex: 1,
-    justifyContent: 'center',
-  },
-  conversationHeader: {
-    flexDirection: 'row',
+    alignItems: 'baseline',
     justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 4,
+    gap: 10,
   },
   username: {
-    fontSize: 17,
-    fontWeight: '700',
+    ...type.headline,
+    fontWeight: '600',
+    flex: 1,
   },
   timestamp: {
-    fontSize: 13,
+    ...type.caption,
+    fontWeight: '500',
   },
   lastMessageRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 10,
   },
   lastMessage: {
-    fontSize: 15,
+    ...type.subhead,
+    fontWeight: '400',
     flex: 1,
   },
-  unreadMessage: {
-    fontWeight: '600',
+  unreadText: {
+    fontWeight: '700',
   },
   unreadBadge: {
-    minWidth: 24,
-    height: 24,
-    borderRadius: 12,
-    justifyContent: 'center',
+    minWidth: 20,
+    height: 20,
+    paddingHorizontal: 6,
+    borderRadius: 10,
     alignItems: 'center',
-    paddingHorizontal: 8,
+    justifyContent: 'center',
   },
   unreadCount: {
     color: '#FFFFFF',
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '800',
+  },
+  emptyState: {
+    alignItems: 'center',
+    paddingTop: 96,
+    paddingHorizontal: 32,
+    gap: 8,
+  },
+  emptyIcon: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 6,
+  },
+  emptyText: {
+    ...type.title3,
+  },
+  emptySubtext: {
+    ...type.callout,
+    fontWeight: '400',
+    textAlign: 'center',
+  },
+  emptyButton: {
+    marginTop: 14,
+    paddingHorizontal: 22,
+    paddingVertical: 12,
+    borderRadius: radius.pill,
+    ...elevation.accent,
+  },
+  emptyButtonText: {
+    ...type.callout,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
 });

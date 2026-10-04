@@ -4,7 +4,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { ArrowLeft, Star, X, Navigation, Clock, BadgeCheck } from 'lucide-react-native';
+import { ChevronLeft, Star, X, Navigation, Clock, BadgeCheck } from 'lucide-react-native';
+import GlowIsland from '@/components/GlowIsland';
+import { elevation } from '@/constants/design';
 import { useApp } from '@/contexts/AppContext';
 import { semanticColors } from '@/constants/colors';
 import { getUserProfile } from '@/lib/supabase-users';
@@ -108,9 +110,14 @@ export default function UserMapScreen() {
   if (isLoading) {
     return (
       <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
-        <View style={[styles.header, { backgroundColor: theme.cardBg }]}>
-          <TouchableOpacity onPress={() => router.back()}>
-            <ArrowLeft color={theme.primary} size={24} />
+        <View style={styles.header}>
+          <TouchableOpacity
+            onPress={() => router.back()}
+            style={[styles.backButton, { backgroundColor: theme.cardBg }]}
+            accessibilityRole="button"
+            accessibilityLabel="Back"
+          >
+            <ChevronLeft color={theme.text} size={22} strokeWidth={2.4} style={{ marginLeft: -2 }} />
           </TouchableOpacity>
         </View>
         <View style={styles.loadingContainer}>
@@ -123,9 +130,14 @@ export default function UserMapScreen() {
   if (!user) {
     return (
       <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
-        <View style={[styles.header, { backgroundColor: theme.cardBg }]}>
-          <TouchableOpacity onPress={() => router.back()}>
-            <ArrowLeft color={theme.primary} size={24} />
+        <View style={styles.header}>
+          <TouchableOpacity
+            onPress={() => router.back()}
+            style={[styles.backButton, { backgroundColor: theme.cardBg }]}
+            accessibilityRole="button"
+            accessibilityLabel="Back"
+          >
+            <ChevronLeft color={theme.text} size={22} strokeWidth={2.4} style={{ marginLeft: -2 }} />
           </TouchableOpacity>
         </View>
         <View style={styles.errorContainer}>
@@ -189,11 +201,18 @@ export default function UserMapScreen() {
         </MapView>
       )}
 
-      <View style={[styles.header, { backgroundColor: theme.cardBg }]}>
-        <TouchableOpacity onPress={() => router.back()}>
-          <ArrowLeft color={theme.primary} size={24} />
+      <View style={styles.header} pointerEvents="box-none">
+        <TouchableOpacity
+          onPress={() => router.back()}
+          style={[styles.backButton, { backgroundColor: theme.cardBg }]}
+          accessibilityRole="button"
+          accessibilityLabel="Back"
+        >
+          <ChevronLeft color={theme.text} size={22} strokeWidth={2.4} style={{ marginLeft: -2 }} />
         </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: theme.primary }]}>{user.username}&apos;s Map</Text>
+        <GlowIsland borderRadius={20} style={styles.titlePill}>
+          <Text style={[styles.headerTitle, { color: theme.text }]} numberOfLines={1}>{user.username}&apos;s map</Text>
+        </GlowIsland>
         <View style={styles.headerSpacer} />
       </View>
 
@@ -318,21 +337,30 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingTop: 60,
-    paddingBottom: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 4,
+    paddingHorizontal: 16,
+    paddingTop: 58,
+    zIndex: 5,
+  },
+  backButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...elevation.card,
+  },
+  titlePill: {
+    paddingHorizontal: 16,
+    height: 40,
+    maxWidth: 240,
   },
   headerTitle: {
-    fontSize: 20,
-    fontWeight: '800' as const,
+    fontSize: 16,
+    fontWeight: '700' as const,
+    letterSpacing: -0.2,
   },
   headerSpacer: {
-    width: 24,
+    width: 40,
   },
   loadingContainer: {
     flex: 1,

@@ -1,13 +1,14 @@
 import React from 'react';
-import { View, StyleSheet, Text, TouchableOpacity, ScrollView, Image, Alert, Linking } from 'react-native';
+import { View, StyleSheet, Text, TouchableOpacity, ScrollView, Alert, Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { Globe, Users, EyeOff, ShieldOff, LogOut, FileText, ScrollText, Mail, Trash2 } from 'lucide-react-native';
+import { Globe, Users, EyeOff, ShieldOff, LogOut, FileText, ScrollText, Mail, Trash2, ChevronRight } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
 import { useAuth } from '@/contexts/AuthContext';
-import { semanticColors } from '@/constants/colors';
 import BackHeader from '@/components/BackHeader';
+import Avatar from '@/components/Avatar';
+import { type, radius, elevation } from '@/constants/design';
 import type { PrivacyMode } from '@/types';
 
 const PRIVACY_POLICY_URL = 'https://claude.ai/artifact/5NsqYXNSNW7kfQUjYStHuW';
@@ -113,9 +114,9 @@ export default function SettingsScreen() {
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
       <BackHeader theme={theme} onBack={() => router.back()} title="Settings" />
 
-      <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-        <View style={[styles.card, { backgroundColor: theme.cardBg }]}>
-          <Text style={[styles.cardTitle, { color: theme.text }]}>Privacy</Text>
+      <ScrollView style={styles.content} contentContainerStyle={styles.contentInner} showsVerticalScrollIndicator={false}>
+        <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>Privacy</Text>
+        <View style={[styles.card, styles.cardPadded, { backgroundColor: theme.cardBg }]}>
           <View style={styles.privacyOptionsRow}>
             {PRIVACY_OPTIONS.map(({ mode, label, icon: Icon }) => {
               const isActive = currentUser?.privacyMode === mode;
@@ -124,19 +125,16 @@ export default function SettingsScreen() {
                   key={mode}
                   style={[
                     styles.privacyOption,
-                    { borderColor: theme.border, backgroundColor: theme.background },
+                    { borderColor: 'transparent', backgroundColor: theme.surfaceMuted },
                     isActive && { borderColor: theme.primary, backgroundColor: theme.secondary },
                   ]}
                   onPress={() => setPrivacyMode(mode)}
                   activeOpacity={0.8}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: isActive }}
                 >
-                  <Icon color={isActive ? theme.primary : theme.textSecondary} size={22} />
-                  <Text
-                    style={[
-                      styles.privacyOptionLabel,
-                      { color: isActive ? theme.primary : theme.textSecondary },
-                    ]}
-                  >
+                  <Icon color={isActive ? theme.primary : theme.textSecondary} size={22} strokeWidth={2.1} />
+                  <Text style={[styles.privacyOptionLabel, { color: isActive ? theme.primary : theme.textSecondary }]}>
                     {label}
                   </Text>
                 </TouchableOpacity>
@@ -149,87 +147,79 @@ export default function SettingsScreen() {
           </Text>
         </View>
 
+        <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>Blocked Users</Text>
         <View style={[styles.card, { backgroundColor: theme.cardBg }]}>
-          <Text style={[styles.cardTitle, { color: theme.text }]}>Blocked Users</Text>
           {blockedUsers.length === 0 ? (
-            <Text style={[styles.emptyText, { color: theme.textSecondary }]}>
-              You haven't blocked anyone.
-            </Text>
+            <Text style={[styles.emptyText, { color: theme.textSecondary }]}>You haven&apos;t blocked anyone.</Text>
           ) : (
-            blockedUsers.map((blocked) => (
-              <View key={blocked.id} style={[styles.blockedRow, { borderColor: theme.border }]}>
-                <View style={styles.blockedLeft}>
-                  <View style={[styles.blockedAvatar, { backgroundColor: theme.secondary }]}>
-                    {blocked.profileImage ? (
-                      <Image source={{ uri: blocked.profileImage }} style={styles.blockedAvatarImage} />
-                    ) : (
-                      <Text style={[styles.blockedAvatarText, { color: theme.primary }]}>
-                        {blocked.username[0]?.toUpperCase() ?? '?'}
-                      </Text>
-                    )}
-                  </View>
-                  <Text style={[styles.blockedUsername, { color: theme.text }]} numberOfLines={1}>
-                    {blocked.username}
-                  </Text>
-                </View>
+            blockedUsers.map((blocked, index) => (
+              <View
+                key={blocked.id}
+                style={[styles.row, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.hairline }]}
+              >
+                <Avatar uri={blocked.profileImage} name={blocked.username} size={36} />
+                <Text style={[styles.rowText, { color: theme.text }]} numberOfLines={1}>{blocked.username}</Text>
                 <TouchableOpacity
-                  style={[styles.unblockButton, { borderColor: theme.primary }]}
+                  style={[styles.unblockButton, { backgroundColor: theme.surfaceMuted }]}
                   onPress={() => handleUnblock(blocked.id, blocked.username)}
                 >
-                  <ShieldOff color={theme.primary} size={16} />
-                  <Text style={[styles.unblockButtonText, { color: theme.primary }]}>Unblock</Text>
+                  <ShieldOff color={theme.text} size={14} />
+                  <Text style={[styles.unblockButtonText, { color: theme.text }]}>Unblock</Text>
                 </TouchableOpacity>
               </View>
             ))
           )}
         </View>
 
+        <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>Legal & Support</Text>
         <View style={[styles.card, { backgroundColor: theme.cardBg }]}>
-          <Text style={[styles.cardTitle, { color: theme.text }]}>Legal & Support</Text>
-          <TouchableOpacity
-            style={[styles.legalRow, { borderColor: theme.border }]}
-            onPress={() => Linking.openURL(PRIVACY_POLICY_URL)}
-          >
-            <FileText color={theme.textSecondary} size={18} />
-            <Text style={[styles.legalRowText, { color: theme.text }]}>Privacy Policy</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.legalRow, { borderColor: theme.border }]}
-            onPress={() => Linking.openURL(TERMS_OF_SERVICE_URL)}
-          >
-            <ScrollText color={theme.textSecondary} size={18} />
-            <Text style={[styles.legalRowText, { color: theme.text }]}>Terms of Service</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.legalRow, styles.legalRowLast, { borderColor: theme.border }]}
-            onPress={handleContactSupport}
-          >
-            <Mail color={theme.textSecondary} size={18} />
-            <Text style={[styles.legalRowText, { color: theme.text }]}>Contact Support</Text>
-          </TouchableOpacity>
+          {[
+            { label: 'Privacy Policy', Icon: FileText, tint: '#5A67F2', onPress: () => Linking.openURL(PRIVACY_POLICY_URL) },
+            { label: 'Terms of Service', Icon: ScrollText, tint: '#8E6CEB', onPress: () => Linking.openURL(TERMS_OF_SERVICE_URL) },
+            { label: 'Contact Support', Icon: Mail, tint: '#2FA36B', onPress: handleContactSupport },
+          ].map(({ label, Icon, tint, onPress }, index) => (
+            <TouchableOpacity
+              key={label}
+              style={[styles.row, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.hairline }]}
+              onPress={onPress}
+              accessibilityRole="button"
+            >
+              <View style={[styles.rowIcon, { backgroundColor: tint }]}>
+                <Icon color="#FFFFFF" size={16} strokeWidth={2.2} />
+              </View>
+              <Text style={[styles.rowText, { color: theme.text }]}>{label}</Text>
+              <ChevronRight color={theme.textTertiary} size={18} />
+            </TouchableOpacity>
+          ))}
         </View>
 
-        <TouchableOpacity
-          style={styles.signOutButton}
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-            Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
-              { text: 'Cancel', style: 'cancel' },
-              { text: 'Sign Out', style: 'destructive', onPress: signOut },
-            ]);
-          }}
-        >
-          <LogOut color={theme.danger} size={20} />
-          <Text style={styles.signOutText}>Sign Out</Text>
-        </TouchableOpacity>
+        <View style={[styles.card, styles.signOutCard, { backgroundColor: theme.cardBg }]}>
+          <TouchableOpacity
+            style={styles.row}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+              Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
+                { text: 'Cancel', style: 'cancel' },
+                { text: 'Sign Out', style: 'destructive', onPress: signOut },
+              ]);
+            }}
+            accessibilityRole="button"
+          >
+            <View style={[styles.rowIcon, { backgroundColor: theme.danger }]}>
+              <LogOut color="#FFFFFF" size={16} strokeWidth={2.2} />
+            </View>
+            <Text style={[styles.rowText, { color: theme.danger }]}>Sign Out</Text>
+          </TouchableOpacity>
+        </View>
 
         <TouchableOpacity
           style={styles.deleteAccountButton}
           onPress={handleDeleteAccount}
           disabled={isDeletingAccount}
+          accessibilityRole="button"
         >
-          <Trash2 color={theme.textSecondary} size={16} />
-          <Text style={[styles.deleteAccountText, { color: theme.textSecondary }]}>
+          <Trash2 color={theme.textTertiary} size={15} />
+          <Text style={[styles.deleteAccountText, { color: theme.textTertiary }]}>
             {isDeletingAccount ? 'Deleting Account…' : 'Delete Account'}
           </Text>
         </TouchableOpacity>
@@ -245,22 +235,26 @@ const styles = StyleSheet.create({
   content: {
     flex: 1,
   },
-  card: {
-    margin: 16,
-    marginBottom: 0,
-    marginTop: 16,
-    padding: 20,
-    borderRadius: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 3,
+  contentInner: {
+    paddingHorizontal: 16,
+    paddingBottom: 40,
   },
-  cardTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-    marginBottom: 16,
+  sectionLabel: {
+    ...type.overline,
+    marginTop: 22,
+    marginBottom: 8,
+    marginLeft: 6,
+  },
+  card: {
+    borderRadius: radius.xl,
+    overflow: 'hidden',
+    ...elevation.card,
+  },
+  cardPadded: {
+    padding: 14,
+  },
+  signOutCard: {
+    marginTop: 28,
   },
   privacyOptionsRow: {
     flexDirection: 'row',
@@ -272,113 +266,64 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingVertical: 14,
     paddingHorizontal: 6,
-    borderRadius: 14,
+    borderRadius: radius.md,
     borderWidth: 1.5,
   },
   privacyOptionLabel: {
-    fontSize: 12,
-    fontWeight: '700',
+    ...type.caption,
     textAlign: 'center',
   },
   privacyDescription: {
-    fontSize: 13,
-    lineHeight: 18,
-    marginTop: 14,
+    ...type.footnote,
+    fontWeight: '400',
+    marginTop: 12,
+    marginHorizontal: 2,
   },
   emptyText: {
-    fontSize: 14,
+    ...type.subhead,
+    fontWeight: '400',
+    padding: 16,
   },
-  blockedRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-  },
-  blockedLeft: {
+  row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    flex: 1,
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 13,
   },
-  blockedAvatar: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+  rowIcon: {
+    width: 30,
+    height: 30,
+    borderRadius: 8,
+    alignItems: 'center',
     justifyContent: 'center',
-    alignItems: 'center',
   },
-  blockedAvatarImage: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-  },
-  blockedAvatarText: {
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  blockedUsername: {
-    fontSize: 15,
-    fontWeight: '600',
+  rowText: {
+    ...type.headline,
+    fontWeight: '500',
     flex: 1,
   },
   unblockButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 10,
-    borderWidth: 1.5,
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: radius.pill,
   },
   unblockButtonText: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  legalRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-  },
-  legalRowLast: {
-    borderBottomWidth: 0,
-    paddingBottom: 0,
-  },
-  legalRowText: {
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  signOutButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-    marginHorizontal: 16,
-    marginTop: 24,
-    marginBottom: 12,
-    paddingVertical: 16,
-    borderRadius: 16,
-    borderWidth: 1.5,
-    borderColor: semanticColors.danger,
-  },
-  signOutText: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: semanticColors.danger,
+    ...type.caption,
   },
   deleteAccountButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    marginHorizontal: 16,
-    marginBottom: 40,
-    paddingVertical: 12,
+    gap: 6,
+    marginTop: 18,
+    paddingVertical: 10,
   },
   deleteAccountText: {
-    fontSize: 13,
+    ...type.footnote,
     fontWeight: '600',
   },
 });

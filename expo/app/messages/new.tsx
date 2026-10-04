@@ -5,6 +5,7 @@ import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { Check, Search, Users } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
+import Avatar from '@/components/Avatar';
 import BackHeader from '@/components/BackHeader';
 
 export default function NewMessageScreen() {
@@ -54,7 +55,7 @@ export default function NewMessageScreen() {
         hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
       />
 
-      <View style={[styles.searchBox, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
+      <View style={[styles.searchBox, { backgroundColor: theme.cardBg, borderColor: 'transparent' }]}>
         <Search color={theme.textSecondary} size={18} />
         <TextInput
           style={[styles.searchInput, { color: theme.text }]}
@@ -90,15 +91,7 @@ export default function NewMessageScreen() {
                 style={[styles.friendRow, { backgroundColor: theme.cardBg }]}
                 onPress={() => toggleFriend(friend.id)}
               >
-                <View style={[styles.avatar, { backgroundColor: theme.secondary }]}>
-                  {friend.profileImage ? (
-                    <Image source={{ uri: friend.profileImage }} style={styles.avatarImage} />
-                  ) : (
-                    <Text style={[styles.avatarText, { color: theme.primary }]}>
-                      {friend.username[0]?.toUpperCase() ?? '?'}
-                    </Text>
-                  )}
-                </View>
+                <Avatar uri={friend.profileImage} name={friend.username} size={48} />
                 <Text style={[styles.friendName, { color: theme.text }]}>{friend.username}</Text>
                 <View
                   style={[
@@ -151,7 +144,12 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     borderWidth: 1,
     minHeight: 46,
-  },
+
+    shadowColor: '#171215',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.05,
+    shadowRadius: 14,
+    elevation: 2,  },
   searchInput: {
     flex: 1,
     fontSize: 15,

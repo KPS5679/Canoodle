@@ -4,13 +4,16 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { BadgeCheck, Calendar, Heart, MapPin, MessageCircle, MessageSquare, Tag, Timer, Trash2 } from 'lucide-react-native';
+import { BadgeCheck, Heart, MapPin, MessageCircle, MessageSquare, Star, Tag, Timer, Trash2, Gamepad2 } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
 import BackHeader from '@/components/BackHeader';
 import { fetchPostsForUser, myPostsQueryKey } from '@/lib/supabase-data';
 import { findPosition } from '@/constants/positions';
 import { getDurationLabel } from '@/constants/durations';
 import { usePinActions } from '@/hooks/usePinActions';
+import SegmentedControl from '@/components/SegmentedControl';
+import { type, radius, elevation } from '@/constants/design';
+import { formatFullDate } from '@/lib/format';
 import type { Pin, Post } from '@/types';
 
 type HistoryKind = 'pins' | 'posts';
@@ -22,9 +25,6 @@ const PIN_FILTERS: { id: PinFilter; label: string }[] = [
   { id: 'single', label: 'Single Player' },
 ];
 
-function formatDate(timestamp: number) {
-  return new Date(timestamp).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-}
 
 // Known ids get their label ("position1" -> "Position 1"); custom Other
 // text is shown as the user typed it.
@@ -100,15 +100,24 @@ export default function HistoryScreen() {
               <Text style={[styles.pinPosition, { color: theme.text }]} numberOfLines={1}>
                 {getPositionLabel(pin.position)}
               </Text>
-              <Text style={styles.pinStars}>{'⭐'.repeat(pin.rating)}</Text>
+              <Text style={[styles.metaText, { color: theme.textTertiary }]}>{formatFullDate(pin.timestamp)}</Text>
+            </View>
+            <View style={styles.starRow} accessibilityLabel={`${pin.rating} out of 5 stars`}>
+              {[1, 2, 3, 4, 5].map((n) => (
+                <Star
+                  key={n}
+                  size={13}
+                  color={n <= pin.rating ? theme.starRating : theme.border}
+                  fill={n <= pin.rating ? theme.starRating : theme.border}
+                />
+              ))}
             </View>
             <View style={styles.metaRow}>
-              <Calendar color={theme.textSecondary} size={12} />
-              <Text style={[styles.metaText, { color: theme.textSecondary }]}>{formatDate(pin.timestamp)}</Text>
+              <MapPin color={theme.textTertiary} size={12} />
+              <Text style={[styles.pinLocation, { color: theme.textSecondary }]} numberOfLines={1}>
+                {pin.locationName}
+              </Text>
             </View>
-            <Text style={[styles.pinLocation, { color: theme.textSecondary }]} numberOfLines={1}>
-              {pin.locationName}
-            </Text>
             {pin.description ? (
               <Text style={[styles.pinDescription, { color: theme.text }]} numberOfLines={2}>
                 {pin.description}
@@ -117,24 +126,25 @@ export default function HistoryScreen() {
             {(pin.isSinglePlayer || durationLabel || pin.isAuthenticated || tagPending) && (
               <View style={styles.badgeRow}>
                 {pin.isAuthenticated && (
-                  <View style={[styles.badge, { backgroundColor: theme.background }]}>
+                  <View style={[styles.badge, { backgroundColor: theme.surfaceMuted }]}>
                     <BadgeCheck color={theme.medalGold} size={11} />
                     <Text style={[styles.badgeText, { color: theme.medalGold }]}>Authenticated</Text>
                   </View>
                 )}
                 {tagPending && (
-                  <View style={[styles.badge, { backgroundColor: theme.background }]}>
+                  <View style={[styles.badge, { backgroundColor: theme.surfaceMuted }]}>
                     <Tag color={theme.textSecondary} size={11} />
                     <Text style={[styles.badgeText, { color: theme.textSecondary }]}>Tag pending</Text>
                   </View>
                 )}
                 {pin.isSinglePlayer && (
-                  <View style={[styles.badge, { backgroundColor: theme.secondary }]}>
-                    <Text style={[styles.badgeText, { color: theme.primary }]}>Single Player</Text>
+                  <View style={[styles.badge, { backgroundColor: 'rgba(90, 103, 242, 0.1)' }]}>
+                    <Gamepad2 color={theme.pinSinglePlayer} size={11} />
+                    <Text style={[styles.badgeText, { color: theme.pinSinglePlayer }]}>Single Player</Text>
                   </View>
                 )}
                 {durationLabel && (
-                  <View style={[styles.badge, { backgroundColor: theme.background }]}>
+                  <View style={[styles.badge, { backgroundColor: theme.surfaceMuted }]}>
                     <Timer color={theme.textSecondary} size={11} />
                     <Text style={[styles.badgeText, { color: theme.textSecondary }]}>{durationLabel}</Text>
                   </View>
@@ -143,15 +153,23 @@ export default function HistoryScreen() {
             )}
           </View>
         </View>
-        <View style={[styles.pinActions, { borderTopColor: theme.border }]}>
+        <View style={[styles.pinActions, { borderTopColor: theme.hairline }]}>
           {canTag(pin) && (
-            <TouchableOpacity style={styles.pinAction} onPress={() => openTag(pin)} testID={`history-tag-${pin.id}`}>
-              <Tag color={theme.primary} size={15} />
+            <TouchableOpacity
+              style={[styles.pinAction, { backgroundColor: theme.secondary }]}
+              onPress={() => openTag(pin)}
+              testID={`history-tag-${pin.id}`}
+            >
+              <Tag color={theme.primary} size={14} strokeWidth={2.3} />
               <Text style={[styles.pinActionText, { color: theme.primary }]}>Tag Partner</Text>
             </TouchableOpacity>
           )}
-          <TouchableOpacity style={styles.pinAction} onPress={() => confirmDelete(pin)} testID={`history-delete-${pin.id}`}>
-            <Trash2 color={theme.danger} size={15} />
+          <TouchableOpacity
+            style={[styles.pinAction, { backgroundColor: theme.surfaceMuted }]}
+            onPress={() => confirmDelete(pin)}
+            testID={`history-delete-${pin.id}`}
+          >
+            <Trash2 color={theme.danger} size={14} strokeWidth={2.3} />
             <Text style={[styles.pinActionText, { color: theme.danger }]}>Delete</Text>
           </TouchableOpacity>
         </View>
@@ -168,10 +186,7 @@ export default function HistoryScreen() {
       }}
       activeOpacity={0.7}
     >
-      <View style={styles.metaRow}>
-        <Calendar color={theme.textSecondary} size={12} />
-        <Text style={[styles.metaText, { color: theme.textSecondary }]}>{formatDate(post.timestamp)}</Text>
-      </View>
+      <Text style={[styles.metaText, { color: theme.textTertiary }]}>{formatFullDate(post.timestamp)}</Text>
       {post.content ? (
         <Text style={[styles.postContent, { color: theme.text }]} numberOfLines={4}>
           {post.content}
@@ -180,12 +195,12 @@ export default function HistoryScreen() {
       {post.image ? <Image source={{ uri: post.image }} style={styles.postImage} /> : null}
       <View style={styles.postFooter}>
         <View style={styles.postStat}>
-          <Heart color={theme.textSecondary} size={16} />
-          <Text style={[styles.postStatText, { color: theme.textSecondary }]}>{post.likes}</Text>
+          <Heart color={theme.text} size={17} strokeWidth={1.9} />
+          <Text style={[styles.postStatText, { color: theme.text }]}>{post.likes}</Text>
         </View>
         <View style={styles.postStat}>
-          <MessageCircle color={theme.textSecondary} size={16} />
-          <Text style={[styles.postStatText, { color: theme.textSecondary }]}>{(post.comments || []).length}</Text>
+          <MessageCircle color={theme.text} size={17} strokeWidth={1.9} />
+          <Text style={[styles.postStatText, { color: theme.text }]}>{(post.comments || []).length}</Text>
         </View>
       </View>
     </TouchableOpacity>
@@ -199,25 +214,14 @@ export default function HistoryScreen() {
 
   const listHeader = (
     <View style={styles.controls}>
-      <View style={[styles.kindToggle, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
-        {([
-          { id: 'pins', label: `Pins (${sortedPins.length})`, Icon: MapPin },
-          { id: 'posts', label: `Posts (${myPosts.length})`, Icon: MessageSquare },
-        ] as const).map(({ id, label, Icon }) => {
-          const selected = kind === id;
-          return (
-            <TouchableOpacity
-              key={id}
-              style={[styles.kindOption, selected && { backgroundColor: theme.primary }]}
-              onPress={() => selectKind(id)}
-              testID={`history-kind-${id}`}
-            >
-              <Icon color={selected ? '#FFFFFF' : theme.textSecondary} size={18} />
-              <Text style={[styles.kindLabel, { color: selected ? '#FFFFFF' : theme.textSecondary }]}>{label}</Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
+      <SegmentedControl
+        segments={[
+          { value: 'pins', label: `Pins · ${sortedPins.length}`, Icon: MapPin },
+          { value: 'posts', label: `Posts · ${myPosts.length}`, Icon: MessageSquare },
+        ]}
+        value={kind}
+        onChange={selectKind}
+      />
 
       {kind === 'pins' && (
         <View style={styles.filterRow}>
@@ -228,13 +232,13 @@ export default function HistoryScreen() {
                 key={id}
                 style={[
                   styles.filterChip,
-                  { backgroundColor: theme.cardBg, borderColor: theme.border },
-                  selected && { backgroundColor: theme.secondary, borderColor: theme.primary },
+                  { backgroundColor: theme.cardBg },
+                  selected && { backgroundColor: theme.text },
                 ]}
                 onPress={() => selectPinFilter(id)}
                 testID={`history-filter-${id}`}
               >
-                <Text style={[styles.filterChipText, { color: selected ? theme.primary : theme.textSecondary }]}>
+                <Text style={[styles.filterChipText, { color: selected ? '#FFFFFF' : theme.textSecondary }]}>
                   {label} · {pinFilterCounts[id]}
                 </Text>
               </TouchableOpacity>
@@ -281,28 +285,9 @@ const styles = StyleSheet.create({
   },
   controls: {
     marginHorizontal: 16,
-    marginTop: 8,
+    marginTop: 4,
     marginBottom: 4,
     gap: 12,
-  },
-  kindToggle: {
-    flexDirection: 'row',
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: 4,
-  },
-  kindOption: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 10,
-    borderRadius: 12,
-  },
-  kindLabel: {
-    fontSize: 14,
-    fontWeight: '700',
   },
   filterRow: {
     flexDirection: 'row',
@@ -312,120 +297,119 @@ const styles = StyleSheet.create({
   filterChip: {
     paddingHorizontal: 14,
     paddingVertical: 8,
-    borderRadius: 20,
-    borderWidth: 1.5,
+    borderRadius: radius.pill,
+    ...elevation.card,
   },
   filterChipText: {
-    fontSize: 13,
-    fontWeight: '700',
+    ...type.footnote,
+    fontWeight: '600',
   },
   itemCard: {
     marginHorizontal: 16,
     marginTop: 12,
     padding: 14,
-    borderRadius: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 3,
+    borderRadius: radius.xl,
+    ...elevation.card,
   },
   pinRow: {
     flexDirection: 'row',
-    gap: 12,
+    gap: 14,
   },
   pinIcon: {
-    width: 60,
-    height: 60,
-    borderRadius: 12,
+    width: 64,
+    height: 64,
+    borderRadius: radius.md,
   },
   pinInfo: {
     flex: 1,
-    gap: 4,
+    gap: 5,
   },
   pinHeader: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'baseline',
     justifyContent: 'space-between',
     gap: 8,
   },
   pinPosition: {
-    fontSize: 16,
-    fontWeight: '800',
+    ...type.headline,
+    fontSize: 17,
     flex: 1,
   },
-  pinStars: {
-    fontSize: 12,
+  starRow: {
+    flexDirection: 'row',
+    gap: 2,
   },
   metaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 5,
   },
   metaText: {
-    fontSize: 12,
-    fontWeight: '600',
+    ...type.caption,
+    fontWeight: '500',
   },
   pinLocation: {
-    fontSize: 13,
-    fontWeight: '600',
+    ...type.footnote,
+    flex: 1,
   },
   pinDescription: {
-    fontSize: 13,
-    lineHeight: 18,
-    marginTop: 2,
+    ...type.subhead,
+    fontWeight: '400',
+    marginTop: 1,
   },
   badgeRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 6,
-    marginTop: 4,
+    marginTop: 3,
   },
   badge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 8,
+    paddingHorizontal: 9,
     paddingVertical: 4,
-    borderRadius: 8,
+    borderRadius: radius.pill,
   },
   badgeText: {
-    fontSize: 11,
-    fontWeight: '700',
+    ...type.caption,
   },
   pinActions: {
     flexDirection: 'row',
     justifyContent: 'flex-end',
-    gap: 20,
+    gap: 8,
     marginTop: 12,
-    paddingTop: 10,
-    borderTopWidth: 1,
+    paddingTop: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
   pinAction: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    paddingVertical: 2,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: radius.pill,
   },
   pinActionText: {
-    fontSize: 14,
-    fontWeight: '700',
+    ...type.footnote,
+    fontWeight: '600',
   },
   postContent: {
+    ...type.body,
     fontSize: 15,
-    lineHeight: 22,
-    marginTop: 8,
+    lineHeight: 21,
+    marginTop: 6,
   },
   postImage: {
     width: '100%',
     height: 200,
-    borderRadius: 14,
+    borderRadius: radius.md,
     marginTop: 10,
   },
   postFooter: {
     flexDirection: 'row',
-    gap: 20,
-    marginTop: 10,
+    gap: 18,
+    marginTop: 12,
   },
   postStat: {
     flexDirection: 'row',
@@ -433,12 +417,12 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   postStatText: {
-    fontSize: 14,
+    ...type.subhead,
     fontWeight: '600',
   },
   emptyText: {
-    fontSize: 14,
-    fontWeight: '500',
+    ...type.subhead,
+    fontWeight: '400',
     textAlign: 'center',
     marginTop: 40,
     marginHorizontal: 32,

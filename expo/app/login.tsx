@@ -18,7 +18,9 @@ import { Stack, router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import * as Crypto from 'expo-crypto';
-import { Mail, Lock, User, Eye, EyeOff, ArrowRight, Check } from 'lucide-react-native';
+import { Mail, Lock, User, Eye, EyeOff, ArrowRight, Check, MapPin } from 'lucide-react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { type, elevation } from '@/constants/design';
 import { useAuth } from '@/contexts/AuthContext';
 import { pinkTheme } from '@/constants/colors';
 
@@ -218,9 +220,14 @@ export default function LoginScreen() {
                   { opacity: fadeAnim, transform: [{ translateY: slideAnim }] },
                 ]}
               >
-                <View style={[styles.iconCircle, { backgroundColor: theme.secondary }]}>
-                  <Text style={styles.iconEmoji}>📍</Text>
-                </View>
+                <LinearGradient
+                  colors={['#F25C8B', '#E0356E', '#C21E57']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={styles.iconCircle}
+                >
+                  <MapPin color="#FFFFFF" size={34} strokeWidth={2.4} fill="rgba(255,255,255,0.2)" />
+                </LinearGradient>
                 <Text style={[styles.title, { color: theme.text }]}>
                   {mode === 'login' ? 'Welcome Back' : 'Create Account'}
                 </Text>
@@ -235,7 +242,7 @@ export default function LoginScreen() {
                 style={[styles.formContainer, { opacity: fadeAnim }]}
               >
                 {mode === 'signup' && (
-                  <View style={[styles.inputContainer, { borderColor: theme.border, backgroundColor: theme.cardBg }]}>
+                  <View style={[styles.inputContainer, { borderColor: 'transparent', backgroundColor: theme.cardBg }]}>
                     <User color={theme.textSecondary} size={20} />
                     <TextInput
                       style={[styles.input, { color: theme.text }]}
@@ -250,7 +257,7 @@ export default function LoginScreen() {
                   </View>
                 )}
 
-                <View style={[styles.inputContainer, { borderColor: theme.border, backgroundColor: theme.cardBg }]}>
+                <View style={[styles.inputContainer, { borderColor: 'transparent', backgroundColor: theme.cardBg }]}>
                   <Mail color={theme.textSecondary} size={20} />
                   <TextInput
                     style={[styles.input, { color: theme.text }]}
@@ -265,7 +272,7 @@ export default function LoginScreen() {
                   />
                 </View>
 
-                <View style={[styles.inputContainer, { borderColor: theme.border, backgroundColor: theme.cardBg }]}>
+                <View style={[styles.inputContainer, { borderColor: 'transparent', backgroundColor: theme.cardBg }]}>
                   <Lock color={theme.textSecondary} size={20} />
                   <TextInput
                     style={[styles.input, { color: theme.text }]}
@@ -430,20 +437,17 @@ const styles = StyleSheet.create({
     marginBottom: 40,
   },
   iconCircle: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
+    width: 84,
+    height: 84,
+    borderRadius: 26,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 24,
-  },
-  iconEmoji: {
-    fontSize: 36,
+    ...elevation.accent,
   },
   title: {
-    fontSize: 32,
-    fontWeight: '800' as const,
-    marginBottom: 10,
+    ...type.largeTitle,
+    marginBottom: 8,
     textAlign: 'center',
   },
   subtitle: {
@@ -463,6 +467,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     height: 56,
     gap: 12,
+    ...elevation.card,
   },
   input: {
     flex: 1,
@@ -505,11 +510,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     gap: 8,
     marginTop: 6,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 4,
+    ...elevation.accent,
   },
   primaryButtonDisabled: {
     opacity: 0.5,

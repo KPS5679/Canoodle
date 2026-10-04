@@ -19,6 +19,7 @@ import * as Haptics from 'expo-haptics';
 import { X, Camera, ImagePlus, MapPin } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
 import { router, Stack } from 'expo-router';
+import Avatar from '@/components/Avatar';
 
 export default function CreatePostScreen() {
   const { theme, addPost, currentUser } = useApp();
@@ -94,19 +95,21 @@ export default function CreatePostScreen() {
       <Stack.Screen options={{ headerShown: false }} />
       <View style={[styles.container, { backgroundColor: theme.background }]}>
         <SafeAreaView style={styles.flex} edges={['top', 'bottom']}>
-          <View style={[styles.header, { borderBottomColor: theme.border }]}>
+          <View style={[styles.header, { borderBottomColor: theme.hairline }]}>
             <TouchableOpacity
               onPress={() => {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                 router.back();
               }}
-              style={[styles.closeButton, { backgroundColor: theme.background }]}
+              style={[styles.closeButton, { backgroundColor: theme.surfaceMuted }]}
+              accessibilityRole="button"
+              accessibilityLabel="Cancel"
               activeOpacity={0.7}
             >
               <X color={theme.textSecondary} size={20} />
             </TouchableOpacity>
 
-            <Text style={[styles.headerTitle, { color: theme.text }]}>Create Post</Text>
+            <Text style={[styles.headerTitle, { color: theme.text }]}>New Post</Text>
 
             <Animated.View style={{ transform: [{ scale: postButtonScale }] }}>
               <TouchableOpacity
@@ -138,15 +141,7 @@ export default function CreatePostScreen() {
               showsVerticalScrollIndicator={false}
             >
               <View style={styles.composerRow}>
-                <View style={[styles.avatar, { backgroundColor: theme.secondary }]}>
-                  {currentUser?.profileImage ? (
-                    <Image source={{ uri: currentUser.profileImage }} style={styles.avatarImage} />
-                  ) : (
-                    <Text style={[styles.avatarText, { color: theme.primary }]}>
-                      {currentUser?.username?.[0]?.toUpperCase() ?? '?'}
-                    </Text>
-                  )}
-                </View>
+                <Avatar uri={currentUser?.profileImage} name={currentUser?.username} size={44} />
                 <View style={styles.composerContent}>
                   <Text style={[styles.username, { color: theme.text }]}>
                     {currentUser?.username ?? 'You'}
@@ -154,7 +149,7 @@ export default function CreatePostScreen() {
                   <TextInput
                     style={[styles.input, { color: theme.text }]}
                     placeholder="Share an experience, thought, or memory..."
-                    placeholderTextColor={theme.textSecondary}
+                    placeholderTextColor={theme.textTertiary}
                     value={postContent}
                     onChangeText={(text) => {
                       if (text.length <= maxChars) {
@@ -201,11 +196,11 @@ export default function CreatePostScreen() {
               )}
             </ScrollView>
 
-            <View style={[styles.toolbar, { backgroundColor: theme.cardBg, borderTopColor: theme.border }]}>
+            <View style={[styles.toolbar, { backgroundColor: theme.cardBg, borderTopColor: theme.hairline }]}>
               <View style={styles.toolbarActions}>
                 <TouchableOpacity
                   onPress={takePhoto}
-                  style={[styles.toolbarButton, { backgroundColor: theme.background }]}
+                  style={[styles.toolbarButton, { backgroundColor: theme.surfaceMuted }]}
                   activeOpacity={0.7}
                 >
                   <Camera color={theme.primary} size={20} />
@@ -213,7 +208,7 @@ export default function CreatePostScreen() {
                 </TouchableOpacity>
                 <TouchableOpacity
                   onPress={pickImage}
-                  style={[styles.toolbarButton, { backgroundColor: theme.background }]}
+                  style={[styles.toolbarButton, { backgroundColor: theme.surfaceMuted }]}
                   activeOpacity={0.7}
                 >
                   <ImagePlus color={theme.primary} size={20} />

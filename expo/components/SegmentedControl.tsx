@@ -1,6 +1,5 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
-import * as Haptics from 'expo-haptics';
 import type { LucideIcon } from 'lucide-react-native';
 import { pinkTheme } from '@/constants/colors';
 import { type, radius } from '@/constants/design';
@@ -37,10 +36,9 @@ export default function SegmentedControl<T extends string>({
           <TouchableOpacity
             key={segmentValue}
             style={[styles.segment, compact && styles.segmentCompact, selected && styles.segmentSelected]}
+            // Callers give their own haptic feedback in onChange.
             onPress={() => {
-              if (selected) return;
-              Haptics.selectionAsync();
-              onChange(segmentValue);
+              if (!selected) onChange(segmentValue);
             }}
             activeOpacity={0.7}
             accessibilityRole="tab"

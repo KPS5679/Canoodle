@@ -25,3 +25,19 @@ export function formatRelativeTime(timestamp: number, now: number = Date.now()):
 export function formatFullDate(timestamp: number): string {
   return new Date(timestamp).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 }
+
+/** Chat separators: "17:17" today, "Yesterday 17:17", "Mon 17:17" this
+ * week, then "28 Sept, 17:17". A bare time is ambiguous across days. */
+export function formatChatTimestamp(timestamp: number, now: number = Date.now()): string {
+  const date = new Date(timestamp);
+  const time = date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  const startOfToday = new Date(now);
+  startOfToday.setHours(0, 0, 0, 0);
+  const dayMs = 86400000;
+  if (timestamp >= startOfToday.getTime()) return time;
+  if (timestamp >= startOfToday.getTime() - dayMs) return `Yesterday ${time}`;
+  if (timestamp >= startOfToday.getTime() - 6 * dayMs) {
+    return `${date.toLocaleDateString('en-GB', { weekday: 'short' })} ${time}`;
+  }
+  return `${date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}, ${time}`;
+}

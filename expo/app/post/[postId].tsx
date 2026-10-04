@@ -1,14 +1,18 @@
 import React, { useState } from 'react';
-import { View, StyleSheet, Text, TextInput, TouchableOpacity, ScrollView, Image, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, StyleSheet, Text, TextInput, TouchableOpacity, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
-import { Heart, MessageCircle, Send, Flag } from 'lucide-react-native';
+import { MessageCircle, ArrowUp, Flag } from 'lucide-react-native';
 import { Alert } from 'react-native';
 import { useApp } from '@/contexts/AppContext';
 import BackHeader from '@/components/BackHeader';
 import { useLocalSearchParams, router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { fetchPostsForUser, myPostsQueryKey } from '@/lib/supabase-data';
+import PostCard from '@/components/PostCard';
+import Avatar from '@/components/Avatar';
+import { type, radius, elevation } from '@/constants/design';
+import { formatRelativeTime } from '@/lib/format';
 
 export default function PostDetailScreen() {
   const { postId } = useLocalSearchParams();
@@ -32,8 +36,6 @@ export default function PostDetailScreen() {
       </SafeAreaView>
     );
   }
-
-  const hasLiked = currentUser ? (post.likedBy || []).includes(currentUser.id) : false;
 
   const REPORT_REASONS = ['Spam', 'Explicit/non-consensual content', 'Harassment', 'Fake or misleading', 'Other'] as const;
 
@@ -59,10 +61,8 @@ export default function PostDetailScreen() {
     ]);
   };
 
-  const handleLike = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    likePost(post.id);
-  };
+  // PostCard gives its own haptic and animation when liked.
+  const handleLikeId = (id: string) => likePost(id);
 
   const handleComment = () => {
     if (!commentText.trim()) {
@@ -74,23 +74,11 @@ export default function PostDetailScreen() {
     setCommentText('');
   };
 
-  const formatTime = (timestamp: number) => {
-    const now = Date.now();
-    const diff = now - timestamp;
-    const minutes = Math.floor(diff / 60000);
-    const hours = Math.floor(diff / 3600000);
-    const days = Math.floor(diff / 86400000);
-
-    if (minutes < 1) return 'Just now';
-    if (minutes < 60) return `${minutes}m ago`;
-    if (hours < 24) return `${hours}h ago`;
-    return `${days}d ago`;
-  };
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
-      <KeyboardAvoidingView 
-        style={styles.keyboardView} 
+      <KeyboardAvoidingView
+        style={styles.keyboardView}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         keyboardVerticalOffset={0}
       >
@@ -101,155 +89,91 @@ export default function PostDetailScreen() {
             router.back();
           }}
           title="Post"
-          backButtonPadding={4}
-          rightSpacerWidth={32}
+          rightElement={
+            post.userId !== currentUser?.id ? (
+              <TouchableOpacity
+                style={[styles.headerButton, { backgroundColor: theme.cardBg }]}
+                onPress={handleReportPost}
+                testID="report-post"
+                accessibilityRole="button"
+                accessibilityLabel="Report post"
+              >
+                <Flag color={theme.text} size={17} strokeWidth={2.2} />
+              </TouchableOpacity>
+            ) : undefined
+          }
         />
 
-        <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-          <View style={[styles.postCard, { backgroundColor: theme.cardBg }]}>
-            <View style={styles.postHeader}>
-              <TouchableOpacity
-                style={styles.postHeaderIdentity}
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  router.push(`/user/${post.userId}`);
-                }}
-              >
-                <View style={[styles.postAvatar, { backgroundColor: theme.secondary }]}>
-                  {post.profileImage ? (
-                    <Image source={{ uri: post.profileImage }} style={styles.avatarImage} />
-                  ) : (
-                    <Text style={[styles.avatarText, { color: theme.primary }]}>
-                      {post.username[0].toUpperCase()}
-                    </Text>
-                  )}
-                </View>
-                <View style={styles.postInfo}>
-                  <Text style={[styles.postUsername, { color: theme.text }]}>{post.username}</Text>
-                  <Text style={[styles.postTime, { color: theme.textSecondary }]}>
-                    {formatTime(post.timestamp)}
-                  </Text>
-                </View>
-              </TouchableOpacity>
-              {post.userId !== currentUser?.id && (
-                <TouchableOpacity
-                  style={styles.reportPostButton}
-                  onPress={handleReportPost}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  testID="report-post"
-                >
-                  <Flag color={theme.textSecondary} size={16} />
-                </TouchableOpacity>
-              )}
-            </View>
-            {post.content ? (
-              <Text style={[styles.postContent, { color: theme.text }]}>{post.content}</Text>
-            ) : null}
-            {post.image && <Image source={{ uri: post.image }} style={styles.postImage} />}
-            <View style={styles.postFooter}>
-              <TouchableOpacity style={styles.footerButton} onPress={handleLike}>
-                <Heart 
-                  color={hasLiked ? theme.primary : theme.textSecondary} 
-                  size={24} 
-                  fill={hasLiked ? theme.primary : 'none'}
-                />
-                <Text style={[styles.footerButtonText, { color: hasLiked ? theme.primary : theme.textSecondary }]}>
-                  {post.likes}
-                </Text>
-              </TouchableOpacity>
-              <View style={styles.footerButton}>
-                <MessageCircle color={theme.primary} size={24} />
-                <Text style={[styles.footerButtonText, { color: theme.textSecondary }]}>
-                  {(post.comments || []).length}
-                </Text>
-              </View>
-            </View>
-          </View>
+        <ScrollView style={styles.content} contentContainerStyle={styles.contentInner} showsVerticalScrollIndicator={false}>
+          <PostCard post={post} currentUserId={currentUser?.id} onLike={handleLikeId} detail />
 
-          <View style={styles.commentsSection}>
-            <Text style={[styles.commentsTitle, { color: theme.text }]}>
-              Comments ({(post.comments || []).length})
-            </Text>
-            {(post.comments || []).length === 0 ? (
-              <View style={[styles.emptyComments, { backgroundColor: theme.cardBg }]}>
-                <MessageCircle color={theme.textSecondary} size={32} />
-                <Text style={[styles.emptyCommentsText, { color: theme.textSecondary }]}>
-                  No comments yet
-                </Text>
-                <Text style={[styles.emptyCommentsSubtext, { color: theme.textSecondary }]}>
-                  Be the first to comment!
-                </Text>
+          <Text style={[styles.commentsTitle, { color: theme.textSecondary }]}>
+            {(post.comments || []).length === 0 ? 'Comments' : (post.comments || []).length === 1 ? '1 comment' : `${(post.comments || []).length} comments`}
+          </Text>
+          {(post.comments || []).length === 0 ? (
+            <View style={[styles.emptyComments, { backgroundColor: theme.cardBg }]}>
+              <View style={[styles.emptyIcon, { backgroundColor: theme.surfaceMuted }]}>
+                <MessageCircle color={theme.textSecondary} size={22} />
               </View>
-            ) : (
-              (post.comments || []).map((comment) => (
-                <View key={comment.id} style={[styles.commentCard, { backgroundColor: theme.cardBg }]}>
+              <Text style={[styles.emptyCommentsText, { color: theme.text }]}>No comments yet</Text>
+              <Text style={[styles.emptyCommentsSubtext, { color: theme.textSecondary }]}>Start the conversation.</Text>
+            </View>
+          ) : (
+            <View style={[styles.commentsCard, { backgroundColor: theme.cardBg }]}>
+              {(post.comments || []).map((comment, index) => (
+                <View
+                  key={comment.id}
+                  style={[styles.commentRow, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.hairline }]}
+                >
                   <TouchableOpacity
                     onPress={() => {
                       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                       router.push(`/user/${comment.userId}`);
                     }}
+                    accessibilityLabel={`${comment.username}'s profile`}
                   >
-                    <View style={[styles.commentAvatar, { backgroundColor: theme.secondary }]}>
-                      {comment.profileImage ? (
-                        <Image source={{ uri: comment.profileImage }} style={styles.commentAvatarImage} />
-                      ) : (
-                        <Text style={[styles.commentAvatarText, { color: theme.primary }]}>
-                          {comment.username[0].toUpperCase()}
-                        </Text>
-                      )}
-                    </View>
+                    <Avatar uri={comment.profileImage} name={comment.username} size={34} />
                   </TouchableOpacity>
                   <View style={styles.commentContent}>
-                    <View style={styles.commentHeader}>
-                      <TouchableOpacity
-                        onPress={() => {
-                          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                          router.push(`/user/${comment.userId}`);
-                        }}
-                      >
-                        <Text style={[styles.commentUsername, { color: theme.text }]}>
-                          {comment.username}
-                        </Text>
-                      </TouchableOpacity>
-                      <Text style={[styles.commentTime, { color: theme.textSecondary }]}>
-                        {formatTime(comment.timestamp)}
-                      </Text>
-                    </View>
                     <Text style={[styles.commentText, { color: theme.text }]}>
+                      <Text
+                        style={styles.commentUsername}
+                        onPress={() => router.push(`/user/${comment.userId}`)}
+                      >
+                        {comment.username}
+                      </Text>
+                      {'  '}
                       {comment.content}
                     </Text>
+                    <Text style={[styles.commentTime, { color: theme.textTertiary }]}>{formatRelativeTime(comment.timestamp)}</Text>
                   </View>
                 </View>
-              ))
-            )}
-          </View>
+              ))}
+            </View>
+          )}
         </ScrollView>
 
-        <View style={[styles.commentInput, { backgroundColor: theme.cardBg, borderTopColor: theme.border }]}>
-          <View style={[styles.avatar, { backgroundColor: theme.secondary }]}>
-            {currentUser?.profileImage ? (
-              <Image source={{ uri: currentUser.profileImage }} style={styles.avatarImage} />
-            ) : (
-              <Text style={[styles.avatarText, { color: theme.primary }]}>
-                {currentUser?.username[0].toUpperCase()}
-              </Text>
-            )}
+        <View style={[styles.composer, { backgroundColor: theme.cardBg, borderTopColor: theme.hairline }]}>
+          <Avatar uri={currentUser?.profileImage} name={currentUser?.username} size={34} />
+          <View style={[styles.inputPill, { backgroundColor: theme.surfaceMuted }]}>
+            <TextInput
+              style={[styles.input, { color: theme.text }]}
+              placeholder="Add a comment…"
+              placeholderTextColor={theme.textTertiary}
+              value={commentText}
+              onChangeText={setCommentText}
+              multiline
+            />
+            <TouchableOpacity
+              onPress={handleComment}
+              style={[styles.sendButton, { backgroundColor: commentText.trim() ? theme.primary : theme.border }]}
+              disabled={!commentText.trim()}
+              accessibilityRole="button"
+              accessibilityLabel="Post comment"
+            >
+              <ArrowUp color="#FFFFFF" size={17} strokeWidth={2.6} />
+            </TouchableOpacity>
           </View>
-          <TextInput
-            style={[styles.input, { color: theme.text, borderColor: theme.border }]}
-            placeholder="Add a comment..."
-            placeholderTextColor={theme.textSecondary}
-            value={commentText}
-            onChangeText={setCommentText}
-            multiline
-          />
-          <TouchableOpacity
-            onPress={handleComment}
-            style={[styles.sendButton, { backgroundColor: commentText.trim() ? theme.primary : theme.border }]}
-            disabled={!commentText.trim()}
-          >
-            <Send color="#FFFFFF" size={18} />
-          </TouchableOpacity>
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -266,195 +190,112 @@ const styles = StyleSheet.create({
   content: {
     flex: 1,
   },
-  postCard: {
-    margin: 16,
-    padding: 16,
-    borderRadius: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 3,
+  contentInner: {
+    paddingBottom: 24,
   },
-  postHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 12,
+  errorText: {
+    ...type.callout,
+    textAlign: 'center',
+    marginTop: 40,
   },
-  postHeaderIdentity: {
-    flexDirection: 'row',
-    gap: 12,
-    flex: 1,
-  },
-  reportPostButton: {
-    padding: 6,
-  },
-  postAvatar: {
+  headerButton: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    justifyContent: 'center',
     alignItems: 'center',
-  },
-  avatarImage: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-  },
-  avatarText: {
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  postInfo: {
-    flex: 1,
     justifyContent: 'center',
-  },
-  postUsername: {
-    fontSize: 16,
-    fontWeight: '700',
-    marginBottom: 2,
-  },
-  postTime: {
-    fontSize: 13,
-  },
-  postContent: {
-    fontSize: 15,
-    lineHeight: 22,
-    marginBottom: 12,
-  },
-  postImage: {
-    width: '100%',
-    height: 240,
-    borderRadius: 12,
-    marginBottom: 12,
-  },
-  postFooter: {
-    flexDirection: 'row',
-    gap: 24,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(0,0,0,0.05)',
-  },
-  footerButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  footerButtonText: {
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  commentsSection: {
-    paddingHorizontal: 16,
-    paddingBottom: 100,
+    ...elevation.card,
   },
   commentsTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-    marginBottom: 16,
+    ...type.overline,
+    marginTop: 24,
+    marginBottom: 8,
+    marginHorizontal: 18,
   },
-  emptyComments: {
-    padding: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 3,
+  commentsCard: {
+    marginHorizontal: 12,
+    borderRadius: radius.xl,
+    overflow: 'hidden',
+    ...elevation.card,
   },
-  emptyCommentsText: {
-    fontSize: 16,
-    fontWeight: '600',
-    marginTop: 12,
-  },
-  emptyCommentsSubtext: {
-    fontSize: 14,
-    marginTop: 4,
-  },
-  commentCard: {
+  commentRow: {
     flexDirection: 'row',
     gap: 12,
-    padding: 16,
-    borderRadius: 16,
-    marginBottom: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  commentAvatar: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  commentAvatarImage: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-  },
-  commentAvatarText: {
-    fontSize: 14,
-    fontWeight: '700',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
   },
   commentContent: {
     flex: 1,
+    gap: 4,
   },
-  commentHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 6,
+  commentText: {
+    ...type.subhead,
+    fontWeight: '400',
+    lineHeight: 20,
   },
   commentUsername: {
-    fontSize: 15,
     fontWeight: '700',
   },
   commentTime: {
-    fontSize: 12,
+    ...type.caption,
+    fontWeight: '500',
   },
-  commentText: {
-    fontSize: 14,
-    lineHeight: 20,
-  },
-  commentInput: {
-    flexDirection: 'row',
+  emptyComments: {
     alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderTopWidth: 1,
+    gap: 4,
+    marginHorizontal: 12,
+    paddingVertical: 28,
+    borderRadius: radius.xl,
+    ...elevation.card,
   },
-  avatar: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+  emptyIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
     justifyContent: 'center',
-    alignItems: 'center',
+    marginBottom: 6,
+  },
+  emptyCommentsText: {
+    ...type.headline,
+  },
+  emptyCommentsSubtext: {
+    ...type.footnote,
+    fontWeight: '400',
+  },
+  composer: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingTop: 10,
+    paddingBottom: 26,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  inputPill: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    borderRadius: 20,
+    paddingLeft: 14,
+    paddingRight: 5,
+    paddingVertical: 5,
+    minHeight: 40,
   },
   input: {
     flex: 1,
+    ...type.subhead,
+    fontWeight: '400',
     maxHeight: 100,
-    borderWidth: 1,
-    borderRadius: 20,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    fontSize: 15,
+    paddingTop: 6,
+    paddingBottom: 6,
   },
   sendButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    justifyContent: 'center',
+    width: 30,
+    height: 30,
+    borderRadius: 15,
     alignItems: 'center',
-  },
-  errorText: {
-    fontSize: 16,
-    textAlign: 'center',
-    marginTop: 20,
+    justifyContent: 'center',
+    marginLeft: 6,
   },
 });

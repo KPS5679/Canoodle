@@ -14,9 +14,10 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, Stack } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { Mail, Lock, KeyRound, Eye, EyeOff, ArrowLeft } from 'lucide-react-native';
+import { Mail, Lock, KeyRound, Eye, EyeOff, ChevronLeft } from 'lucide-react-native';
 import { supabase } from '@/lib/supabase';
 import { pinkTheme } from '@/constants/colors';
+import { type, elevation } from '@/constants/design';
 
 const MIN_PASSWORD_LENGTH = 6;
 
@@ -114,7 +115,7 @@ export default function ForgotPasswordScreen() {
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             accessibilityLabel="Back"
           >
-            <ArrowLeft color={theme.primary} size={24} />
+            <ChevronLeft color={theme.text} size={22} strokeWidth={2.4} style={{ marginLeft: -2 }} />
           </TouchableOpacity>
           <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.keyboardView}>
             <ScrollView
@@ -124,7 +125,7 @@ export default function ForgotPasswordScreen() {
             >
               <View style={styles.headerContainer}>
                 <View style={[styles.iconCircle, { backgroundColor: theme.secondary }]}>
-                  <KeyRound color={theme.primary} size={34} />
+                  <KeyRound color={theme.primary} size={32} strokeWidth={2.2} />
                 </View>
                 <Text style={[styles.title, { color: theme.text }]}>
                   {step === 'email' ? 'Reset Password' : 'Check Your Email'}
@@ -138,7 +139,7 @@ export default function ForgotPasswordScreen() {
 
               <View style={styles.formContainer}>
                 {step === 'email' ? (
-                  <View style={[styles.inputContainer, { borderColor: theme.border, backgroundColor: theme.cardBg }]}>
+                  <View style={[styles.inputContainer, { borderColor: 'transparent', backgroundColor: theme.cardBg }]}>
                     <Mail color={theme.textSecondary} size={20} />
                     <TextInput
                       style={[styles.input, { color: theme.text }]}
@@ -155,7 +156,7 @@ export default function ForgotPasswordScreen() {
                   </View>
                 ) : (
                   <>
-                    <View style={[styles.inputContainer, { borderColor: theme.border, backgroundColor: theme.cardBg }]}>
+                    <View style={[styles.inputContainer, { borderColor: 'transparent', backgroundColor: theme.cardBg }]}>
                       <KeyRound color={theme.textSecondary} size={20} />
                       <TextInput
                         style={[styles.input, styles.codeInput, { color: theme.text }]}
@@ -170,7 +171,7 @@ export default function ForgotPasswordScreen() {
                         testID="reset-code-input"
                       />
                     </View>
-                    <View style={[styles.inputContainer, { borderColor: theme.border, backgroundColor: theme.cardBg }]}>
+                    <View style={[styles.inputContainer, { borderColor: 'transparent', backgroundColor: theme.cardBg }]}>
                       <Lock color={theme.textSecondary} size={20} />
                       <TextInput
                         style={[styles.input, { color: theme.text }]}
@@ -194,7 +195,7 @@ export default function ForgotPasswordScreen() {
                         )}
                       </TouchableOpacity>
                     </View>
-                    <View style={[styles.inputContainer, { borderColor: theme.border, backgroundColor: theme.cardBg }]}>
+                    <View style={[styles.inputContainer, { borderColor: 'transparent', backgroundColor: theme.cardBg }]}>
                       <Lock color={theme.textSecondary} size={20} />
                       <TextInput
                         style={[styles.input, { color: theme.text }]}
@@ -246,11 +247,15 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   backButton: {
-    marginLeft: 20,
+    marginLeft: 16,
     marginTop: 8,
     width: 40,
     height: 40,
+    borderRadius: 20,
+    backgroundColor: pinkTheme.cardBg,
+    alignItems: 'center',
     justifyContent: 'center',
+    ...elevation.card,
   },
   keyboardView: {
     flex: 1,
@@ -266,17 +271,16 @@ const styles = StyleSheet.create({
     marginBottom: 32,
   },
   iconCircle: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
+    width: 84,
+    height: 84,
+    borderRadius: 26,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 24,
   },
   title: {
-    fontSize: 32,
-    fontWeight: '800',
-    marginBottom: 10,
+    ...type.largeTitle,
+    marginBottom: 8,
     textAlign: 'center',
   },
   subtitle: {
@@ -296,6 +300,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     height: 56,
     gap: 12,
+    ...elevation.card,
   },
   input: {
     flex: 1,
@@ -312,11 +317,7 @@ const styles = StyleSheet.create({
     height: 56,
     borderRadius: 16,
     marginTop: 6,
-    shadowColor: '#FF6B9D',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
+    ...elevation.accent,
   },
   primaryButtonDisabled: {
     opacity: 0.6,

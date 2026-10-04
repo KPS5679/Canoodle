@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, Pressable, StyleSheet, Animated } from 'react-native';
 import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
@@ -36,14 +36,19 @@ type PostCardProps = {
   post: Post;
   currentUserId?: string;
   onLike: (postId: string) => void;
+  /** On the post's own screen: tapping the card or comment icon doesn't
+   * open the post again. */
+  detail?: boolean;
 };
 
-export default function PostCard({ post, currentUserId, onLike }: PostCardProps) {
+export default function PostCard({ post, currentUserId, onLike, detail = false }: PostCardProps) {
   const hasLiked = !!currentUserId && (post.likedBy || []).includes(currentUserId);
   const pin = post.content ? parsePinPost(post.content) : null;
-  const heartScale = useRef(new Animated.Value(1)).current;
+  // Created once per card; state rather than a ref so it's safe to read in render.
+  const [heartScale] = useState(() => new Animated.Value(1));
 
   const openPost = () => {
+    if (detail) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     router.push(`/post/${post.id}`);
   };
@@ -56,7 +61,7 @@ export default function PostCard({ post, currentUserId, onLike }: PostCardProps)
   };
 
   return (
-    <Pressable onPress={openPost} style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}>
+    <Pressable onPress={openPost} disabled={detail} style={({ pressed }) => [styles.card, pressed && !detail && styles.cardPressed]}>
       <View style={styles.header}>
         <TouchableOpacity
           style={styles.author}

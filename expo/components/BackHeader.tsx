@@ -1,7 +1,8 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
-import { ArrowLeft } from 'lucide-react-native';
-import { glowChromeSoft } from '@/constants/colors';
+import { ChevronLeft } from 'lucide-react-native';
+import { pinkTheme } from '@/constants/colors';
+import { type, elevation } from '@/constants/design';
 
 interface HeaderTheme {
   cardBg: string;
@@ -18,13 +19,15 @@ interface BackHeaderProps {
   paddingVertical?: number;
   rightElement?: React.ReactNode;
   rightSpacerWidth?: number;
+  /** No longer used - the back button is a fixed round button. Kept so
+   * existing call sites still type-check. */
   backButtonPadding?: number;
   hitSlop?: { top: number; bottom: number; left: number; right: number };
   style?: StyleProp<ViewStyle>;
 }
 
 /**
- * The small pink-arrow "back + centered title" row used at the top of
+ * The "back + centered title" row used at the top of
  * nested screens (friends, post, messages list/new, user profile, ...).
  * Pulled out of those individual screens since they'd all converged on the
  * same row - a back arrow on the left, an optional title in the middle, and
@@ -42,37 +45,31 @@ export default function BackHeader({
   theme,
   onBack,
   title,
-  titleFontSize = 20,
-  titleFontWeight = '800',
-  paddingVertical = 16,
+  titleFontSize = 17,
+  titleFontWeight = '700',
+  paddingVertical = 10,
   rightElement,
-  rightSpacerWidth = 24,
-  backButtonPadding = 0,
+  rightSpacerWidth = 40,
   hitSlop,
   style,
 }: BackHeaderProps) {
   return (
-    <View
-      style={[
-        styles.header,
-        glowChromeSoft,
-        {
-          backgroundColor: theme.cardBg,
-          paddingVertical,
-        },
-        style,
-      ]}
-    >
-      <TouchableOpacity onPress={onBack} hitSlop={hitSlop} style={{ padding: backButtonPadding }}>
-        <ArrowLeft color={theme.primary} size={24} />
+    <View style={[styles.header, { paddingVertical }, style]}>
+      <TouchableOpacity
+        onPress={onBack}
+        hitSlop={hitSlop ?? { top: 8, bottom: 8, left: 8, right: 8 }}
+        style={styles.backButton}
+        accessibilityRole="button"
+        accessibilityLabel="Back"
+      >
+        <ChevronLeft color={pinkTheme.text} size={22} strokeWidth={2.4} style={styles.backIcon} />
       </TouchableOpacity>
 
       {title ? (
         <Text
-          style={[
-            styles.headerTitle,
-            { color: theme.primary, fontSize: titleFontSize, fontWeight: titleFontWeight },
-          ]}
+          style={[styles.headerTitle, { fontSize: titleFontSize, fontWeight: titleFontWeight }]}
+          numberOfLines={1}
+          accessibilityRole="header"
         >
           {title}
         </Text>
@@ -90,10 +87,26 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
     zIndex: 1,
   },
+  backButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: pinkTheme.cardBg,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...elevation.card,
+  },
+  backIcon: {
+    marginLeft: -2,
+  },
   headerTitle: {
-    fontWeight: '800',
+    ...type.headline,
+    color: pinkTheme.text,
+    flexShrink: 1,
+    textAlign: 'center',
+    marginHorizontal: 12,
   },
 });
