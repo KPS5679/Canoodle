@@ -57,7 +57,8 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
         const profile = await getUserProfile(supabaseUser.id);
         if (profile) {
           console.log('Loaded user profile from Supabase:', profile.username);
-          return profile;
+          // The profiles table no longer exposes email; the session has it.
+          return { ...profile, email: supabaseUser.email ?? '' };
         }
         const newUser = buildUserFromSupabase(supabaseUser);
         console.log('No Supabase profile found, creating new one for:', newUser.username);

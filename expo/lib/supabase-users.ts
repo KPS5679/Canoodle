@@ -82,6 +82,13 @@ function userToRow(user: User): Omit<ProfileRow, 'id'> & { id: string } {
   };
 }
 
+/** Every profile column the app may read. Email is deliberately absent:
+ * the API no longer lets anyone select it (see
+ * supabase-migration-11-security-hardening.sql), and the signed-in user's
+ * own email comes from their auth session instead. */
+const PROFILE_COLUMNS =
+  'id, username, bio, profile_image, privacy_mode, is_private, shags_count, single_player_count, authenticated_shags_count, star_ratings, created_at, updated_at';
+
 export async function saveUserProfile(user: User): Promise<void> {
   console.log('Supabase: Saving user profile for UID:', user.id);
   const row = userToRow(user);
@@ -91,7 +98,6 @@ export async function saveUserProfile(user: User): Promise<void> {
       {
         id: row.id,
         username: row.username,
-        email: row.email,
         bio: row.bio,
         profile_image: row.profile_image,
         shags_count: row.shags_count,
@@ -126,7 +132,7 @@ export async function getUserProfile(uid: string): Promise<User | null> {
   console.log('Supabase: Fetching user profile for UID:', uid);
   const { data, error } = await supabase
     .from('profiles')
-    .select('*')
+    .select(PROFILE_COLUMNS)
     .eq('id', uid)
     .maybeSingle();
 
@@ -167,7 +173,6 @@ export async function updateUserProfile(uid: string, updates: Partial<User>): Pr
   };
 
   if (updates.username !== undefined) updateData.username = updates.username;
-  if (updates.email !== undefined) updateData.email = updates.email;
   if (updates.bio !== undefined) updateData.bio = updates.bio;
   if (updates.profileImage !== undefined) updateData.profile_image = updates.profileImage;
   if (updates.shagsCount !== undefined) updateData.shags_count = updates.shagsCount;
