@@ -2,25 +2,36 @@
 // star shouldn't change hue. Spread into the theme below so call sites keep
 // using the familiar `theme.xyz` pattern instead of a second import.
 export const semanticColors = {
-  starRating: '#FFB800',
-  pinSinglePlayer: '#4169E1',
-  pinStandard: '#FF1493',
-  danger: '#E74C3C',
-  medalGold: '#FFD700',
-  medalSilver: '#C0C0C0',
-  medalBronze: '#CD7F32',
+  starRating: '#F5A524',
+  pinSinglePlayer: '#5A67F2',
+  pinStandard: '#E0356E',
+  danger: '#E5484D',
+  medalGold: '#C9970C',
+  medalSilver: '#9EA2AB',
+  medalBronze: '#B8733A',
 };
 
+/**
+ * The app's palette. Warm off-white surfaces and near-black ink carry the
+ * layout; the rose `primary` is the single accent, kept for what's active,
+ * selected or tappable so it still means something when you see it.
+ */
 export const pinkTheme = {
-  primary: '#FF6B9D',
-  secondary: '#FFB6D9',
-  accent: '#FF4081',
-  background: '#FFF5F9',
+  primary: '#E0356E',
+  /** Soft rose tint - selected chips, avatar fallbacks, badges. */
+  secondary: '#FCE8EF',
+  accent: '#C21E57',
+  background: '#FAF7F8',
   cardBg: '#FFFFFF',
-  text: '#2D1B2E',
-  textSecondary: '#8B6A8F',
-  border: '#FFD6E8',
-  shadow: 'rgba(255, 107, 157, 0.2)',
+  /** Inputs, segmented-control tracks, quiet fills on white. */
+  surfaceMuted: '#F4EFF1',
+  text: '#171215',
+  textSecondary: '#6E6369',
+  textTertiary: '#A3989E',
+  border: '#EDE6E9',
+  /** 1px dividers between rows inside a card. */
+  hairline: 'rgba(23, 18, 21, 0.08)',
+  shadow: 'rgba(23, 18, 21, 0.08)',
   ...semanticColors,
 };
 
@@ -41,23 +52,23 @@ export default {
  * everyday look.
  */
 export const glowChrome = {
-  shadowColor: '#FF6B9D',
-  shadowOffset: { width: 0, height: 0 },
-  shadowOpacity: 0.45,
-  shadowRadius: 14,
-  elevation: 10,
-  borderColor: 'rgba(255, 107, 157, 0.35)',
+  shadowColor: '#171215',
+  shadowOffset: { width: 0, height: 6 },
+  shadowOpacity: 0.1,
+  shadowRadius: 16,
+  elevation: 6,
+  borderColor: 'rgba(23, 18, 21, 0.06)',
   borderWidth: 1,
 };
 
 /** Same idea, gentler - for smaller chrome (tab bar bar itself, chips, small
  * buttons) where the full-strength radius above would look muddy. */
 export const glowChromeSoft = {
-  shadowColor: '#FF6B9D',
-  shadowOffset: { width: 0, height: 0 },
-  shadowOpacity: 0.5,
-  shadowRadius: 8,
-  elevation: 6,
+  shadowColor: '#171215',
+  shadowOffset: { width: 0, height: 4 },
+  shadowOpacity: 0.08,
+  shadowRadius: 10,
+  elevation: 4,
 };
 
 /** White glow behind the active tab bar icon, heart-shaped in the tab bar
@@ -80,13 +91,13 @@ export const activeTabGlow = {
  * matter what shadowColor says (the shadowColor below only really shows
  * up on iOS).
  */
-export const islandTint = 'rgba(255, 255, 255, 0.32)';
-export const islandBorder = 'rgba(255, 107, 157, 0.45)';
+export const islandTint = 'rgba(255, 255, 255, 0.72)';
+export const islandBorder = 'rgba(255, 255, 255, 0.9)';
 export const islandGlow = {
-  shadowColor: '#FF6B9D',
-  shadowOffset: { width: 0, height: 6 },
-  shadowOpacity: 0.35,
-  shadowRadius: 20,
+  shadowColor: '#171215',
+  shadowOffset: { width: 0, height: 10 },
+  shadowOpacity: 0.12,
+  shadowRadius: 24,
   elevation: 10,
 };
 
@@ -97,4 +108,4 @@ export const islandGlow = {
  * when not, so everything stays legible without needing a solid fill.
  */
 export const chromeIconActive = pinkTheme.primary;
-export const chromeIconInactive = '#B98CA3';
+export const chromeIconInactive = '#8E8389';

@@ -4,9 +4,11 @@ import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
 import * as Location from 'expo-location';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { MapPin, Star, X, Navigation, Clock, User, Users, Globe, Layers, BadgeCheck, Flag, Timer, Tag, Trash2 } from 'lucide-react-native';
+import { MapPin, MapPinPlus, Star, X, Navigation, Clock, User, Users, Globe, Layers, BadgeCheck, Flag, Timer, Tag, Trash2, ChevronsUpDown } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
 import { semanticColors, chromeIconActive } from '@/constants/colors';
+import GlowIsland from '@/components/GlowIsland';
+import { type, radius, elevation } from '@/constants/design';
 import type { Pin, PinScope } from '@/types';
 import { getDurationLabel } from '@/constants/durations';
 import { useTabBarInset } from '@/hooks/useTabBarInset';
@@ -323,26 +325,36 @@ export default function MapScreen() {
       )}
 
       <View style={styles.headerWrap} pointerEvents="box-none">
-        <Text style={styles.appName}>Shagg</Text>
+        <GlowIsland borderRadius={20} style={styles.wordmarkPill}>
+          <View style={[styles.wordmarkDot, { backgroundColor: theme.primary }]} />
+          <Text style={styles.appName}>Shagg</Text>
+        </GlowIsland>
       </View>
 
       <TouchableOpacity
         style={[styles.dropPinButton, { backgroundColor: theme.primary, bottom: tabBarInset + 16 }]}
         onPress={handleDropPin}
+        accessibilityRole="button"
+        accessibilityLabel="Drop a pin"
       >
-        <MapPin color="#FFFFFF" size={28} />
+        <MapPinPlus color="#FFFFFF" size={26} strokeWidth={2.3} />
       </TouchableOpacity>
 
       <TouchableOpacity
-        style={[styles.pinScopeButton, { backgroundColor: theme.primary, bottom: tabBarInset + 16 }]}
+        style={[styles.pinScopeButton, { bottom: tabBarInset + 22 }]}
         onPress={() => {
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
           cyclePinScope();
         }}
         testID="cycle-pin-scope"
+        accessibilityRole="button"
+        accessibilityLabel={`Showing ${pinScopeConfig[pinScope].label}. Tap to switch`}
       >
-        {React.createElement(pinScopeConfig[pinScope].Icon, { color: '#FFFFFF', size: 16 })}
-        <Text style={styles.pinScopeButtonText}>{pinScopeConfig[pinScope].label}</Text>
+        <GlowIsland borderRadius={22} style={styles.pinScopePill}>
+          {React.createElement(pinScopeConfig[pinScope].Icon, { color: theme.primary, size: 16, strokeWidth: 2.4 })}
+          <Text style={[styles.pinScopeButtonText, { color: theme.text }]}>{pinScopeConfig[pinScope].label}</Text>
+          <ChevronsUpDown color={theme.textTertiary} size={14} />
+        </GlowIsland>
       </TouchableOpacity>
 
       {selectedGroup && (
@@ -423,13 +435,13 @@ export default function MapScreen() {
                       </View>
 
                       <View style={styles.pinDetailMeta}>
-                        <View style={[styles.metaChip, { backgroundColor: theme.background }]}>
+                        <View style={[styles.metaChip, { backgroundColor: theme.surfaceMuted }]}>
                           <Image source={{ uri: getPositionIcon(pin) }} style={styles.metaChipIcon} />
                           <Text style={[styles.metaChipText, { color: theme.text }]}>
                             {getPositionLabel(pin.position)}
                           </Text>
                         </View>
-                        <View style={[styles.metaChip, { backgroundColor: theme.background }]}>
+                        <View style={[styles.metaChip, { backgroundColor: theme.surfaceMuted }]}>
                           <View style={styles.starsRow}>
                             {[1, 2, 3, 4, 5].map((s) => (
                               <Star
@@ -442,7 +454,7 @@ export default function MapScreen() {
                           </View>
                         </View>
                         {getDurationLabel(pin.duration) && (
-                          <View style={[styles.metaChip, { backgroundColor: theme.background }]}>
+                          <View style={[styles.metaChip, { backgroundColor: theme.surfaceMuted }]}>
                             <Timer color={theme.textSecondary} size={14} />
                             <Text style={[styles.metaChipText, { color: theme.text }]}>
                               {getDurationLabel(pin.duration)}
@@ -450,7 +462,7 @@ export default function MapScreen() {
                           </View>
                         )}
                         {pin.isSinglePlayer && (
-                          <View style={[styles.metaChip, { backgroundColor: theme.background }]}>
+                          <View style={[styles.metaChip, { backgroundColor: theme.surfaceMuted }]}>
                             <User color={semanticColors.pinSinglePlayer} size={14} />
                             <Text style={[styles.metaChipText, { color: semanticColors.pinSinglePlayer }]}>
                               Single Player
@@ -458,7 +470,7 @@ export default function MapScreen() {
                           </View>
                         )}
                         {pin.isAuthenticated && (
-                          <View style={[styles.metaChip, { backgroundColor: theme.background }]}>
+                          <View style={[styles.metaChip, { backgroundColor: theme.surfaceMuted }]}>
                             <BadgeCheck color={semanticColors.medalGold} size={14} />
                             <Text style={[styles.metaChipText, { color: semanticColors.medalGold }]}>
                               Authenticated
@@ -493,7 +505,7 @@ export default function MapScreen() {
                         <View style={styles.ownerActions}>
                           {canTag(pin) && (
                             <TouchableOpacity
-                              style={[styles.ownerActionButton, { backgroundColor: theme.background }]}
+                              style={[styles.ownerActionButton, { backgroundColor: theme.surfaceMuted }]}
                               onPress={() => openTag(pin)}
                               testID={`tag-pin-${pin.id}`}
                             >
@@ -502,7 +514,7 @@ export default function MapScreen() {
                             </TouchableOpacity>
                           )}
                           <TouchableOpacity
-                            style={[styles.ownerActionButton, { backgroundColor: theme.background }]}
+                            style={[styles.ownerActionButton, { backgroundColor: theme.surfaceMuted }]}
                             onPress={() => confirmDelete(pin, () => removeFromOpenCard(pin.id))}
                             testID={`delete-pin-${pin.id}`}
                           >
@@ -584,47 +596,47 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     zIndex: 5,
   },
+  wordmarkPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    paddingHorizontal: 16,
+    height: 40,
+  },
+  wordmarkDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
   appName: {
-    fontSize: 20,
+    fontSize: 19,
     fontWeight: '800',
+    letterSpacing: -0.5,
     color: chromeIconActive,
-    textShadowColor: 'rgba(255,255,255,0.85)',
-    textShadowOffset: { width: 0, height: 0 },
-    textShadowRadius: 10,
   },
   dropPinButton: {
     position: 'absolute',
     right: 20,
-    width: 64,
-    height: 64,
-    borderRadius: 32,
+    width: 62,
+    height: 62,
+    borderRadius: 31,
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 8,
+    ...elevation.accent,
   },
   pinScopeButton: {
     position: 'absolute',
     left: 20,
+  },
+  pinScopePill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 7,
     paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderRadius: 24,
-    minHeight: 44,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 8,
-    elevation: 8,
+    height: 44,
   },
   pinScopeButtonText: {
-    color: '#FFFFFF',
-    fontSize: 14,
+    ...type.subhead,
     fontWeight: '700',
   },
   markerContainer: {
@@ -690,14 +702,10 @@ const styles = StyleSheet.create({
     right: 12,
   },
   pinDetailCard: {
-    borderRadius: 24,
+    borderRadius: radius.xl + 2,
     overflow: 'hidden',
     maxHeight: PIN_CARD_HEIGHT + 40,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 16,
-    elevation: 12,
+    ...elevation.raised,
   },
   pinDetailHandle: {
     width: 36,
@@ -761,8 +769,8 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   pinDetailLocation: {
-    fontSize: 16,
-    fontWeight: '700' as const,
+    ...type.title3,
+    fontSize: 17,
     flex: 1,
   },
   pinDetailDateRow: {
@@ -816,9 +824,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: radius.pill,
   },
   metaChipIcon: {
     width: 22,
@@ -834,8 +842,8 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   pinDetailDescription: {
-    fontSize: 14,
-    lineHeight: 20,
-    fontWeight: '400' as const,
+    ...type.body,
+    fontSize: 15,
+    lineHeight: 21,
   },
 });

@@ -7,7 +7,7 @@ import { Platform, StyleSheet, Text, TouchableOpacity, View } from "react-native
 import * as Haptics from "expo-haptics";
 import { TAB_ISLAND_HEIGHT, useTabIslandBottom } from "@/hooks/useTabBarInset";
 import { useApp } from "@/contexts/AppContext";
-import { chromeIconActive, chromeIconInactive } from "@/constants/colors";
+import { chromeIconActive, chromeIconInactive, pinkTheme } from "@/constants/colors";
 import GlowIsland from "@/components/GlowIsland";
 
 const { Navigator } = createMaterialTopTabNavigator();
@@ -53,6 +53,9 @@ function AppTabBar({ state, navigation }: AppTabBarProps) {
             <TouchableOpacity
               key={route.name}
               style={styles.tabButton}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: focused }}
+              accessibilityLabel={config.title}
               activeOpacity={0.7}
               onPress={() => {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -64,7 +67,7 @@ function AppTabBar({ state, navigation }: AppTabBarProps) {
                 <config.Icon
                   color={focused ? chromeIconActive : chromeIconInactive}
                   size={22}
-                  strokeWidth={focused ? 2.5 : 2}
+                  strokeWidth={focused ? 2.4 : 1.9}
                 />
               </View>
               <Text style={[styles.tabLabel, { color: focused ? chromeIconActive : chromeIconInactive }]}>
@@ -138,8 +141,8 @@ export default function TabLayout() {
 const styles = StyleSheet.create({
   tabBarPositioner: {
     position: "absolute",
-    left: 20,
-    right: 20,
+    left: 24,
+    right: 24,
   },
   tabBarInner: {
     flexDirection: "row",
@@ -153,25 +156,22 @@ const styles = StyleSheet.create({
     minHeight: 44,
   },
   iconStack: {
-    width: 40,
-    height: 40,
+    width: 46,
+    height: 34,
     alignItems: "center",
     justifyContent: "center",
   },
   activeIconGlow: {
     position: "absolute",
-    width: 32,
+    width: 46,
     height: 32,
     borderRadius: 16,
-    backgroundColor: "rgba(255, 107, 157, 0.35)",
-    shadowColor: "#FF6B9D",
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.6,
-    shadowRadius: 8,
+    backgroundColor: pinkTheme.secondary,
   },
   tabLabel: {
     fontSize: 11,
     fontWeight: "600" as const,
-    marginTop: 2,
+    letterSpacing: 0.1,
+    marginTop: 3,
   },
 });

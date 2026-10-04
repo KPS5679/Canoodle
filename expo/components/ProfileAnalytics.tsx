@@ -6,6 +6,7 @@ import type { Pin } from '@/types';
 import type { pinkTheme } from '@/constants/colors';
 import { DURATIONS } from '@/constants/durations';
 import { MULTIPLAYER_POSITIONS, SINGLE_PLAYER_POSITIONS, OTHER_POSITION, type PositionOption } from '@/constants/positions';
+import { type as typeScale, radius, elevation } from '@/constants/design';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -144,15 +145,15 @@ export default function ProfileAnalytics({ pins, theme }: { pins: Pin[]; theme: 
 
     return (
       <View style={styles.breakdown}>
-        <View style={[styles.modeToggle, { backgroundColor: theme.background, borderColor: theme.border }]}>
+        <View style={[styles.modeToggle, { backgroundColor: theme.surfaceMuted }]}>
           {(['standard', 'single'] as const).map((m) => (
             <TouchableOpacity
               key={m}
-              style={[styles.modeOption, mode === m && { backgroundColor: theme.primary }]}
+              style={[styles.modeOption, mode === m && [styles.modeOptionActive, { backgroundColor: theme.cardBg }]]}
               onPress={() => selectMode(m)}
               testID={`analytics-mode-${m}`}
             >
-              <Text style={[styles.modeOptionText, { color: mode === m ? '#FFFFFF' : theme.textSecondary }]}>
+              <Text style={[styles.modeOptionText, { color: mode === m ? theme.text : theme.textSecondary }]}>
                 {MODE_LABELS[m]}
               </Text>
             </TouchableOpacity>
@@ -186,7 +187,7 @@ export default function ProfileAnalytics({ pins, theme }: { pins: Pin[]; theme: 
                     {row.label}
                   </Text>
                 </View>
-                <View style={[styles.bar, { backgroundColor: theme.border }]}>
+                <View style={[styles.bar, { backgroundColor: theme.surfaceMuted }]}>
                   <View style={[styles.barFill, { backgroundColor: theme.primary, width: `${row.percentage}%` }]} />
                 </View>
                 <Text style={[styles.rowPercentage, { color: theme.textSecondary }]}>{row.percentage}%</Text>
@@ -199,8 +200,8 @@ export default function ProfileAnalytics({ pins, theme }: { pins: Pin[]; theme: 
   };
 
   return (
-    <View style={[styles.card, { backgroundColor: theme.cardBg }]}>
-      <Text style={[styles.title, { color: theme.text }]}>Analytics</Text>
+    <View style={styles.card}>
+      <Text style={[styles.title, { color: theme.textSecondary }]}>Analytics</Text>
       {SECTIONS.map(({ id, title, Icon }) => {
         const isOpen = openSection === id;
         return (
@@ -208,12 +209,12 @@ export default function ProfileAnalytics({ pins, theme }: { pins: Pin[]; theme: 
             key={id}
             style={[
               styles.section,
-              { backgroundColor: theme.background, borderColor: isOpen ? theme.primary : theme.border },
+              { backgroundColor: theme.cardBg, borderColor: isOpen ? theme.secondary : 'transparent' },
             ]}
           >
             <TouchableOpacity style={styles.sectionHeader} onPress={() => toggleSection(id)} testID={`analytics-${id}`}>
-              <View style={[styles.sectionIcon, { backgroundColor: theme.cardBg }]}>
-                <Icon color={theme.primary} size={26} />
+              <View style={[styles.sectionIcon, { backgroundColor: theme.secondary }]}>
+                <Icon color={theme.primary} size={22} strokeWidth={2.2} />
               </View>
               <View style={styles.sectionText}>
                 <Text style={[styles.sectionTitle, { color: theme.text }]}>{title}</Text>
@@ -225,9 +226,9 @@ export default function ProfileAnalytics({ pins, theme }: { pins: Pin[]; theme: 
                 ))}
               </View>
               {isOpen ? (
-                <ChevronUp color={theme.primary} size={26} />
+                <ChevronUp color={theme.primary} size={20} />
               ) : (
-                <ChevronDown color={theme.textSecondary} size={26} />
+                <ChevronDown color={theme.textTertiary} size={20} />
               )}
             </TouchableOpacity>
             {isOpen && renderBreakdown(id)}
@@ -241,82 +242,78 @@ export default function ProfileAnalytics({ pins, theme }: { pins: Pin[]; theme: 
 const styles = StyleSheet.create({
   card: {
     marginHorizontal: 16,
-    marginBottom: 16,
-    padding: 16,
-    gap: 12,
-    borderRadius: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 3,
+    gap: 10,
   },
   title: {
-    fontSize: 20,
-    fontWeight: '800',
-    marginLeft: 4,
+    ...typeScale.overline,
+    marginLeft: 6,
+    marginBottom: 2,
   },
   section: {
-    padding: 18,
-    borderRadius: 18,
+    padding: 16,
+    borderRadius: radius.xl,
     borderWidth: 1.5,
+    ...elevation.card,
   },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 16,
-    minHeight: 72,
+    gap: 14,
   },
   sectionIcon: {
-    width: 56,
-    height: 56,
-    borderRadius: 16,
+    width: 46,
+    height: 46,
+    borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
   sectionText: {
     flex: 1,
-    gap: 3,
+    gap: 2,
   },
   sectionTitle: {
-    fontSize: 19,
-    fontWeight: '800',
-    marginBottom: 3,
+    ...typeScale.headline,
+    fontSize: 17,
+    marginBottom: 2,
   },
   sectionSummary: {
-    fontSize: 15,
-    fontWeight: '500',
+    ...typeScale.footnote,
+    fontWeight: '400',
   },
   sectionSummaryMode: {
-    fontWeight: '700',
+    fontWeight: '600',
   },
   breakdown: {
-    marginTop: 18,
+    marginTop: 16,
     gap: 12,
   },
   modeToggle: {
     flexDirection: 'row',
-    borderRadius: 12,
-    borderWidth: 1,
+    borderRadius: radius.sm + 2,
     padding: 3,
   },
   modeOption: {
     flex: 1,
     alignItems: 'center',
     paddingVertical: 8,
-    borderRadius: 10,
+    borderRadius: radius.sm,
+  },
+  modeOptionActive: {
+    shadowColor: '#171215',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 3,
+    elevation: 1,
   },
   modeOptionText: {
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  breakdownCaption: {
-    fontSize: 13,
+    ...typeScale.footnote,
     fontWeight: '600',
   },
+  breakdownCaption: {
+    ...typeScale.footnote,
+  },
   emptyText: {
-    fontSize: 13,
-    fontWeight: '500',
+    ...typeScale.footnote,
     paddingVertical: 4,
   },
   row: {
@@ -328,32 +325,33 @@ const styles = StyleSheet.create({
     width: 104,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
   },
   rowIcon: {
-    width: 22,
-    height: 22,
-    borderRadius: 5,
+    width: 24,
+    height: 24,
+    borderRadius: 6,
   },
   rowLabelText: {
-    fontSize: 12,
+    ...typeScale.footnote,
     fontWeight: '600',
     flexShrink: 1,
   },
   bar: {
     flex: 1,
-    height: 8,
-    borderRadius: 4,
+    height: 6,
+    borderRadius: 3,
     overflow: 'hidden',
   },
   barFill: {
     height: '100%',
-    borderRadius: 4,
+    borderRadius: 3,
   },
   rowPercentage: {
-    fontSize: 13,
+    ...typeScale.footnote,
     fontWeight: '600',
     width: 40,
     textAlign: 'right',
+    fontVariant: ['tabular-nums'],
   },
 });

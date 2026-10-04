@@ -1,12 +1,13 @@
 import React, { useState, useCallback } from 'react';
-import { View, StyleSheet, Text, TouchableOpacity, ScrollView, Image, TextInput, Alert, RefreshControl } from 'react-native';
+import { View, StyleSheet, Text, TouchableOpacity, ScrollView, TextInput, Alert, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
-import { Camera, Edit2, MapPin, Settings as SettingsIcon, BadgeCheck, History, ChevronRight } from 'lucide-react-native';
+import { Camera, PenLine, Settings as SettingsIcon, BadgeCheck, History, ChevronRight, Globe, Users, EyeOff } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
-import GlowIsland from '@/components/GlowIsland';
-import { chromeIconActive, semanticColors } from '@/constants/colors';
+import ScreenHeader from '@/components/ScreenHeader';
+import Avatar from '@/components/Avatar';
+import { type, radius, elevation } from '@/constants/design';
 import { useAuth } from '@/contexts/AuthContext';
 import { router } from 'expo-router';
 import ProfileAnalytics from '@/components/ProfileAnalytics';
@@ -73,39 +74,32 @@ export default function ProfileScreen() {
     setIsEditing(false);
   };
 
+  const privacy = {
+    public: { label: 'Public', Icon: Globe },
+    friends: { label: 'Friends only', Icon: Users },
+    secret: { label: 'Secret Diary', Icon: EyeOff },
+  }[currentUser?.privacyMode ?? 'public'];
+
+  const stats = [
+    { label: 'Total', value: totalExperiences },
+    { label: 'Shags', value: currentUser?.shagsCount || 0 },
+    { label: 'Solo', value: currentUser?.singlePlayerCount || 0 },
+    { label: 'Verified', value: currentUser?.authenticatedShagsCount || 0, verified: true },
+  ];
+
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>Personal</Text>
-        <View style={styles.headerActions}>
-          <TouchableOpacity
-            style={styles.iconButton}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              setIsEditing(!isEditing);
-            }}
-          >
-            <GlowIsland borderRadius={20} style={styles.iconPillInner}>
-              <Edit2 color={chromeIconActive} size={20} />
-            </GlowIsland>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.iconButton}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              router.push('/settings');
-            }}
-          >
-            <GlowIsland borderRadius={20} style={styles.iconPillInner}>
-              <SettingsIcon color={chromeIconActive} size={20} />
-            </GlowIsland>
-          </TouchableOpacity>
-        </View>
-      </View>
+      <ScreenHeader
+        title="Personal"
+        actions={[
+          { Icon: PenLine, onPress: () => setIsEditing(!isEditing), accessibilityLabel: isEditing ? 'Stop editing profile' : 'Edit profile' },
+          { Icon: SettingsIcon, onPress: () => router.push('/settings'), accessibilityLabel: 'Settings' },
+        ]}
+      />
 
       <ScrollView
         style={styles.content}
-        contentContainerStyle={{ paddingBottom: tabBarInset }}
+        contentContainerStyle={{ paddingBottom: tabBarInset + 8 }}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
@@ -116,99 +110,88 @@ export default function ProfileScreen() {
           />
         }
       >
-        <View style={[styles.profileCard, { backgroundColor: theme.cardBg }]}>
-          <TouchableOpacity onPress={pickImage} style={styles.avatarContainer}>
-            <View style={[styles.avatar, { backgroundColor: theme.secondary }]}>
-              {currentUser?.profileImage ? (
-                <Image source={{ uri: currentUser.profileImage }} style={styles.avatarImage} />
-              ) : (
-                <Text style={[styles.avatarText, { color: theme.primary }]}>
-                  {currentUser?.username[0].toUpperCase()}
-                </Text>
-              )}
-            </View>
-            <View style={[styles.cameraButton, { backgroundColor: theme.primary }]}>
-              <Camera color="#FFFFFF" size={18} />
+        <View style={styles.hero}>
+          <TouchableOpacity
+            onPress={pickImage}
+            style={styles.avatarWrap}
+            accessibilityRole="button"
+            accessibilityLabel="Change profile photo"
+          >
+            <Avatar uri={currentUser?.profileImage} name={currentUser?.username} size={104} ring />
+            <View style={[styles.cameraBadge, { backgroundColor: theme.text, borderColor: theme.background }]}>
+              <Camera color="#FFFFFF" size={14} strokeWidth={2.4} />
             </View>
           </TouchableOpacity>
 
           {isEditing ? (
-            <View style={styles.editContainer}>
+            <View style={styles.editCard}>
               <TextInput
-                style={[styles.input, { color: theme.text, borderColor: theme.border }]}
+                style={[styles.input, { color: theme.text, backgroundColor: theme.surfaceMuted }]}
                 placeholder="Username"
-                placeholderTextColor={theme.textSecondary}
+                placeholderTextColor={theme.textTertiary}
                 value={username}
                 onChangeText={setUsername}
+                autoCapitalize="none"
               />
               <TextInput
-                style={[styles.input, styles.bioInput, { color: theme.text, borderColor: theme.border }]}
-                placeholder="Bio"
-                placeholderTextColor={theme.textSecondary}
+                style={[styles.input, styles.bioInput, { color: theme.text, backgroundColor: theme.surfaceMuted }]}
+                placeholder="Write a short bio"
+                placeholderTextColor={theme.textTertiary}
                 value={bio}
                 onChangeText={setBio}
                 multiline
               />
-              <TouchableOpacity
-                style={[styles.saveButton, { backgroundColor: theme.primary }]}
-                onPress={handleSave}
-              >
-                <Text style={styles.saveButtonText}>Save Changes</Text>
+              <TouchableOpacity style={[styles.saveButton, { backgroundColor: theme.primary }]} onPress={handleSave}>
+                <Text style={styles.saveButtonText}>Save</Text>
               </TouchableOpacity>
             </View>
           ) : (
-            <View style={styles.profileInfo}>
+            <>
               <Text style={[styles.username, { color: theme.text }]}>{currentUser?.username}</Text>
               {currentUser?.bio ? (
                 <Text style={[styles.bio, { color: theme.textSecondary }]}>{currentUser.bio}</Text>
               ) : null}
-            </View>
+              <TouchableOpacity
+                style={[styles.privacyChip, { backgroundColor: theme.cardBg }]}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  router.push('/settings');
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={`Privacy: ${privacy.label}. Change in Settings`}
+              >
+                <privacy.Icon color={theme.textSecondary} size={13} strokeWidth={2.2} />
+                <Text style={[styles.privacyChipText, { color: theme.textSecondary }]}>{privacy.label}</Text>
+              </TouchableOpacity>
+            </>
           )}
         </View>
 
         <View style={[styles.statsCard, { backgroundColor: theme.cardBg }]}>
-          <Text style={[styles.statsTitle, { color: theme.text }]}>Experience Breakdown</Text>
-          <View style={styles.statsGrid}>
-            <View style={[styles.statItem, { backgroundColor: theme.background }]}>
-              <Text style={[styles.statValue, { color: theme.primary }]}>{totalExperiences}</Text>
-              <Text style={[styles.statLabel, { color: theme.textSecondary }]}>Total</Text>
-            </View>
-            <View style={[styles.statItem, { backgroundColor: theme.background }]}>
-              <Text style={[styles.statValue, { color: theme.primary }]}>
-                {currentUser?.shagsCount || 0}
-              </Text>
-              <Text style={[styles.statLabel, { color: theme.textSecondary }]}>Shags</Text>
-            </View>
-            <View style={[styles.statItem, { backgroundColor: theme.background }]}>
-              <Text style={[styles.statValue, { color: theme.primary }]}>
-                {currentUser?.singlePlayerCount || 0}
-              </Text>
-              <Text style={[styles.statLabel, { color: theme.textSecondary }]}>Single Player</Text>
-            </View>
-            <View style={[styles.statItem, { backgroundColor: theme.background }]}>
-              <View style={styles.statAuthenticatedValueRow}>
-                <BadgeCheck color={semanticColors.medalGold} size={18} />
-                <Text style={[styles.statValue, { color: semanticColors.medalGold }]}>
-                  {currentUser?.authenticatedShagsCount || 0}
-                </Text>
+          {stats.map((stat, index) => (
+            <View key={stat.label} style={[styles.stat, index > 0 && { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: theme.hairline }]}>
+              <View style={styles.statValueRow}>
+                {stat.verified && <BadgeCheck color={theme.medalGold} size={17} strokeWidth={2.4} />}
+                <Text style={[styles.statValue, { color: stat.verified ? theme.medalGold : theme.text }]}>{stat.value}</Text>
               </View>
-              <Text style={[styles.statLabel, { color: theme.textSecondary }]}>Authenticated</Text>
+              <Text style={[styles.statLabel, { color: theme.textSecondary }]}>{stat.label}</Text>
             </View>
-          </View>
+          ))}
         </View>
 
         <ProfileAnalytics pins={pins} theme={theme} />
 
         <TouchableOpacity
-          style={[styles.historyButton, { backgroundColor: theme.cardBg }]}
+          style={[styles.historyRow, { backgroundColor: theme.cardBg }]}
           onPress={() => {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
             router.push('/history');
           }}
           testID="open-history"
+          accessibilityRole="button"
         >
-          <View style={[styles.historyIcon, { backgroundColor: theme.background }]}>
-            <History color={theme.primary} size={26} />
+          <View style={[styles.historyIcon, { backgroundColor: theme.secondary }]}>
+            <History color={theme.primary} size={22} strokeWidth={2.2} />
           </View>
           <View style={styles.historyText}>
             <Text style={[styles.historyTitle, { color: theme.text }]}>Experience History</Text>
@@ -216,21 +199,8 @@ export default function ProfileScreen() {
               {pins.length} {pins.length === 1 ? 'pin' : 'pins'} · {myPosts.length} {myPosts.length === 1 ? 'post' : 'posts'}
             </Text>
           </View>
-          <ChevronRight color={theme.textSecondary} size={24} />
+          <ChevronRight color={theme.textTertiary} size={20} />
         </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.mapButton, { backgroundColor: theme.primary }]}
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-            router.push('/');
-          }}
-        >
-          <MapPin color="#FFFFFF" size={20} />
-          <Text style={styles.mapButtonText}>View My Map</Text>
-        </TouchableOpacity>
-
-        <View style={styles.bottomSpacer} />
       </ScrollView>
     </SafeAreaView>
   );
@@ -240,212 +210,129 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-  },
-  headerTitle: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: chromeIconActive,
-    textShadowColor: 'rgba(255,255,255,0.85)',
-    textShadowOffset: { width: 0, height: 0 },
-    textShadowRadius: 10,
-  },
-  headerActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  iconButton: {
-    width: 40,
-    height: 40,
-  },
-  iconPillInner: {
-    width: 40,
-    height: 40,
-  },
   content: {
     flex: 1,
   },
-  profileCard: {
-    margin: 16,
-    padding: 24,
-    borderRadius: 20,
+  hero: {
     alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 3,
+    paddingTop: 8,
+    paddingHorizontal: 24,
+    paddingBottom: 22,
   },
-  avatarContainer: {
-    position: 'relative',
-    marginBottom: 16,
+  avatarWrap: {
+    marginBottom: 14,
   },
-  avatar: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  avatarImage: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-  },
-  avatarText: {
-    fontSize: 40,
-    fontWeight: '700',
-  },
-  cameraButton: {
+  cameraBadge: {
     position: 'absolute',
-    bottom: 0,
-    right: 0,
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    right: 2,
+    bottom: 2,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    borderWidth: 3,
+    alignItems: 'center',
     justifyContent: 'center',
-    alignItems: 'center',
-  },
-  profileInfo: {
-    alignItems: 'center',
-    width: '100%',
   },
   username: {
-    fontSize: 24,
-    fontWeight: '800',
-    marginBottom: 8,
+    ...type.title1,
+    textAlign: 'center',
   },
   bio: {
-    fontSize: 15,
+    ...type.callout,
+    fontWeight: '400',
     textAlign: 'center',
-    lineHeight: 22,
+    marginTop: 6,
+    maxWidth: 300,
   },
-  editContainer: {
-    width: '100%',
-  },
-  input: {
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    fontSize: 16,
-    marginBottom: 12,
-  },
-  bioInput: {
-    minHeight: 80,
-    textAlignVertical: 'top',
-  },
-  saveButton: {
-    paddingVertical: 14,
-    borderRadius: 12,
-    alignItems: 'center',
-  },
-  saveButtonText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  statsCard: {
-    marginHorizontal: 16,
-    marginBottom: 16,
-    padding: 20,
-    borderRadius: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  statsTitle: {
-    fontSize: 20,
-    fontWeight: '800',
-    marginBottom: 16,
-  },
-  statsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-    marginBottom: 24,
-  },
-  statItem: {
-    flexBasis: '47%',
-    flexGrow: 1,
-    padding: 16,
-    borderRadius: 16,
-    alignItems: 'center',
-  },
-  statValue: {
-    fontSize: 28,
-    fontWeight: '800',
-    marginBottom: 4,
-  },
-  statAuthenticatedValueRow: {
+  privacyChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    marginBottom: 4,
+    marginTop: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: radius.pill,
+    ...elevation.card,
+  },
+  privacyChipText: {
+    ...type.caption,
+  },
+  editCard: {
+    alignSelf: 'stretch',
+    gap: 10,
+  },
+  input: {
+    ...type.body,
+    borderRadius: radius.md,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+  },
+  bioInput: {
+    minHeight: 88,
+    textAlignVertical: 'top',
+  },
+  saveButton: {
+    alignItems: 'center',
+    paddingVertical: 15,
+    borderRadius: radius.md,
+    ...elevation.accent,
+  },
+  saveButtonText: {
+    ...type.headline,
+    color: '#FFFFFF',
+  },
+  statsCard: {
+    flexDirection: 'row',
+    marginHorizontal: 16,
+    marginBottom: 24,
+    paddingVertical: 16,
+    borderRadius: radius.xl,
+    ...elevation.card,
+  },
+  stat: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 2,
+  },
+  statValueRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  statValue: {
+    ...type.title2,
+    fontVariant: ['tabular-nums'],
   },
   statLabel: {
-    fontSize: 13,
-    fontWeight: '600',
+    ...type.caption,
+    fontWeight: '500',
   },
-  mapButton: {
+  historyRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
+    gap: 14,
     marginHorizontal: 16,
-    marginBottom: 12,
-    paddingVertical: 16,
-    borderRadius: 16,
-  },
-  mapButtonText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '700',
-  },
-
-  bottomSpacer: {
-    height: 32,
-  },
-
-  historyButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 16,
-    marginHorizontal: 16,
-    marginBottom: 16,
-    padding: 18,
-    borderRadius: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 3,
+    marginTop: 12,
+    padding: 16,
+    borderRadius: radius.xl,
+    ...elevation.card,
   },
   historyIcon: {
-    width: 56,
-    height: 56,
-    borderRadius: 16,
+    width: 46,
+    height: 46,
+    borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
   historyText: {
     flex: 1,
-    gap: 3,
+    gap: 2,
   },
   historyTitle: {
-    fontSize: 19,
-    fontWeight: '800',
+    ...type.headline,
+    fontSize: 17,
   },
   historySubtitle: {
-    fontSize: 15,
-    fontWeight: '500',
+    ...type.footnote,
   },
 });

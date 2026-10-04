@@ -4,11 +4,13 @@ import { router } from 'expo-router';
 import * as Location from 'expo-location';
 import * as ImagePicker from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
-import { Star, X, Camera, ImagePlus, Trash2, Users, User, Search, Tag } from 'lucide-react-native';
+import { Star, X, Camera, ImagePlus, Trash2, Users, User, Search, Tag, MapPin } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
 import { searchUsers } from '@/lib/supabase-users';
 import { DURATIONS, type DurationId } from '@/constants/durations';
 import { MULTIPLAYER_POSITIONS, SINGLE_PLAYER_POSITIONS } from '@/constants/positions';
+import SegmentedControl from '@/components/SegmentedControl';
+import { type, radius, elevation } from '@/constants/design';
 
 interface TagCandidate {
   id: string;
@@ -277,58 +279,46 @@ export default function AddPinModal() {
     <Modal animationType="slide" transparent={true} visible={true} onRequestClose={() => router.back()}>
       <Pressable style={styles.overlay} onPress={() => router.back()}>
         <Pressable style={[styles.modalContent, { backgroundColor: theme.cardBg }]} onPress={(e) => e.stopPropagation()}>
+          <View style={[styles.grabber, { backgroundColor: theme.border }]} />
           <View style={styles.header}>
-            <Text style={[styles.title, { color: theme.primary }]}>
-              {isSinglePlayerEntry ? 'Log Single Player' : 'Drop Pin'}
+            <Text style={[styles.title, { color: theme.text }]}>
+              {isSinglePlayerEntry ? 'Log Single Player' : 'Drop a Pin'}
             </Text>
-            <TouchableOpacity onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              router.back();
-            }}>
-              <X color={theme.textSecondary} size={28} />
+            <TouchableOpacity
+              style={[styles.closeButton, { backgroundColor: theme.surfaceMuted }]}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                router.back();
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Close"
+            >
+              <X color={theme.textSecondary} size={18} strokeWidth={2.4} />
             </TouchableOpacity>
           </View>
 
           <ScrollView showsVerticalScrollIndicator={false}>
             <View style={styles.section}>
-              <View style={[styles.entryModeToggle, { backgroundColor: theme.background, borderColor: theme.border }]}>
-                <TouchableOpacity
-                  style={[
-                    styles.entryModeOption,
-                    entryMode === 'standard' && { backgroundColor: theme.primary },
-                  ]}
-                  onPress={() => handleEntryModeChange('standard')}
-                >
-                  <Users color={entryMode === 'standard' ? '#FFFFFF' : theme.textSecondary} size={18} />
-                  <Text style={[styles.entryModeLabel, { color: entryMode === 'standard' ? '#FFFFFF' : theme.textSecondary }]}>
-                    Standard
-                  </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[
-                    styles.entryModeOption,
-                    entryMode === 'singlePlayer' && { backgroundColor: theme.primary },
-                  ]}
-                  onPress={() => handleEntryModeChange('singlePlayer')}
-                >
-                  <User color={entryMode === 'singlePlayer' ? '#FFFFFF' : theme.textSecondary} size={18} />
-                  <Text style={[styles.entryModeLabel, { color: entryMode === 'singlePlayer' ? '#FFFFFF' : theme.textSecondary }]}>
-                    Single Player
-                  </Text>
-                </TouchableOpacity>
-              </View>
+              <SegmentedControl
+                segments={[
+                  { value: 'standard', label: 'Standard', Icon: Users },
+                  { value: 'singlePlayer', label: 'Single Player', Icon: User },
+                ]}
+                value={entryMode}
+                onChange={handleEntryModeChange}
+              />
             </View>
 
             <View style={styles.section}>
               <Text style={[styles.label, { color: theme.text }]}>Location</Text>
               {locationStatus === 'loading' ? (
-                <View style={[styles.locationBox, { backgroundColor: theme.background, borderColor: theme.border }]}>
+                <View style={[styles.locationBox, { backgroundColor: theme.surfaceMuted, borderColor: 'transparent' }]}>
                   <ActivityIndicator size="small" color={theme.primary} />
                   <Text style={[styles.locationText, { color: theme.textSecondary }]}>Detecting location...</Text>
                 </View>
               ) : locationStatus === 'error' ? (
                 <TouchableOpacity
-                  style={[styles.locationBox, { backgroundColor: theme.background, borderColor: theme.border }]}
+                  style={[styles.locationBox, { backgroundColor: theme.surfaceMuted, borderColor: 'transparent' }]}
                   onPress={detectLocation}
                 >
                   <Text style={[styles.locationText, { color: theme.textSecondary }]}>
@@ -336,8 +326,9 @@ export default function AddPinModal() {
                   </Text>
                 </TouchableOpacity>
               ) : (
-                <View style={[styles.locationBox, { backgroundColor: theme.background, borderColor: theme.border }]}>
-                  <Text style={[styles.locationText, { color: theme.text }]}>{locationName}</Text>
+                <View style={[styles.locationBox, { backgroundColor: theme.surfaceMuted, borderColor: 'transparent' }]}>
+                  <MapPin color={theme.primary} size={18} strokeWidth={2.3} />
+                  <Text style={[styles.locationText, { color: theme.text }]} numberOfLines={2}>{locationName}</Text>
                 </View>
               )}
             </View>
@@ -350,8 +341,8 @@ export default function AddPinModal() {
                     key={pos.id}
                     style={[
                       styles.positionCard,
-                      { backgroundColor: theme.background, borderColor: theme.border },
-                      selectedPosition === pos.id && { borderColor: theme.primary, borderWidth: 3 },
+                      { backgroundColor: theme.surfaceMuted, borderColor: 'transparent' },
+                      selectedPosition === pos.id && { borderColor: theme.primary, backgroundColor: theme.secondary },
                     ]}
                     onPress={() => {
                       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -365,7 +356,7 @@ export default function AddPinModal() {
               </View>
               {!isSinglePlayerEntry && selectedPosition === 'other' && (
                 <TextInput
-                  style={[styles.textInput, { color: theme.text, borderColor: theme.border, backgroundColor: theme.background, marginTop: 12 }]}
+                  style={[styles.textInput, { color: theme.text, borderColor: 'transparent', backgroundColor: theme.surfaceMuted, marginTop: 12 }]}
                   placeholder="Specify position..."
                   placeholderTextColor={theme.textSecondary}
                   value={customPosition}
@@ -375,7 +366,10 @@ export default function AddPinModal() {
             </View>
 
             <View style={styles.section}>
-              <Text style={[styles.label, { color: theme.text }]}>Duration (optional)</Text>
+              <View style={styles.labelRow}>
+                <Text style={[styles.label, styles.labelInRow, { color: theme.text }]}>Duration</Text>
+                <Text style={[styles.optional, { color: theme.textTertiary }]}>Optional</Text>
+              </View>
               <View style={styles.durationGrid}>
                 {DURATIONS.map((duration) => {
                   const isSelected = selectedDuration === duration.id;
@@ -384,7 +378,7 @@ export default function AddPinModal() {
                       key={duration.id}
                       style={[
                         styles.durationChip,
-                        { backgroundColor: theme.background, borderColor: theme.border },
+                        { backgroundColor: theme.surfaceMuted, borderColor: 'transparent' },
                         isSelected && { backgroundColor: theme.primary, borderColor: theme.primary },
                       ]}
                       onPress={() => {
@@ -394,7 +388,7 @@ export default function AddPinModal() {
                       }}
                       testID={`duration-${duration.id}`}
                     >
-                      <Text style={[styles.durationChipText, { color: isSelected ? '#FFFFFF' : theme.text }]}>
+                      <Text style={[styles.durationChipText, { color: isSelected ? '#FFFFFF' : theme.textSecondary }]}>
                         {duration.label}
                       </Text>
                     </TouchableOpacity>
@@ -412,9 +406,10 @@ export default function AddPinModal() {
                     setRating(star);
                   }}>
                     <Star
-                      color={star <= rating ? theme.primary : theme.border}
-                      fill={star <= rating ? theme.primary : 'transparent'}
-                      size={48}
+                      color={star <= rating ? theme.starRating : theme.border}
+                      fill={star <= rating ? theme.starRating : 'transparent'}
+                      size={44}
+                      strokeWidth={1.6}
                     />
                   </TouchableOpacity>
                 ))}
@@ -424,7 +419,7 @@ export default function AddPinModal() {
             <View style={styles.section}>
               <Text style={[styles.label, { color: theme.text }]}>Description</Text>
               <TextInput
-                style={[styles.textInput, { color: theme.text, borderColor: theme.border, backgroundColor: theme.background }]}
+                style={[styles.textInput, { color: theme.text, borderColor: 'transparent', backgroundColor: theme.surfaceMuted }]}
                 placeholder="Share the details..."
                 placeholderTextColor={theme.textSecondary}
                 value={description}
@@ -450,7 +445,7 @@ export default function AddPinModal() {
               ) : (
                 <View style={styles.mediaButtons}>
                   <TouchableOpacity
-                    style={[styles.mediaButton, { backgroundColor: theme.background, borderColor: theme.border }]}
+                    style={[styles.mediaButton, { backgroundColor: theme.surfaceMuted, borderColor: 'transparent' }]}
                     onPress={takePhoto}
                     testID="take-photo-button"
                   >
@@ -458,7 +453,7 @@ export default function AddPinModal() {
                     <Text style={[styles.mediaButtonText, { color: theme.text }]}>Camera</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
-                    style={[styles.mediaButton, { backgroundColor: theme.background, borderColor: theme.border }]}
+                    style={[styles.mediaButton, { backgroundColor: theme.surfaceMuted, borderColor: 'transparent' }]}
                     onPress={pickFromLibrary}
                     testID="pick-image-button"
                   >
@@ -473,7 +468,7 @@ export default function AddPinModal() {
               <View style={styles.section}>
                 <Text style={[styles.label, { color: theme.text }]}>Authenticate (optional)</Text>
                 {taggedUser ? (
-                  <View style={[styles.taggedUserRow, { backgroundColor: theme.background, borderColor: theme.border }]}>
+                  <View style={[styles.taggedUserRow, { backgroundColor: theme.surfaceMuted, borderColor: 'transparent' }]}>
                     <View style={[styles.tagAvatar, { backgroundColor: theme.secondary }]}>
                       {taggedUser.profileImage ? (
                         <Image source={{ uri: taggedUser.profileImage }} style={styles.tagAvatarImage} />
@@ -492,7 +487,7 @@ export default function AddPinModal() {
                   </View>
                 ) : isTaggingOpen ? (
                   <View>
-                    <View style={[styles.searchBox, { backgroundColor: theme.background, borderColor: theme.border }]}>
+                    <View style={[styles.searchBox, { backgroundColor: theme.surfaceMuted, borderColor: 'transparent' }]}>
                       <Search color={theme.textSecondary} size={18} />
                       <TextInput
                         style={[styles.searchInput, { color: theme.text }]}
@@ -543,7 +538,7 @@ export default function AddPinModal() {
                   </View>
                 ) : (
                   <TouchableOpacity
-                    style={[styles.tagPromptRow, { backgroundColor: theme.background, borderColor: theme.border }]}
+                    style={[styles.tagPromptRow, { backgroundColor: theme.surfaceMuted, borderColor: 'transparent' }]}
                     onPress={() => {
                       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                       setIsTaggingOpen(true);
@@ -585,25 +580,49 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   modalContent: {
-    borderTopLeftRadius: 32,
-    borderTopRightRadius: 32,
-    padding: 24,
-    maxHeight: '90%',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 12,
-    elevation: 10,
+    borderTopLeftRadius: 30,
+    borderTopRightRadius: 30,
+    paddingHorizontal: 22,
+    paddingTop: 10,
+    paddingBottom: 24,
+    maxHeight: '92%',
+    ...elevation.raised,
+  },
+  grabber: {
+    width: 38,
+    height: 5,
+    borderRadius: 3,
+    alignSelf: 'center',
+    marginBottom: 14,
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 24,
+    marginBottom: 20,
   },
   title: {
-    fontSize: 28,
-    fontWeight: '800',
+    ...type.title1,
+  },
+  closeButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  labelRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  labelInRow: {
+    marginBottom: 0,
+  },
+  optional: {
+    ...type.caption,
+    fontWeight: '500',
   },
   section: {
     marginBottom: 24,
@@ -629,21 +648,22 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   label: {
-    fontSize: 16,
-    fontWeight: '700',
+    ...type.headline,
+    fontSize: 17,
     marginBottom: 12,
   },
   locationBox: {
-    padding: 16,
-    borderRadius: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 15,
+    borderRadius: radius.md,
     borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
   },
   locationText: {
-    fontSize: 15,
-    fontWeight: '600',
+    ...type.callout,
+    flex: 1,
   },
   stars: {
     flexDirection: 'row',
@@ -652,65 +672,68 @@ const styles = StyleSheet.create({
   },
   textInput: {
     borderWidth: 1,
-    borderRadius: 16,
+    borderRadius: radius.md,
     padding: 16,
-    fontSize: 15,
+    ...type.body,
     minHeight: 120,
     textAlignVertical: 'top',
   },
   submitButton: {
-    paddingVertical: 18,
-    borderRadius: 20,
+    paddingVertical: 17,
+    borderRadius: radius.md + 2,
     alignItems: 'center',
     marginBottom: 20,
+    ...elevation.accent,
   },
   submitButtonText: {
+    ...type.headline,
+    fontSize: 17,
     color: '#FFFFFF',
-    fontSize: 18,
-    fontWeight: '800',
   },
+  // flex-start, not space-between: with 5 positions the last row's two
+  // cards used to sit at the far edges with a hole between them.
   positionsGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 12,
-    justifyContent: 'space-between',
+    gap: 10,
+    justifyContent: 'flex-start',
   },
   positionCard: {
-    width: '30%',
+    width: '31.5%',
     aspectRatio: 1,
-    borderRadius: 16,
+    borderRadius: radius.lg,
     borderWidth: 2,
     padding: 8,
     alignItems: 'center',
     justifyContent: 'center',
   },
   positionIcon: {
-    width: '70%',
-    height: '70%',
-    borderRadius: 8,
+    width: '66%',
+    height: '66%',
+    borderRadius: 10,
   },
   positionLabel: {
-    fontSize: 12,
-    fontWeight: '700',
-    marginTop: 4,
+    ...type.caption,
+    marginTop: 6,
     textAlign: 'center',
   },
   durationGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 10,
+    gap: 8,
     justifyContent: 'space-between',
+    rowGap: 10,
   },
   durationChip: {
-    width: '31%',
-    paddingVertical: 12,
-    borderRadius: 14,
-    borderWidth: 2,
+    width: '31.5%',
+    paddingVertical: 11,
+    borderRadius: radius.pill,
+    borderWidth: 1.5,
     alignItems: 'center',
   },
   durationChipText: {
-    fontSize: 13,
-    fontWeight: '700',
+    ...type.footnote,
+    fontWeight: '600',
   },
   mediaButtons: {
     flexDirection: 'row',
@@ -722,12 +745,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
-    paddingVertical: 16,
-    borderRadius: 16,
+    paddingVertical: 15,
+    borderRadius: radius.md,
     borderWidth: 1,
   },
   mediaButtonText: {
-    fontSize: 15,
+    ...type.callout,
     fontWeight: '600',
   },
   imagePreviewContainer: {
