@@ -11,6 +11,7 @@ import GlowIsland from '@/components/GlowIsland';
 import { type, radius, elevation } from '@/constants/design';
 import type { Pin, PinScope } from '@/types';
 import { getDurationLabel } from '@/constants/durations';
+import { findPosition } from '@/constants/positions';
 import { useTabBarInset } from '@/hooks/useTabBarInset';
 import { usePinActions } from '@/hooks/usePinActions';
 
@@ -20,24 +21,16 @@ const pinScopeConfig: Record<PinScope, { label: string; Icon: typeof User }> = {
   global: { label: 'Global', Icon: Globe },
 };
 
-const otherPositionIcon = Image.resolveAssetSource(require('@/assets/images/other-category-icon.png')).uri;
-
-const positionIcons: { [key: string]: string } = {
-  'missionary': 'https://pub-e001eb4506b145aa938b5d3badbff6a5.r2.dev/attachments/wjlzk8ke65lz2v49gdtq3',
-  'doggy': 'https://pub-e001eb4506b145aa938b5d3badbff6a5.r2.dev/attachments/7hrn6wsf79k5lby6zkp59',
-  'cowgirl': 'https://pub-e001eb4506b145aa938b5d3badbff6a5.r2.dev/attachments/4gkzwx9g8178azhzxqoty',
-  '69': 'https://pub-e001eb4506b145aa938b5d3badbff6a5.r2.dev/attachments/5p61150ij4fmouf31sxvx',
-  'other': otherPositionIcon,
-};
-
-const getPositionIcon = (pin: Pin): string => {
-  const position = pin.position?.toLowerCase() || 'other';
-  return positionIcons[position] || positionIcons['other'];
-};
+// Shared with Drop Pin / Personal, so Single Player positions get their own
+// icons instead of falling back to Other.
+const getPositionIcon = (pin: Pin): string => findPosition(pin.position).icon;
 
 /** Fixed height every pin-detail page snaps to when swiping through a
- * multi-pin location stack - lets FlatList page cleanly between pins. */
+ * multi-pin location stack - lets FlatList page cleanly between pins.
+ * Shorter when none of the stack's pins has a photo, so a text-only card
+ * doesn't end in a large empty area. Longer content scrolls within the page. */
 const PIN_CARD_HEIGHT = 400;
+const PIN_CARD_HEIGHT_NO_PHOTO = 290;
 
 /** Groups pins by location so a spot visited more than once shows one
  * marker you can swipe through, newest visit first, instead of several
@@ -357,7 +350,9 @@ export default function MapScreen() {
         </GlowIsland>
       </TouchableOpacity>
 
-      {selectedGroup && (
+      {selectedGroup && (() => {
+        const pinCardHeight = selectedGroup.some((p) => p.image) ? PIN_CARD_HEIGHT : PIN_CARD_HEIGHT_NO_PHOTO;
+        return (
         <Animated.View
           style={[
             styles.pinDetailOverlay,
@@ -366,24 +361,29 @@ export default function MapScreen() {
           ]}
         >
           <View style={[styles.pinDetailCard, { backgroundColor: theme.cardBg }]}>
-            <View style={styles.pinDetailHandle} />
-            <TouchableOpacity
-              style={[styles.closeButton, { backgroundColor: theme.background }]}
-              onPress={hidePinDetail}
-              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-              testID="close-pin-detail"
-            >
-              <X color={theme.textSecondary} size={18} />
-            </TouchableOpacity>
-
-            {selectedGroup.length > 1 && (
-              <View style={[styles.stackHint, { backgroundColor: theme.background }]}>
-                <Layers color={theme.primary} size={12} />
-                <Text style={[styles.stackHintText, { color: theme.primary }]}>
-                  {selectedGroup.length} visits here — swipe up
-                </Text>
-              </View>
-            )}
+            <View style={[styles.pinDetailHandle, { backgroundColor: theme.border }]} />
+            <View style={styles.pinCardTopBar}>
+              {selectedGroup.length > 1 ? (
+                <View style={[styles.stackHint, { backgroundColor: theme.secondary }]}>
+                  <Layers color={theme.primary} size={12} strokeWidth={2.4} />
+                  <Text style={[styles.stackHintText, { color: theme.primary }]}>
+                    {selectedGroup.length} visits here · swipe up
+                  </Text>
+                </View>
+              ) : (
+                <View />
+              )}
+              <TouchableOpacity
+                style={[styles.closeButton, { backgroundColor: theme.surfaceMuted }]}
+                onPress={hidePinDetail}
+                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                testID="close-pin-detail"
+                accessibilityRole="button"
+                accessibilityLabel="Close"
+              >
+                <X color={theme.textSecondary} size={16} strokeWidth={2.4} />
+              </TouchableOpacity>
+            </View>
 
             <FlatList
               ref={pinStackListRef}
@@ -391,11 +391,11 @@ export default function MapScreen() {
               keyExtractor={(pin) => pin.id}
               showsVerticalScrollIndicator={false}
               pagingEnabled
-              snapToInterval={PIN_CARD_HEIGHT}
+              snapToInterval={pinCardHeight}
               decelerationRate="fast"
-              style={styles.pinStackList}
+              style={{ maxHeight: pinCardHeight }}
               renderItem={({ item: pin }) => (
-                <View style={styles.pinStackPage}>
+                <View style={{ height: pinCardHeight }}>
                   <ScrollView showsVerticalScrollIndicator={false} style={styles.pinDetailScroll}>
                     {pin.image && (
                       <Image
@@ -530,7 +530,8 @@ export default function MapScreen() {
             />
           </View>
         </Animated.View>
-      )}
+        );
+      })()}
     </View>
   );
 }
@@ -709,45 +710,36 @@ const styles = StyleSheet.create({
   },
   pinDetailHandle: {
     width: 36,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: 'rgba(150,150,150,0.3)',
+    height: 5,
+    borderRadius: 3,
     alignSelf: 'center',
-    marginTop: 10,
+    marginTop: 8,
   },
   closeButton: {
-    position: 'absolute',
-    top: 12,
-    right: 12,
-    zIndex: 10,
     width: 30,
     height: 30,
     borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  pinCardTopBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingTop: 8,
+  },
   stackHint: {
-    position: 'absolute',
-    top: 12,
-    left: 12,
-    zIndex: 10,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
     paddingHorizontal: 10,
     paddingVertical: 5,
-    borderRadius: 12,
-    maxWidth: 200,
+    borderRadius: radius.pill,
   },
   stackHintText: {
     fontSize: 11,
     fontWeight: '700' as const,
-  },
-  pinStackList: {
-    maxHeight: PIN_CARD_HEIGHT,
-  },
-  pinStackPage: {
-    height: PIN_CARD_HEIGHT,
   },
   pinDetailScroll: {
     flex: 1,
