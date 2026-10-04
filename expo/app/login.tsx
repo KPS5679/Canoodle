@@ -23,6 +23,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { type, elevation } from '@/constants/design';
 import { useAuth } from '@/contexts/AuthContext';
 import { pinkTheme } from '@/constants/colors';
+import PressableScale from '@/components/motion/PressableScale';
 
 type AuthMode = 'login' | 'signup';
 
@@ -334,7 +335,8 @@ export default function LoginScreen() {
                   </TouchableOpacity>
                 )}
 
-                <TouchableOpacity
+                <PressableScale
+                  activeScale={0.97}
                   style={[
                     styles.primaryButton,
                     { backgroundColor: theme.primary },
@@ -342,7 +344,6 @@ export default function LoginScreen() {
                   ]}
                   onPress={handleEmailAuth}
                   disabled={isLoading || (mode === 'signup' && !ageConfirmed)}
-                  activeOpacity={0.8}
                   testID="auth-button"
                 >
                   {isLoading ? (
@@ -355,7 +356,7 @@ export default function LoginScreen() {
                       <ArrowRight color="#FFFFFF" size={20} />
                     </>
                   )}
-                </TouchableOpacity>
+                </PressableScale>
 
                 {mode === 'signup' && (
                   <Text style={[styles.termsText, { color: theme.textSecondary }]}>

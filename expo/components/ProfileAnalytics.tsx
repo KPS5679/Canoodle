@@ -1,11 +1,15 @@
-import React, { useMemo, useState } from 'react';
-import { View, Text, TouchableOpacity, Image, StyleSheet, LayoutAnimation, Platform, UIManager } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { View, Text, Image, StyleSheet, LayoutAnimation, Platform, UIManager, Animated, Easing } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import { Star, Layers, Timer, ChevronDown, ChevronUp } from 'lucide-react-native';
+import { Star, Layers, Timer, ChevronDown } from 'lucide-react-native';
 import type { Pin } from '@/types';
 import type { pinkTheme } from '@/constants/colors';
 import { pastel, type PastelName } from '@/constants/colors';
 import { DURATIONS } from '@/constants/durations';
+import PressableScale from '@/components/motion/PressableScale';
+import SegmentedControl from '@/components/SegmentedControl';
+import { springs } from '@/components/motion/springs';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { MULTIPLAYER_POSITIONS, SINGLE_PLAYER_POSITIONS, OTHER_POSITION, type PositionOption } from '@/constants/positions';
 import { type as typeScale, radius, elevation } from '@/constants/design';
 
@@ -112,6 +116,56 @@ function summaryFor(section: Section, stats: ModeStats): string {
   return stats.averageMinutes === null ? 'Not timed yet' : `≈ ${formatMinutes(stats.averageMinutes)} avg`;
 }
 
+/** The tile's chevron turns to point up when open, rather than swapping icons. */
+function AnimatedChevron({ open, color }: { open: boolean; color: string }) {
+  const reducedMotion = useReducedMotion();
+  const [rotation] = useState(() => new Animated.Value(open ? 1 : 0));
+  useEffect(() => {
+    if (reducedMotion) {
+      rotation.setValue(open ? 1 : 0);
+      return;
+    }
+    Animated.spring(rotation, { toValue: open ? 1 : 0, ...springs.slide, useNativeDriver: true }).start();
+  }, [open, rotation, reducedMotion]);
+  const rotate = rotation.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '180deg'] });
+  return (
+    <Animated.View style={{ transform: [{ rotate }] }}>
+      <ChevronDown color={color} size={20} />
+    </Animated.View>
+  );
+}
+
+/** A breakdown bar that grows from the left when it appears or changes,
+ * slightly staggered down the list. */
+function GrowBar({ percentage, color, track, index }: { percentage: number; color: string; track: string; index: number }) {
+  const reducedMotion = useReducedMotion();
+  const [grow] = useState(() => new Animated.Value(reducedMotion ? 1 : 0));
+  useEffect(() => {
+    if (reducedMotion) {
+      grow.setValue(1);
+      return;
+    }
+    grow.setValue(0);
+    Animated.timing(grow, {
+      toValue: 1,
+      duration: 520,
+      delay: 60 + index * 35,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [percentage, grow, index, reducedMotion]);
+  return (
+    <View style={[styles.bar, { backgroundColor: track }]}>
+      <Animated.View
+        style={[
+          styles.barFill,
+          { backgroundColor: color, width: `${percentage}%`, transformOrigin: 'left center', transform: [{ scaleX: grow }] },
+        ]}
+      />
+    </View>
+  );
+}
+
 const SECTIONS: { id: Section; title: string; Icon: typeof Star; tone: PastelName }[] = [
   { id: 'ratings', title: 'Ratings', Icon: Star, tone: 'butter' },
   { id: 'positions', title: 'Positions', Icon: Layers, tone: 'lavender' },
@@ -129,7 +183,7 @@ export default function ProfileAnalytics({ pins, theme }: { pins: Pin[]; theme: 
 
   const toggleSection = (section: Section) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    LayoutAnimation.configureNext(LayoutAnimation.create(260, LayoutAnimation.Types.easeInEaseOut, LayoutAnimation.Properties.opacity));
     setOpenSection((current) => (current === section ? null : section));
   };
 
@@ -146,20 +200,15 @@ export default function ProfileAnalytics({ pins, theme }: { pins: Pin[]; theme: 
 
     return (
       <View style={styles.breakdown}>
-        <View style={[styles.modeToggle, { backgroundColor: theme.surfaceMuted }]}>
-          {(['standard', 'single'] as const).map((m) => (
-            <TouchableOpacity
-              key={m}
-              style={[styles.modeOption, mode === m && [styles.modeOptionActive, { backgroundColor: theme.cardBg }]]}
-              onPress={() => selectMode(m)}
-              testID={`analytics-mode-${m}`}
-            >
-              <Text style={[styles.modeOptionText, { color: mode === m ? theme.text : theme.textSecondary }]}>
-                {MODE_LABELS[m]}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
+        <SegmentedControl
+          size="compact"
+          segments={[
+            { value: 'standard', label: MODE_LABELS.standard },
+            { value: 'single', label: MODE_LABELS.single },
+          ]}
+          value={mode}
+          onChange={selectMode}
+        />
 
         {total === 0 ? (
           <Text style={[styles.emptyText, { color: theme.textSecondary }]}>
@@ -174,7 +223,7 @@ export default function ProfileAnalytics({ pins, theme }: { pins: Pin[]; theme: 
                 ? `${modeStats.timedCount} of ${modeStats.pinCount} pins timed · ${summaryFor(section, modeStats)}`
                 : `${total} ${total === 1 ? 'pin' : 'pins'} · ${summaryFor(section, modeStats)}`}
             </Text>
-            {rows.map((row) => (
+            {rows.map((row, rowIndex) => (
               <View key={row.key} style={styles.row}>
                 <View style={styles.rowLabel}>
                   {row.icon ? <Image source={{ uri: row.icon }} style={styles.rowIcon} /> : null}
@@ -188,9 +237,7 @@ export default function ProfileAnalytics({ pins, theme }: { pins: Pin[]; theme: 
                     {row.label}
                   </Text>
                 </View>
-                <View style={[styles.bar, { backgroundColor: pastel[tone].bg }]}>
-                  <View style={[styles.barFill, { backgroundColor: pastel[tone].fg, width: `${row.percentage}%` }]} />
-                </View>
+                <GrowBar percentage={row.percentage} color={pastel[tone].fg} track={pastel[tone].bg} index={rowIndex} />
                 <Text style={[styles.rowPercentage, { color: theme.textSecondary }]}>{row.percentage}%</Text>
               </View>
             ))}
@@ -213,7 +260,14 @@ export default function ProfileAnalytics({ pins, theme }: { pins: Pin[]; theme: 
               { backgroundColor: theme.cardBg, borderColor: isOpen ? pastel[tone].bg : 'transparent' },
             ]}
           >
-            <TouchableOpacity style={styles.sectionHeader} onPress={() => toggleSection(id)} testID={`analytics-${id}`}>
+            <PressableScale
+              style={styles.sectionHeader}
+              activeScale={0.98}
+              onPress={() => toggleSection(id)}
+              testID={`analytics-${id}`}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: isOpen }}
+            >
               <View style={[styles.sectionIcon, { backgroundColor: pastel[tone].bg }]}>
                 <Icon color={pastel[tone].fg} size={22} strokeWidth={2.2} />
               </View>
@@ -226,12 +280,8 @@ export default function ProfileAnalytics({ pins, theme }: { pins: Pin[]; theme: 
                   </Text>
                 ))}
               </View>
-              {isOpen ? (
-                <ChevronUp color={theme.primary} size={20} />
-              ) : (
-                <ChevronDown color={theme.textTertiary} size={20} />
-              )}
-            </TouchableOpacity>
+              <AnimatedChevron open={isOpen} color={isOpen ? pastel[tone].fg : theme.textTertiary} />
+            </PressableScale>
             {isOpen && renderBreakdown(id, tone)}
           </View>
         );
@@ -287,28 +337,6 @@ const styles = StyleSheet.create({
   breakdown: {
     marginTop: 16,
     gap: 12,
-  },
-  modeToggle: {
-    flexDirection: 'row',
-    borderRadius: radius.sm + 2,
-    padding: 3,
-  },
-  modeOption: {
-    flex: 1,
-    alignItems: 'center',
-    paddingVertical: 8,
-    borderRadius: radius.sm,
-  },
-  modeOptionActive: {
-    shadowColor: '#171215',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
-    shadowRadius: 3,
-    elevation: 1,
-  },
-  modeOptionText: {
-    ...typeScale.footnote,
-    fontWeight: '600',
   },
   breakdownCaption: {
     ...typeScale.footnote,

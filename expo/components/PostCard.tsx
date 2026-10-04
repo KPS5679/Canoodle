@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, Pressable, StyleSheet, Animated } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Animated } from 'react-native';
 import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { Heart, MessageCircle, MapPin, Star, Gamepad2 } from 'lucide-react-native';
 import Avatar from '@/components/Avatar';
+import PressableScale from '@/components/motion/PressableScale';
 import { pinkTheme, pastel } from '@/constants/colors';
 import { type, radius, elevation } from '@/constants/design';
 import { formatRelativeTime } from '@/lib/format';
@@ -61,7 +62,7 @@ export default function PostCard({ post, currentUserId, onLike, detail = false }
   };
 
   return (
-    <Pressable onPress={openPost} disabled={detail} style={({ pressed }) => [styles.card, pressed && !detail && styles.cardPressed]}>
+    <PressableScale onPress={openPost} disabled={detail} activeScale={0.985} style={styles.card}>
       <View style={styles.header}>
         <TouchableOpacity
           style={styles.author}
@@ -152,7 +153,7 @@ export default function PostCard({ post, currentUserId, onLike, detail = false }
           )}
         </TouchableOpacity>
       </View>
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -164,9 +165,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.xl,
     overflow: 'hidden',
     ...elevation.card,
-  },
-  cardPressed: {
-    opacity: 0.94,
   },
   header: {
     flexDirection: 'row',

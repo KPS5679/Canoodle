@@ -9,6 +9,8 @@ import ScreenHeader from '@/components/ScreenHeader';
 import { pastel } from '@/constants/colors';
 import PastelBackdrop from '@/components/PastelBackdrop';
 import Avatar from '@/components/Avatar';
+import PressableScale from '@/components/motion/PressableScale';
+import FadeInView from '@/components/motion/FadeInView';
 import { type, radius, elevation } from '@/constants/design';
 import { useAuth } from '@/contexts/AuthContext';
 import { router } from 'expo-router';
@@ -170,6 +172,7 @@ export default function ProfileScreen() {
           )}
         </View>
 
+        <FadeInView delay={60}>
         <View style={[styles.statsCard, { backgroundColor: theme.cardBg }]}>
           {stats.map((stat, index) => (
             <View key={stat.label} style={[styles.stat, index > 0 && { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: theme.hairline }]}>
@@ -182,9 +185,15 @@ export default function ProfileScreen() {
           ))}
         </View>
 
-        <ProfileAnalytics pins={pins} theme={theme} />
+        </FadeInView>
 
-        <TouchableOpacity
+        <FadeInView delay={120}>
+          <ProfileAnalytics pins={pins} theme={theme} />
+        </FadeInView>
+
+        <FadeInView delay={180}>
+        <PressableScale
+          activeScale={0.98}
           style={[styles.historyRow, { backgroundColor: theme.cardBg }]}
           onPress={() => {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -203,7 +212,8 @@ export default function ProfileScreen() {
             </Text>
           </View>
           <ChevronRight color={theme.textTertiary} size={20} />
-        </TouchableOpacity>
+        </PressableScale>
+        </FadeInView>
       </ScrollView>
     </SafeAreaView>
   );

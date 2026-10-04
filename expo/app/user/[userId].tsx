@@ -5,6 +5,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { MapPin, MessageCircle, Lock, UserPlus, Check, MoreHorizontal } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
+import PressableScale from '@/components/motion/PressableScale';
 import BackHeader from '@/components/BackHeader';
 import { getUserProfile } from '@/lib/supabase-users';
 import { fetchPinsForUser } from '@/lib/supabase-data';
@@ -230,7 +231,8 @@ export default function UserProfileScreen() {
 
           <View style={styles.actions}>
             {!isOwnProfile && !isFriend && (
-              <TouchableOpacity
+              <PressableScale
+                activeScale={0.96}
                 style={[
                   styles.actionButton,
                   styles.actionPrimary,
@@ -248,20 +250,22 @@ export default function UserProfileScreen() {
                 <Text style={[styles.actionText, { color: hasSentRequest ? theme.textSecondary : '#FFFFFF' }]}>
                   {hasSentRequest ? 'Requested' : 'Add Friend'}
                 </Text>
-              </TouchableOpacity>
+              </PressableScale>
             )}
             {!isOwnProfile && (
-              <TouchableOpacity
+              <PressableScale
+                activeScale={0.96}
                 style={[styles.actionButton, styles.actionPrimary, styles.actionFlat, { backgroundColor: theme.cardBg }]}
                 onPress={handleMessage}
               >
                 <MessageCircle color={theme.text} size={17} strokeWidth={2.2} />
                 <Text style={[styles.actionText, { color: theme.text }]}>Message</Text>
-              </TouchableOpacity>
+              </PressableScale>
             )}
             {/* Icon-only beside the other buttons; labelled when it's the
                 only action (your own profile). */}
-            <TouchableOpacity
+            <PressableScale
+              activeScale={0.94}
               style={[
                 styles.actionButton,
                 isOwnProfile ? styles.actionPrimary : styles.actionSquare,
@@ -275,7 +279,7 @@ export default function UserProfileScreen() {
             >
               <MapPin color={theme.text} size={18} strokeWidth={2.2} />
               {isOwnProfile && <Text style={[styles.actionText, { color: theme.text }]}>View Map</Text>}
-            </TouchableOpacity>
+            </PressableScale>
           </View>
         </View>
 

@@ -1,6 +1,7 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import { View, Text, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { ChevronLeft } from 'lucide-react-native';
+import PressableScale from '@/components/motion/PressableScale';
 import { pinkTheme } from '@/constants/colors';
 import { type, elevation } from '@/constants/design';
 
@@ -55,7 +56,8 @@ export default function BackHeader({
 }: BackHeaderProps) {
   return (
     <View style={[styles.header, { paddingVertical }, style]}>
-      <TouchableOpacity
+      <PressableScale
+        activeScale={0.9}
         onPress={onBack}
         hitSlop={hitSlop ?? { top: 8, bottom: 8, left: 8, right: 8 }}
         style={styles.backButton}
@@ -63,7 +65,7 @@ export default function BackHeader({
         accessibilityLabel="Back"
       >
         <ChevronLeft color={pinkTheme.text} size={22} strokeWidth={2.4} style={styles.backIcon} />
-      </TouchableOpacity>
+      </PressableScale>
 
       {title ? (
         <Text

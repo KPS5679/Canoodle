@@ -2,13 +2,16 @@ import { Tabs, withLayoutContext } from "expo-router";
 import { createMaterialTopTabNavigator } from "expo-router/js-top-tabs";
 import type { MaterialTopTabBarProps } from "expo-router/js-top-tabs";
 import { MapPin, Users, Trophy, User } from "lucide-react-native";
-import React from "react";
-import { Platform, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import React, { useEffect, useState } from "react";
+import { Animated, Platform, StyleSheet, Text, TouchableOpacity, View, type LayoutChangeEvent } from "react-native";
 import * as Haptics from "expo-haptics";
 import { TAB_ISLAND_HEIGHT, useTabIslandBottom } from "@/hooks/useTabBarInset";
 import { useApp } from "@/contexts/AppContext";
 import { chromeIconActive, chromeIconInactive, pinkTheme } from "@/constants/colors";
 import GlowIsland from "@/components/GlowIsland";
+import PopOnSelect from "@/components/motion/PopOnSelect";
+import { springs } from "@/components/motion/springs";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
 
 const { Navigator } = createMaterialTopTabNavigator();
 // Pager-based tabs: real finger-following swipes between tab screens with
@@ -16,6 +19,8 @@ const { Navigator } = createMaterialTopTabNavigator();
 // Expo Go). Falls back to regular bottom tabs on web, where pager-view has
 // no native implementation.
 const MaterialTopTabs = withLayoutContext(Navigator);
+
+const ACTIVE_PILL_WIDTH = 46;
 
 const tabConfig = [
   { name: "index", title: "Map", Icon: MapPin },
@@ -41,10 +46,39 @@ type AppTabBarProps = {
 // screen) and uses useTabBarInset() to keep its own bottom content clear.
 function AppTabBar({ state, navigation }: AppTabBarProps) {
   const islandBottom = useTabIslandBottom();
+  const reducedMotion = useReducedMotion();
+  const [rowWidth, setRowWidth] = useState(0);
+  const [iconY, setIconY] = useState(0);
+  const [slide] = useState(() => new Animated.Value(0));
+  const tabWidth = rowWidth / Math.max(1, state.routes.length);
+  const pillLeft = (index: number) => index * tabWidth + (tabWidth - ACTIVE_PILL_WIDTH) / 2;
+
+  // One shared highlight that glides between tabs, rather than each tab
+  // drawing its own.
+  useEffect(() => {
+    if (!tabWidth) return;
+    const toValue = pillLeft(state.index);
+    if (reducedMotion) {
+      slide.setValue(toValue);
+    } else {
+      Animated.spring(slide, { toValue, ...springs.slide, useNativeDriver: true }).start();
+    }
+  }, [state.index, tabWidth, reducedMotion]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const handleRowLayout = (e: LayoutChangeEvent) => {
+    const width = e.nativeEvent.layout.width;
+    if (!rowWidth) slide.setValue(state.index * (width / state.routes.length) + (width / state.routes.length - ACTIVE_PILL_WIDTH) / 2);
+    setRowWidth(width);
+  };
 
   return (
     <View style={[styles.tabBarPositioner, { bottom: islandBottom }]}>
       <GlowIsland borderRadius={30} style={styles.tabBarInner}>
+        <View style={StyleSheet.absoluteFill} onLayout={handleRowLayout} pointerEvents="none">
+          {rowWidth > 0 && (
+            <Animated.View style={[styles.activeIconGlow, { top: iconY, transform: [{ translateX: slide }] }]} />
+          )}
+        </View>
         {state.routes.map((route, index) => {
           const config = tabConfig.find((t) => t.name === route.name);
           if (!config) return null;
@@ -62,13 +96,17 @@ function AppTabBar({ state, navigation }: AppTabBarProps) {
                 navigation.navigate(route.name);
               }}
             >
-              <View style={styles.iconStack}>
-                {focused && <View style={styles.activeIconGlow} />}
-                <config.Icon
-                  color={focused ? chromeIconActive : chromeIconInactive}
-                  size={22}
-                  strokeWidth={focused ? 2.4 : 1.9}
-                />
+              <View
+                style={styles.iconStack}
+                onLayout={index === 0 ? (e) => setIconY(e.nativeEvent.layout.y) : undefined}
+              >
+                <PopOnSelect selected={focused}>
+                  <config.Icon
+                    color={focused ? chromeIconActive : chromeIconInactive}
+                    size={22}
+                    strokeWidth={focused ? 2.4 : 1.9}
+                  />
+                </PopOnSelect>
               </View>
               <Text style={[styles.tabLabel, { color: focused ? chromeIconActive : chromeIconInactive }]}>
                 {config.title}
@@ -151,6 +189,7 @@ const styles = StyleSheet.create({
   },
   tabButton: {
     flex: 1,
+    alignSelf: "stretch",
     alignItems: "center",
     justifyContent: "center",
     minHeight: 44,
@@ -163,8 +202,9 @@ const styles = StyleSheet.create({
   },
   activeIconGlow: {
     position: "absolute",
-    width: 46,
-    height: 32,
+    left: 0,
+    width: ACTIVE_PILL_WIDTH,
+    height: 34,
     borderRadius: 16,
     backgroundColor: pinkTheme.secondary,
   },

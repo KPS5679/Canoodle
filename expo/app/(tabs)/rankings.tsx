@@ -11,6 +11,8 @@ import { pastel } from '@/constants/colors';
 import PastelBackdrop from '@/components/PastelBackdrop';
 import SegmentedControl from '@/components/SegmentedControl';
 import Avatar from '@/components/Avatar';
+import PressableScale from '@/components/motion/PressableScale';
+import FadeInView from '@/components/motion/FadeInView';
 import { type, radius, elevation } from '@/constants/design';
 import { useTabBarInset } from '@/hooks/useTabBarInset';
 
@@ -151,15 +153,16 @@ export default function RankingsScreen() {
           }
         >
           <View style={styles.podium}>
-            {podium.map(({ user, place }) => {
+            {podium.map(({ user, place }, slot) => {
               const isFirst = place === 1;
               const isMe = user.id === currentUser?.id;
               return (
-                <TouchableOpacity
-                  key={`podium-${user.id}`}
+                // 1st rises first, then 2nd and 3rd either side of it.
+                <FadeInView key={`podium-${user.id}`} delay={[90, 0, 160][slot] ?? 0} offset={16} style={styles.podiumCell}>
+                <PressableScale
+                  activeScale={isMe ? 1 : 0.96}
                   style={[styles.podiumSlot, { backgroundColor: placeTone(place).bg }, isFirst && styles.podiumSlotFirst]}
                   onPress={() => handleUserPress(user.id)}
-                  activeOpacity={isMe ? 1 : 0.7}
                   accessibilityRole="button"
                   accessibilityLabel={`Number ${place}, ${user.username}, ${user.count}`}
                 >
@@ -175,7 +178,8 @@ export default function RankingsScreen() {
                   </Text>
                   <Text style={[styles.podiumCount, { color: placeTone(place).fg }]}>{user.count}</Text>
                   <Text style={[styles.podiumUnit, { color: theme.textTertiary }]}>{unit}</Text>
-                </TouchableOpacity>
+                </PressableScale>
+                </FadeInView>
               );
             })}
           </View>
@@ -259,8 +263,10 @@ const styles = StyleSheet.create({
     paddingBottom: 24,
     gap: 8,
   },
-  podiumSlot: {
+  podiumCell: {
     flex: 1,
+  },
+  podiumSlot: {
     alignItems: 'center',
     paddingTop: 18,
     paddingBottom: 16,

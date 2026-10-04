@@ -1,6 +1,7 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import * as Haptics from 'expo-haptics';
+import PressableScale from '@/components/motion/PressableScale';
 import type { LucideIcon } from 'lucide-react-native';
 import { pinkTheme } from '@/constants/colors';
 import { type, elevation } from '@/constants/design';
@@ -25,9 +26,10 @@ export default function ScreenHeader({ title, actions = [] }: { title: string; a
       {actions.length > 0 && (
         <View style={styles.actions}>
           {actions.map(({ Icon, onPress, accessibilityLabel, badge, testID }) => (
-            <TouchableOpacity
+            <PressableScale
               key={accessibilityLabel}
               style={styles.button}
+              activeScale={0.9}
               onPress={() => {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                 onPress();
@@ -42,7 +44,7 @@ export default function ScreenHeader({ title, actions = [] }: { title: string; a
                   <Text style={styles.badgeText}>{badge > 9 ? '9+' : badge}</Text>
                 </View>
               )}
-            </TouchableOpacity>
+            </PressableScale>
           ))}
         </View>
       )}

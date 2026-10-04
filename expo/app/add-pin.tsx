@@ -11,6 +11,8 @@ import { searchUsers } from '@/lib/supabase-users';
 import { DURATIONS, type DurationId } from '@/constants/durations';
 import { MULTIPLAYER_POSITIONS, SINGLE_PLAYER_POSITIONS } from '@/constants/positions';
 import SegmentedControl from '@/components/SegmentedControl';
+import PressableScale from '@/components/motion/PressableScale';
+import PopOnSelect from '@/components/motion/PopOnSelect';
 import { type, radius, elevation } from '@/constants/design';
 
 interface TagCandidate {
@@ -338,8 +340,9 @@ export default function AddPinModal() {
               <Text style={[styles.label, { color: theme.text }]}>Position</Text>
               <View style={styles.positionsGrid}>
                 {positions.map((pos) => (
-                  <TouchableOpacity
+                  <PressableScale
                     key={pos.id}
+                    activeScale={0.95}
                     style={[
                       styles.positionCard,
                       { backgroundColor: theme.surfaceMuted, borderColor: 'transparent' },
@@ -350,9 +353,11 @@ export default function AddPinModal() {
                       setSelectedPosition(pos.id);
                     }}
                   >
-                    <Image source={{ uri: pos.icon }} style={styles.positionIcon} />
-                    <Text style={[styles.positionLabel, { color: theme.text }]}>{pos.label}</Text>
-                  </TouchableOpacity>
+                    <PopOnSelect selected={selectedPosition === pos.id} style={styles.positionContent}>
+                      <Image source={{ uri: pos.icon }} style={styles.positionIcon} />
+                      <Text style={[styles.positionLabel, { color: theme.text }]}>{pos.label}</Text>
+                    </PopOnSelect>
+                  </PressableScale>
                 ))}
               </View>
               {!isSinglePlayerEntry && selectedPosition === 'other' && (
@@ -375,8 +380,9 @@ export default function AddPinModal() {
                 {DURATIONS.map((duration) => {
                   const isSelected = selectedDuration === duration.id;
                   return (
-                    <TouchableOpacity
+                    <PressableScale
                       key={duration.id}
+                      activeScale={0.94}
                       style={[
                         styles.durationChip,
                         { backgroundColor: theme.surfaceMuted, borderColor: 'transparent' },
@@ -392,7 +398,7 @@ export default function AddPinModal() {
                       <Text style={[styles.durationChipText, { color: isSelected ? '#FFFFFF' : theme.textSecondary }]}>
                         {duration.label}
                       </Text>
-                    </TouchableOpacity>
+                    </PressableScale>
                   );
                 })}
               </View>
@@ -402,16 +408,25 @@ export default function AddPinModal() {
               <Text style={[styles.label, { color: theme.text }]}>Rating</Text>
               <View style={styles.stars}>
                 {[1, 2, 3, 4, 5].map((star) => (
-                  <TouchableOpacity key={star} onPress={() => {
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                    setRating(star);
-                  }}>
-                    <Star
-                      color={star <= rating ? theme.starRating : theme.border}
-                      fill={star <= rating ? theme.starRating : 'transparent'}
-                      size={44}
-                      strokeWidth={1.6}
-                    />
+                  <TouchableOpacity
+                    key={star}
+                    onPress={() => {
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                      setRating(star);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${star} star${star === 1 ? '' : 's'}`}
+                    accessibilityState={{ selected: star <= rating }}
+                  >
+                    {/* Each newly filled star pops as the rating rises. */}
+                    <PopOnSelect selected={star <= rating}>
+                      <Star
+                        color={star <= rating ? theme.starRating : theme.border}
+                        fill={star <= rating ? theme.starRating : 'transparent'}
+                        size={44}
+                        strokeWidth={1.6}
+                      />
+                    </PopOnSelect>
                   </TouchableOpacity>
                 ))}
               </View>
@@ -538,7 +553,8 @@ export default function AddPinModal() {
               </View>
             )}
 
-            <TouchableOpacity
+            <PressableScale
+              activeScale={0.97}
               style={[styles.submitButton, { backgroundColor: theme.primary, opacity: isSubmitting ? 0.7 : 1 }]}
               onPress={handleSubmit}
               disabled={isSubmitting}
@@ -550,7 +566,7 @@ export default function AddPinModal() {
                   {isSinglePlayerEntry ? 'Log Experience' : 'Drop Pin'}
                 </Text>
               )}
-            </TouchableOpacity>
+            </PressableScale>
           </ScrollView>
         </Pressable>
       </Pressable>
@@ -689,6 +705,12 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     borderWidth: 2,
     padding: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  positionContent: {
+    width: '100%',
+    height: '100%',
     alignItems: 'center',
     justifyContent: 'center',
   },

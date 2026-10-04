@@ -8,6 +8,7 @@ import { MapPin, MapPinPlus, Star, X, Navigation, Clock, User, Users, Globe, Lay
 import { useApp } from '@/contexts/AppContext';
 import { semanticColors, chromeIconActive, pastel } from '@/constants/colors';
 import GlowIsland from '@/components/GlowIsland';
+import PressableScale from '@/components/motion/PressableScale';
 import { type, radius, elevation } from '@/constants/design';
 import type { Pin, PinScope } from '@/types';
 import { getDurationLabel } from '@/constants/durations';
@@ -324,16 +325,18 @@ export default function MapScreen() {
         </GlowIsland>
       </View>
 
-      <TouchableOpacity
+      <PressableScale
+        activeScale={0.9}
         style={[styles.dropPinButton, { backgroundColor: theme.primary, bottom: tabBarInset + 16 }]}
         onPress={handleDropPin}
         accessibilityRole="button"
         accessibilityLabel="Drop a pin"
       >
         <MapPinPlus color="#FFFFFF" size={26} strokeWidth={2.3} />
-      </TouchableOpacity>
+      </PressableScale>
 
-      <TouchableOpacity
+      <PressableScale
+        activeScale={0.95}
         style={[styles.pinScopeButton, { bottom: tabBarInset + 22 }]}
         onPress={() => {
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -348,7 +351,7 @@ export default function MapScreen() {
           <Text style={[styles.pinScopeButtonText, { color: theme.text }]}>{pinScopeConfig[pinScope].label}</Text>
           <ChevronsUpDown color={theme.textTertiary} size={14} />
         </GlowIsland>
-      </TouchableOpacity>
+      </PressableScale>
 
       {selectedGroup && (() => {
         const pinCardHeight = selectedGroup.some((p) => p.image) ? PIN_CARD_HEIGHT : PIN_CARD_HEIGHT_NO_PHOTO;

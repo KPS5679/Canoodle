@@ -17,6 +17,7 @@ import * as Haptics from 'expo-haptics';
 import { Mail, Lock, KeyRound, Eye, EyeOff, ChevronLeft } from 'lucide-react-native';
 import { supabase } from '@/lib/supabase';
 import { pinkTheme } from '@/constants/colors';
+import PressableScale from '@/components/motion/PressableScale';
 import { type, elevation } from '@/constants/design';
 
 const MIN_PASSWORD_LENGTH = 6;
@@ -211,11 +212,11 @@ export default function ForgotPasswordScreen() {
                   </>
                 )}
 
-                <TouchableOpacity
+                <PressableScale
+                  activeScale={0.97}
                   style={[styles.primaryButton, { backgroundColor: theme.primary }, isLoading && styles.primaryButtonDisabled]}
                   onPress={step === 'email' ? handleSendCode : handleReset}
                   disabled={isLoading}
-                  activeOpacity={0.8}
                   testID="reset-submit"
                 >
                   {isLoading ? (
@@ -223,7 +224,7 @@ export default function ForgotPasswordScreen() {
                   ) : (
                     <Text style={styles.primaryButtonText}>{step === 'email' ? 'Send Code' : 'Update Password'}</Text>
                   )}
-                </TouchableOpacity>
+                </PressableScale>
 
                 {step === 'reset' && (
                   <TouchableOpacity onPress={handleSendCode} disabled={isLoading} style={styles.linkButton}>

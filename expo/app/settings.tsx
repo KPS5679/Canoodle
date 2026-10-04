@@ -9,6 +9,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import BackHeader from '@/components/BackHeader';
 import { pastel } from '@/constants/colors';
 import Avatar from '@/components/Avatar';
+import PopOnSelect from '@/components/motion/PopOnSelect';
 import { type, radius, elevation } from '@/constants/design';
 import type { PrivacyMode } from '@/types';
 
@@ -134,7 +135,9 @@ export default function SettingsScreen() {
                   accessibilityRole="radio"
                   accessibilityState={{ selected: isActive }}
                 >
-                  <Icon color={isActive ? theme.primary : theme.textSecondary} size={22} strokeWidth={2.1} />
+                  <PopOnSelect selected={isActive}>
+                    <Icon color={isActive ? theme.primary : theme.textSecondary} size={22} strokeWidth={2.1} />
+                  </PopOnSelect>
                   <Text style={[styles.privacyOptionLabel, { color: isActive ? theme.primary : theme.textSecondary }]}>
                     {label}
                   </Text>

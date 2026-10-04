@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, StyleSheet, Text, TouchableOpacity, FlatList, RefreshControl } from 'react-native';
+import { View, StyleSheet, Text, FlatList, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { Users, Plus, Send, Sparkles } from 'lucide-react-native';
@@ -9,6 +9,8 @@ import { useTabBarInset } from '@/hooks/useTabBarInset';
 import ScreenHeader from '@/components/ScreenHeader';
 import PastelBackdrop from '@/components/PastelBackdrop';
 import PostCard from '@/components/PostCard';
+import PressableScale from '@/components/motion/PressableScale';
+import FadeInView from '@/components/motion/FadeInView';
 import { type, elevation } from '@/constants/design';
 
 export default function SocialScreen() {
@@ -35,7 +37,16 @@ export default function SocialScreen() {
         showsVerticalScrollIndicator={false}
         data={posts}
         keyExtractor={(post) => post.id}
-        renderItem={({ item }) => <PostCard post={item} currentUserId={currentUser?.id} onLike={likePost} />}
+        renderItem={({ item, index }) =>
+          // The first few posts settle in on open; the rest just appear as you scroll.
+          index < 5 ? (
+            <FadeInView delay={index * 60}>
+              <PostCard post={item} currentUserId={currentUser?.id} onLike={likePost} />
+            </FadeInView>
+          ) : (
+            <PostCard post={item} currentUserId={currentUser?.id} onLike={likePost} />
+          )
+        }
         removeClippedSubviews
         initialNumToRender={6}
         maxToRenderPerBatch={6}
@@ -61,18 +72,18 @@ export default function SocialScreen() {
         }
       />
 
-      <TouchableOpacity
+      <PressableScale
+        activeScale={0.9}
         style={[styles.fab, { backgroundColor: theme.primary, bottom: tabBarInset + 16 }]}
         onPress={() => {
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
           router.push('/create-post');
         }}
-        activeOpacity={0.85}
         accessibilityRole="button"
         accessibilityLabel="New post"
       >
         <Plus color="#FFFFFF" size={26} strokeWidth={2.6} />
-      </TouchableOpacity>
+      </PressableScale>
     </SafeAreaView>
   );
 }

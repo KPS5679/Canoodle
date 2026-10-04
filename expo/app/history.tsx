@@ -6,6 +6,7 @@ import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { BadgeCheck, Heart, MapPin, MessageCircle, MessageSquare, Star, Tag, Timer, Trash2, Gamepad2 } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
+import PressableScale from '@/components/motion/PressableScale';
 import BackHeader from '@/components/BackHeader';
 import { fetchPostsForUser, myPostsQueryKey } from '@/lib/supabase-data';
 import { findPosition } from '@/constants/positions';
@@ -156,23 +157,25 @@ export default function HistoryScreen() {
         </View>
         <View style={[styles.pinActions, { borderTopColor: theme.hairline }]}>
           {canTag(pin) && (
-            <TouchableOpacity
+            <PressableScale
+              activeScale={0.94}
               style={[styles.pinAction, { backgroundColor: theme.secondary }]}
               onPress={() => openTag(pin)}
               testID={`history-tag-${pin.id}`}
             >
               <Tag color={theme.primary} size={14} strokeWidth={2.3} />
               <Text style={[styles.pinActionText, { color: theme.primary }]}>Tag Partner</Text>
-            </TouchableOpacity>
+            </PressableScale>
           )}
-          <TouchableOpacity
+          <PressableScale
+            activeScale={0.94}
             style={[styles.pinAction, { backgroundColor: theme.surfaceMuted }]}
             onPress={() => confirmDelete(pin)}
             testID={`history-delete-${pin.id}`}
           >
             <Trash2 color={theme.danger} size={14} strokeWidth={2.3} />
             <Text style={[styles.pinActionText, { color: theme.danger }]}>Delete</Text>
-          </TouchableOpacity>
+          </PressableScale>
         </View>
       </View>
     );
@@ -229,7 +232,8 @@ export default function HistoryScreen() {
           {PIN_FILTERS.map(({ id, label }) => {
             const selected = pinFilter === id;
             return (
-              <TouchableOpacity
+              <PressableScale
+                activeScale={0.94}
                 key={id}
                 style={[
                   styles.filterChip,
@@ -242,7 +246,7 @@ export default function HistoryScreen() {
                 <Text style={[styles.filterChipText, { color: selected ? '#FFFFFF' : theme.textSecondary }]}>
                   {label} · {pinFilterCounts[id]}
                 </Text>
-              </TouchableOpacity>
+              </PressableScale>
             );
           })}
         </View>
