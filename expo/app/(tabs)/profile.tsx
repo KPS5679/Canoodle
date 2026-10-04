@@ -6,6 +6,8 @@ import * as Haptics from 'expo-haptics';
 import { Camera, PenLine, Settings as SettingsIcon, BadgeCheck, History, ChevronRight, Globe, Users, EyeOff } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
 import ScreenHeader from '@/components/ScreenHeader';
+import { pastel } from '@/constants/colors';
+import PastelBackdrop from '@/components/PastelBackdrop';
 import Avatar from '@/components/Avatar';
 import { type, radius, elevation } from '@/constants/design';
 import { useAuth } from '@/contexts/AuthContext';
@@ -81,14 +83,15 @@ export default function ProfileScreen() {
   }[currentUser?.privacyMode ?? 'public'];
 
   const stats = [
-    { label: 'Total', value: totalExperiences },
-    { label: 'Shags', value: currentUser?.shagsCount || 0 },
-    { label: 'Solo', value: currentUser?.singlePlayerCount || 0 },
-    { label: 'Verified', value: currentUser?.authenticatedShagsCount || 0, verified: true },
+    { label: 'Total', value: totalExperiences, tone: pastel.blush },
+    { label: 'Shags', value: currentUser?.shagsCount || 0, tone: pastel.peach },
+    { label: 'Solo', value: currentUser?.singlePlayerCount || 0, tone: pastel.lavender },
+    { label: 'Verified', value: currentUser?.authenticatedShagsCount || 0, verified: true, tone: pastel.butter },
   ];
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
+      <PastelBackdrop />
       <ScreenHeader
         title="Personal"
         actions={[
@@ -171,8 +174,8 @@ export default function ProfileScreen() {
           {stats.map((stat, index) => (
             <View key={stat.label} style={[styles.stat, index > 0 && { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: theme.hairline }]}>
               <View style={styles.statValueRow}>
-                {stat.verified && <BadgeCheck color={theme.medalGold} size={17} strokeWidth={2.4} />}
-                <Text style={[styles.statValue, { color: stat.verified ? theme.medalGold : theme.text }]}>{stat.value}</Text>
+                {stat.verified && <BadgeCheck color={stat.tone.fg} size={17} strokeWidth={2.4} />}
+                <Text style={[styles.statValue, { color: stat.tone.fg }]}>{stat.value}</Text>
               </View>
               <Text style={[styles.statLabel, { color: theme.textSecondary }]}>{stat.label}</Text>
             </View>
@@ -190,8 +193,8 @@ export default function ProfileScreen() {
           testID="open-history"
           accessibilityRole="button"
         >
-          <View style={[styles.historyIcon, { backgroundColor: theme.secondary }]}>
-            <History color={theme.primary} size={22} strokeWidth={2.2} />
+          <View style={[styles.historyIcon, { backgroundColor: pastel.peach.bg }]}>
+            <History color={pastel.peach.fg} size={22} strokeWidth={2.2} />
           </View>
           <View style={styles.historyText}>
             <Text style={[styles.historyTitle, { color: theme.text }]}>Experience History</Text>

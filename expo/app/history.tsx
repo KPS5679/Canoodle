@@ -12,6 +12,7 @@ import { findPosition } from '@/constants/positions';
 import { getDurationLabel } from '@/constants/durations';
 import { usePinActions } from '@/hooks/usePinActions';
 import SegmentedControl from '@/components/SegmentedControl';
+import { pastel } from '@/constants/colors';
 import { type, radius, elevation } from '@/constants/design';
 import { formatFullDate } from '@/lib/format';
 import type { Pin, Post } from '@/types';
@@ -126,27 +127,27 @@ export default function HistoryScreen() {
             {(pin.isSinglePlayer || durationLabel || pin.isAuthenticated || tagPending) && (
               <View style={styles.badgeRow}>
                 {pin.isAuthenticated && (
-                  <View style={[styles.badge, { backgroundColor: theme.surfaceMuted }]}>
-                    <BadgeCheck color={theme.medalGold} size={11} />
-                    <Text style={[styles.badgeText, { color: theme.medalGold }]}>Authenticated</Text>
+                  <View style={[styles.badge, { backgroundColor: pastel.butter.bg }]}>
+                    <BadgeCheck color={pastel.butter.fg} size={11} />
+                    <Text style={[styles.badgeText, { color: pastel.butter.fg }]}>Authenticated</Text>
                   </View>
                 )}
                 {tagPending && (
-                  <View style={[styles.badge, { backgroundColor: theme.surfaceMuted }]}>
-                    <Tag color={theme.textSecondary} size={11} />
-                    <Text style={[styles.badgeText, { color: theme.textSecondary }]}>Tag pending</Text>
+                  <View style={[styles.badge, { backgroundColor: pastel.peach.bg }]}>
+                    <Tag color={pastel.peach.fg} size={11} />
+                    <Text style={[styles.badgeText, { color: pastel.peach.fg }]}>Tag pending</Text>
                   </View>
                 )}
                 {pin.isSinglePlayer && (
-                  <View style={[styles.badge, { backgroundColor: 'rgba(90, 103, 242, 0.1)' }]}>
-                    <Gamepad2 color={theme.pinSinglePlayer} size={11} />
-                    <Text style={[styles.badgeText, { color: theme.pinSinglePlayer }]}>Single Player</Text>
+                  <View style={[styles.badge, { backgroundColor: pastel.lavender.bg }]}>
+                    <Gamepad2 color={pastel.lavender.fg} size={11} />
+                    <Text style={[styles.badgeText, { color: pastel.lavender.fg }]}>Single Player</Text>
                   </View>
                 )}
                 {durationLabel && (
-                  <View style={[styles.badge, { backgroundColor: theme.surfaceMuted }]}>
-                    <Timer color={theme.textSecondary} size={11} />
-                    <Text style={[styles.badgeText, { color: theme.textSecondary }]}>{durationLabel}</Text>
+                  <View style={[styles.badge, { backgroundColor: pastel.sky.bg }]}>
+                    <Timer color={pastel.sky.fg} size={11} />
+                    <Text style={[styles.badgeText, { color: pastel.sky.fg }]}>{durationLabel}</Text>
                   </View>
                 )}
               </View>

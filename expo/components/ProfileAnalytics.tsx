@@ -4,6 +4,7 @@ import * as Haptics from 'expo-haptics';
 import { Star, Layers, Timer, ChevronDown, ChevronUp } from 'lucide-react-native';
 import type { Pin } from '@/types';
 import type { pinkTheme } from '@/constants/colors';
+import { pastel, type PastelName } from '@/constants/colors';
 import { DURATIONS } from '@/constants/durations';
 import { MULTIPLAYER_POSITIONS, SINGLE_PLAYER_POSITIONS, OTHER_POSITION, type PositionOption } from '@/constants/positions';
 import { type as typeScale, radius, elevation } from '@/constants/design';
@@ -111,10 +112,10 @@ function summaryFor(section: Section, stats: ModeStats): string {
   return stats.averageMinutes === null ? 'Not timed yet' : `≈ ${formatMinutes(stats.averageMinutes)} avg`;
 }
 
-const SECTIONS: { id: Section; title: string; Icon: typeof Star }[] = [
-  { id: 'ratings', title: 'Ratings', Icon: Star },
-  { id: 'positions', title: 'Positions', Icon: Layers },
-  { id: 'duration', title: 'Duration', Icon: Timer },
+const SECTIONS: { id: Section; title: string; Icon: typeof Star; tone: PastelName }[] = [
+  { id: 'ratings', title: 'Ratings', Icon: Star, tone: 'butter' },
+  { id: 'positions', title: 'Positions', Icon: Layers, tone: 'lavender' },
+  { id: 'duration', title: 'Duration', Icon: Timer, tone: 'sky' },
 ];
 
 export default function ProfileAnalytics({ pins, theme }: { pins: Pin[]; theme: Theme }) {
@@ -138,7 +139,7 @@ export default function ProfileAnalytics({ pins, theme }: { pins: Pin[]; theme: 
     setMode(next);
   };
 
-  const renderBreakdown = (section: Section) => {
+  const renderBreakdown = (section: Section, tone: PastelName) => {
     const modeStats = stats[mode];
     const rows = section === 'ratings' ? modeStats.ratingRows : section === 'positions' ? modeStats.positionRows : modeStats.durationRows;
     const total = section === 'duration' ? modeStats.timedCount : modeStats.pinCount;
@@ -187,8 +188,8 @@ export default function ProfileAnalytics({ pins, theme }: { pins: Pin[]; theme: 
                     {row.label}
                   </Text>
                 </View>
-                <View style={[styles.bar, { backgroundColor: theme.surfaceMuted }]}>
-                  <View style={[styles.barFill, { backgroundColor: theme.primary, width: `${row.percentage}%` }]} />
+                <View style={[styles.bar, { backgroundColor: pastel[tone].bg }]}>
+                  <View style={[styles.barFill, { backgroundColor: pastel[tone].fg, width: `${row.percentage}%` }]} />
                 </View>
                 <Text style={[styles.rowPercentage, { color: theme.textSecondary }]}>{row.percentage}%</Text>
               </View>
@@ -202,19 +203,19 @@ export default function ProfileAnalytics({ pins, theme }: { pins: Pin[]; theme: 
   return (
     <View style={styles.card}>
       <Text style={[styles.title, { color: theme.textSecondary }]}>Analytics</Text>
-      {SECTIONS.map(({ id, title, Icon }) => {
+      {SECTIONS.map(({ id, title, Icon, tone }) => {
         const isOpen = openSection === id;
         return (
           <View
             key={id}
             style={[
               styles.section,
-              { backgroundColor: theme.cardBg, borderColor: isOpen ? theme.secondary : 'transparent' },
+              { backgroundColor: theme.cardBg, borderColor: isOpen ? pastel[tone].bg : 'transparent' },
             ]}
           >
             <TouchableOpacity style={styles.sectionHeader} onPress={() => toggleSection(id)} testID={`analytics-${id}`}>
-              <View style={[styles.sectionIcon, { backgroundColor: theme.secondary }]}>
-                <Icon color={theme.primary} size={22} strokeWidth={2.2} />
+              <View style={[styles.sectionIcon, { backgroundColor: pastel[tone].bg }]}>
+                <Icon color={pastel[tone].fg} size={22} strokeWidth={2.2} />
               </View>
               <View style={styles.sectionText}>
                 <Text style={[styles.sectionTitle, { color: theme.text }]}>{title}</Text>
@@ -231,7 +232,7 @@ export default function ProfileAnalytics({ pins, theme }: { pins: Pin[]; theme: 
                 <ChevronDown color={theme.textTertiary} size={20} />
               )}
             </TouchableOpacity>
-            {isOpen && renderBreakdown(id)}
+            {isOpen && renderBreakdown(id, tone)}
           </View>
         );
       })}

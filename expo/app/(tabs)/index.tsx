@@ -6,7 +6,7 @@ import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { MapPin, MapPinPlus, Star, X, Navigation, Clock, User, Users, Globe, Layers, BadgeCheck, Flag, Timer, Tag, Trash2, ChevronsUpDown } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
-import { semanticColors, chromeIconActive } from '@/constants/colors';
+import { semanticColors, chromeIconActive, pastel } from '@/constants/colors';
 import GlowIsland from '@/components/GlowIsland';
 import { type, radius, elevation } from '@/constants/design';
 import type { Pin, PinScope } from '@/types';
@@ -435,13 +435,13 @@ export default function MapScreen() {
                       </View>
 
                       <View style={styles.pinDetailMeta}>
-                        <View style={[styles.metaChip, { backgroundColor: theme.surfaceMuted }]}>
+                        <View style={[styles.metaChip, { backgroundColor: pastel.blush.bg }]}>
                           <Image source={{ uri: getPositionIcon(pin) }} style={styles.metaChipIcon} />
                           <Text style={[styles.metaChipText, { color: theme.text }]}>
                             {getPositionLabel(pin.position)}
                           </Text>
                         </View>
-                        <View style={[styles.metaChip, { backgroundColor: theme.surfaceMuted }]}>
+                        <View style={[styles.metaChip, { backgroundColor: pastel.butter.bg }]}>
                           <View style={styles.starsRow}>
                             {[1, 2, 3, 4, 5].map((s) => (
                               <Star
@@ -454,25 +454,25 @@ export default function MapScreen() {
                           </View>
                         </View>
                         {getDurationLabel(pin.duration) && (
-                          <View style={[styles.metaChip, { backgroundColor: theme.surfaceMuted }]}>
-                            <Timer color={theme.textSecondary} size={14} />
-                            <Text style={[styles.metaChipText, { color: theme.text }]}>
+                          <View style={[styles.metaChip, { backgroundColor: pastel.sky.bg }]}>
+                            <Timer color={pastel.sky.fg} size={14} />
+                            <Text style={[styles.metaChipText, { color: pastel.sky.fg }]}>
                               {getDurationLabel(pin.duration)}
                             </Text>
                           </View>
                         )}
                         {pin.isSinglePlayer && (
-                          <View style={[styles.metaChip, { backgroundColor: theme.surfaceMuted }]}>
-                            <User color={semanticColors.pinSinglePlayer} size={14} />
-                            <Text style={[styles.metaChipText, { color: semanticColors.pinSinglePlayer }]}>
+                          <View style={[styles.metaChip, { backgroundColor: pastel.lavender.bg }]}>
+                            <User color={pastel.lavender.fg} size={14} />
+                            <Text style={[styles.metaChipText, { color: pastel.lavender.fg }]}>
                               Single Player
                             </Text>
                           </View>
                         )}
                         {pin.isAuthenticated && (
-                          <View style={[styles.metaChip, { backgroundColor: theme.surfaceMuted }]}>
-                            <BadgeCheck color={semanticColors.medalGold} size={14} />
-                            <Text style={[styles.metaChipText, { color: semanticColors.medalGold }]}>
+                          <View style={[styles.metaChip, { backgroundColor: pastel.butter.bg }]}>
+                            <BadgeCheck color={pastel.butter.fg} size={14} />
+                            <Text style={[styles.metaChipText, { color: pastel.butter.fg }]}>
                               Authenticated
                             </Text>
                           </View>

@@ -21,19 +21,36 @@ export const pinkTheme = {
   /** Soft rose tint - selected chips, avatar fallbacks, badges. */
   secondary: '#FCE8EF',
   accent: '#C21E57',
-  background: '#FAF7F8',
+  background: '#FBF5F7',
   cardBg: '#FFFFFF',
-  /** Inputs, segmented-control tracks, quiet fills on white. */
-  surfaceMuted: '#F4EFF1',
+  /** Inputs, segmented-control tracks, quiet fills on white - a soft blush
+   * rather than grey, so even neutral areas keep a little warmth. */
+  surfaceMuted: '#F8EDF1',
   text: '#171215',
   textSecondary: '#6E6369',
   textTertiary: '#A3989E',
-  border: '#EDE6E9',
+  border: '#F0E3E9',
   /** 1px dividers between rows inside a card. */
   hairline: 'rgba(23, 18, 21, 0.08)',
   shadow: 'rgba(23, 18, 21, 0.08)',
   ...semanticColors,
 };
+
+/**
+ * Soft pastel tints, each with a deeper `fg` for icons and text on top of
+ * it. Used to give categories their own gentle color (analytics tiles,
+ * podium places, settings rows) without competing with the rose accent.
+ */
+export const pastel = {
+  blush: { bg: '#FDE7EE', fg: '#D23A6E' },
+  peach: { bg: '#FDEBDF', fg: '#C8683A' },
+  butter: { bg: '#FCF1D2', fg: '#A87A0C' },
+  mint: { bg: '#E2F4EA', fg: '#2F8A5B' },
+  sky: { bg: '#E3EEFB', fg: '#3D6FC4' },
+  lavender: { bg: '#EEE7FB', fg: '#7655C9' },
+} as const;
+
+export type PastelName = keyof typeof pastel;
 
 export default {
   pink: pinkTheme,

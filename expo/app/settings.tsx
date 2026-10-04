@@ -7,6 +7,7 @@ import { Globe, Users, EyeOff, ShieldOff, LogOut, FileText, ScrollText, Mail, Tr
 import { useApp } from '@/contexts/AppContext';
 import { useAuth } from '@/contexts/AuthContext';
 import BackHeader from '@/components/BackHeader';
+import { pastel } from '@/constants/colors';
 import Avatar from '@/components/Avatar';
 import { type, radius, elevation } from '@/constants/design';
 import type { PrivacyMode } from '@/types';
@@ -174,18 +175,18 @@ export default function SettingsScreen() {
         <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>Legal & Support</Text>
         <View style={[styles.card, { backgroundColor: theme.cardBg }]}>
           {[
-            { label: 'Privacy Policy', Icon: FileText, tint: '#5A67F2', onPress: () => Linking.openURL(PRIVACY_POLICY_URL) },
-            { label: 'Terms of Service', Icon: ScrollText, tint: '#8E6CEB', onPress: () => Linking.openURL(TERMS_OF_SERVICE_URL) },
-            { label: 'Contact Support', Icon: Mail, tint: '#2FA36B', onPress: handleContactSupport },
-          ].map(({ label, Icon, tint, onPress }, index) => (
+            { label: 'Privacy Policy', Icon: FileText, tone: pastel.sky, onPress: () => Linking.openURL(PRIVACY_POLICY_URL) },
+            { label: 'Terms of Service', Icon: ScrollText, tone: pastel.lavender, onPress: () => Linking.openURL(TERMS_OF_SERVICE_URL) },
+            { label: 'Contact Support', Icon: Mail, tone: pastel.mint, onPress: handleContactSupport },
+          ].map(({ label, Icon, tone, onPress }, index) => (
             <TouchableOpacity
               key={label}
               style={[styles.row, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.hairline }]}
               onPress={onPress}
               accessibilityRole="button"
             >
-              <View style={[styles.rowIcon, { backgroundColor: tint }]}>
-                <Icon color="#FFFFFF" size={16} strokeWidth={2.2} />
+              <View style={[styles.rowIcon, { backgroundColor: tone.bg }]}>
+                <Icon color={tone.fg} size={16} strokeWidth={2.3} />
               </View>
               <Text style={[styles.rowText, { color: theme.text }]}>{label}</Text>
               <ChevronRight color={theme.textTertiary} size={18} />
@@ -205,8 +206,8 @@ export default function SettingsScreen() {
             }}
             accessibilityRole="button"
           >
-            <View style={[styles.rowIcon, { backgroundColor: theme.danger }]}>
-              <LogOut color="#FFFFFF" size={16} strokeWidth={2.2} />
+            <View style={[styles.rowIcon, { backgroundColor: pastel.blush.bg }]}>
+              <LogOut color={theme.danger} size={16} strokeWidth={2.3} />
             </View>
             <Text style={[styles.rowText, { color: theme.danger }]}>Sign Out</Text>
           </TouchableOpacity>

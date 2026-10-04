@@ -7,6 +7,8 @@ import { useApp } from '@/contexts/AppContext';
 import { useRouter } from 'expo-router';
 import { fetchGlobalRankings, fetchFriendsRankings, type RankingUser } from '@/lib/supabase-data';
 import ScreenHeader from '@/components/ScreenHeader';
+import { pastel } from '@/constants/colors';
+import PastelBackdrop from '@/components/PastelBackdrop';
 import SegmentedControl from '@/components/SegmentedControl';
 import Avatar from '@/components/Avatar';
 import { type, radius, elevation } from '@/constants/design';
@@ -86,12 +88,14 @@ export default function RankingsScreen() {
     .filter((entry): entry is { user: RankingUser; place: number } => entry !== null);
   const rest = rankings.slice(3);
   const medalColor = (place: number) => (place === 1 ? theme.medalGold : place === 2 ? theme.medalSilver : theme.medalBronze);
+  const placeTone = (place: number) => (place === 1 ? pastel.butter : place === 2 ? pastel.lavender : pastel.peach);
   // Global Standard ranks by confirmed shags only; the friends view counts
   // every shag (see get_friends_rankings in migration 4).
   const unit = statMode === 'singlePlayer' ? 'solo' : rankingsScope === 'global' ? 'verified' : 'shags';
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
+      <PastelBackdrop />
       <ScreenHeader title="Rankings" />
 
       <View style={styles.controls}>
@@ -153,7 +157,7 @@ export default function RankingsScreen() {
               return (
                 <TouchableOpacity
                   key={`podium-${user.id}`}
-                  style={[styles.podiumSlot, isFirst && styles.podiumSlotFirst]}
+                  style={[styles.podiumSlot, { backgroundColor: placeTone(place).bg }, isFirst && styles.podiumSlotFirst]}
                   onPress={() => handleUserPress(user.id)}
                   activeOpacity={isMe ? 1 : 0.7}
                   accessibilityRole="button"
@@ -169,7 +173,7 @@ export default function RankingsScreen() {
                   <Text style={[styles.podiumName, { color: theme.text }]} numberOfLines={1}>
                     {isMe ? 'You' : user.username}
                   </Text>
-                  <Text style={[styles.podiumCount, { color: isFirst ? theme.primary : theme.text }]}>{user.count}</Text>
+                  <Text style={[styles.podiumCount, { color: placeTone(place).fg }]}>{user.count}</Text>
                   <Text style={[styles.podiumUnit, { color: theme.textTertiary }]}>{unit}</Text>
                 </TouchableOpacity>
               );
@@ -262,8 +266,6 @@ const styles = StyleSheet.create({
     paddingBottom: 16,
     paddingHorizontal: 6,
     borderRadius: radius.xl,
-    backgroundColor: '#FFFFFF',
-    ...elevation.card,
   },
   podiumSlotFirst: {
     paddingTop: 30,

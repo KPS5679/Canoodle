@@ -7,6 +7,7 @@ import { useApp } from '@/contexts/AppContext';
 import { router } from 'expo-router';
 import { useTabBarInset } from '@/hooks/useTabBarInset';
 import ScreenHeader from '@/components/ScreenHeader';
+import PastelBackdrop from '@/components/PastelBackdrop';
 import PostCard from '@/components/PostCard';
 import { type, elevation } from '@/constants/design';
 
@@ -18,6 +19,7 @@ export default function SocialScreen() {
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
+      <PastelBackdrop />
       <ScreenHeader
         title="Social"
         actions={[

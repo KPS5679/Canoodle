@@ -5,7 +5,7 @@ import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { Heart, MessageCircle, MapPin, Star, Gamepad2 } from 'lucide-react-native';
 import Avatar from '@/components/Avatar';
-import { pinkTheme } from '@/constants/colors';
+import { pinkTheme, pastel } from '@/constants/colors';
 import { type, radius, elevation } from '@/constants/design';
 import { formatRelativeTime } from '@/lib/format';
 import type { Post } from '@/types';
@@ -103,7 +103,7 @@ export default function PostCard({ post, currentUserId, onLike, detail = false }
             </View>
             {pin.singlePlayer && (
               <View style={styles.soloBadge}>
-                <Gamepad2 color={pinkTheme.pinSinglePlayer} size={13} />
+                <Gamepad2 color={pastel.lavender.fg} size={13} />
                 <Text style={styles.soloBadgeText}>Solo</Text>
               </View>
             )}
@@ -208,7 +208,7 @@ const styles = StyleSheet.create({
     gap: 12,
     padding: 12,
     borderRadius: radius.md,
-    backgroundColor: pinkTheme.surfaceMuted,
+    backgroundColor: pastel.blush.bg,
   },
   pinSummaryIcon: {
     width: 34,
@@ -237,11 +237,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9,
     paddingVertical: 5,
     borderRadius: radius.pill,
-    backgroundColor: 'rgba(90, 103, 242, 0.1)',
+    backgroundColor: pastel.lavender.bg,
   },
   soloBadgeText: {
     ...type.caption,
-    color: pinkTheme.pinSinglePlayer,
+    color: pastel.lavender.fg,
   },
   image: {
     width: '100%',
