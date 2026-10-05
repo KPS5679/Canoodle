@@ -137,7 +137,7 @@ export default function LoginScreen() {
     }
     Alert.alert(
       'Adults Only',
-      'Shagg is for adults. By continuing, you confirm that you are at least 18 years old.',
+      'Canoodle is for adults. By continuing, you confirm that you are at least 18 years old.',
       [
         { text: 'Cancel', style: 'cancel' },
         { text: 'I\'m 18 or Older', onPress: handleAppleSignIn },

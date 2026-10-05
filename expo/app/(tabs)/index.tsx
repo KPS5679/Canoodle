@@ -217,7 +217,7 @@ export default function MapScreen() {
     const copy = status === 'denied'
       ? {
           title: 'Location access needed',
-          body: 'Shagg uses your location to show the map and let you drop pins nearby. Enable location access to continue.',
+          body: 'Canoodle uses your location to show the map and let you drop pins nearby. Enable location access to continue.',
         }
       : status === 'timeout'
       ? {
@@ -322,7 +322,7 @@ export default function MapScreen() {
       <View style={styles.headerWrap} pointerEvents="box-none">
         <GlowIsland borderRadius={20} style={styles.wordmarkPill}>
           <View style={[styles.wordmarkDot, { backgroundColor: theme.primary }]} />
-          <Text style={styles.appName}>Shagg</Text>
+          <Text style={styles.appName}>Canoodle</Text>
         </GlowIsland>
       </View>
 
