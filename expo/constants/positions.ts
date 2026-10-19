@@ -1,5 +1,6 @@
 import { Image } from 'react-native';
 
+const doggyPositionIcon = Image.resolveAssetSource(require('@/assets/images/doggy-position-icon.png')).uri;
 const otherPositionIcon = Image.resolveAssetSource(require('@/assets/images/other-category-icon.png')).uri;
 
 export interface PositionOption {
@@ -12,7 +13,7 @@ export interface PositionOption {
  * in pins.position instead of this id. */
 export const MULTIPLAYER_POSITIONS: PositionOption[] = [
   { id: 'missionary', label: 'Missionary', icon: 'https://pub-e001eb4506b145aa938b5d3badbff6a5.r2.dev/attachments/wjlzk8ke65lz2v49gdtq3' },
-  { id: 'doggy', label: 'Doggy', icon: 'https://pub-e001eb4506b145aa938b5d3badbff6a5.r2.dev/attachments/7hrn6wsf79k5lby6zkp59' },
+  { id: 'doggy', label: 'Doggy', icon: doggyPositionIcon },
   { id: 'cowgirl', label: 'Cowgirl', icon: 'https://pub-e001eb4506b145aa938b5d3badbff6a5.r2.dev/attachments/4gkzwx9g8178azhzxqoty' },
   { id: '69', label: '69', icon: 'https://pub-e001eb4506b145aa938b5d3badbff6a5.r2.dev/attachments/5p61150ij4fmouf31sxvx' },
   { id: 'other', label: 'Other', icon: otherPositionIcon },

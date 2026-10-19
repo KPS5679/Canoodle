@@ -13,11 +13,12 @@ import { getUserProfile } from '@/lib/supabase-users';
 import { fetchPinsForUser } from '@/lib/supabase-data';
 import type { Pin, User } from '@/types';
 
+const doggyPositionIcon = Image.resolveAssetSource(require('@/assets/images/doggy-position-icon.png')).uri;
 const otherPositionIcon = Image.resolveAssetSource(require('@/assets/images/other-category-icon.png')).uri;
 
 const positionIcons: { [key: string]: string } = {
   'missionary': 'https://pub-e001eb4506b145aa938b5d3badbff6a5.r2.dev/attachments/wjlzk8ke65lz2v49gdtq3',
-  'doggy': 'https://pub-e001eb4506b145aa938b5d3badbff6a5.r2.dev/attachments/7hrn6wsf79k5lby6zkp59',
+  'doggy': doggyPositionIcon,
   'cowgirl': 'https://pub-e001eb4506b145aa938b5d3badbff6a5.r2.dev/attachments/4gkzwx9g8178azhzxqoty',
   '69': 'https://pub-e001eb4506b145aa938b5d3badbff6a5.r2.dev/attachments/5p61150ij4fmouf31sxvx',
   'other': otherPositionIcon,
