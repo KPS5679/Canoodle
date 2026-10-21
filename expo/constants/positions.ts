@@ -33,3 +33,17 @@ export function findPosition(position: string | null | undefined): PositionOptio
   const key = position?.toLowerCase();
   return [...MULTIPLAYER_POSITIONS, ...SINGLE_PLAYER_POSITIONS].find((p) => p.id === key) ?? OTHER_POSITION;
 }
+
+/** Labels that feed posts written before a rename still contain. */
+const LEGACY_LABELS: { [label: string]: string } = {
+  'position 1': 'position1',
+  'position 2': 'position2',
+};
+
+/** The known position a label in an auto-generated feed post refers to
+ * (posts store the label, not the id), or null for custom Other text. */
+export function findPositionByLabel(label: string): PositionOption | null {
+  const key = label.trim().toLowerCase();
+  const id = LEGACY_LABELS[key] ?? key;
+  return [...MULTIPLAYER_POSITIONS, ...SINGLE_PLAYER_POSITIONS].find((p) => p.id === id || p.label.toLowerCase() === key) ?? null;
+}

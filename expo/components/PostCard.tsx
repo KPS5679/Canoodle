@@ -3,12 +3,13 @@ import { View, Text, TouchableOpacity, StyleSheet, Animated } from 'react-native
 import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { Heart, MessageCircle, MapPin, Star, Gamepad2 } from 'lucide-react-native';
+import { Heart, MessageCircle, Star, Gamepad2 } from 'lucide-react-native';
 import Avatar from '@/components/Avatar';
 import PressableScale from '@/components/motion/PressableScale';
 import { pinkTheme, pastel } from '@/constants/colors';
 import { type, radius, elevation } from '@/constants/design';
 import { formatRelativeTime } from '@/lib/format';
+import { findPositionByLabel, OTHER_POSITION } from '@/constants/positions';
 import type { Post } from '@/types';
 
 /**
@@ -45,6 +46,10 @@ type PostCardProps = {
 export default function PostCard({ post, currentUserId, onLike, detail = false }: PostCardProps) {
   const hasLiked = !!currentUserId && (post.likedBy || []).includes(currentUserId);
   const pin = post.content ? parsePinPost(post.content) : null;
+  // Custom Other text keeps its own wording with the Other icon.
+  const knownPosition = pin ? findPositionByLabel(pin.position) : null;
+  const positionIcon = (knownPosition ?? OTHER_POSITION).icon;
+  const positionLabel = knownPosition ? knownPosition.label : pin?.position;
   // Created once per card; state rather than a ref so it's safe to read in render.
   const [heartScale] = useState(() => new Animated.Value(1));
 
@@ -86,11 +91,9 @@ export default function PostCard({ post, currentUserId, onLike, detail = false }
       {pin ? (
         <View style={styles.body}>
           <View style={styles.pinSummary}>
-            <View style={styles.pinSummaryIcon}>
-              <MapPin color={pinkTheme.primary} size={16} strokeWidth={2.4} />
-            </View>
+            <Image source={{ uri: positionIcon }} style={styles.pinSummaryIcon} contentFit="cover" />
             <View style={styles.pinSummaryText}>
-              <Text style={styles.pinPosition} numberOfLines={1}>{pin.position}</Text>
+              <Text style={styles.pinPosition} numberOfLines={1}>{positionLabel}</Text>
               <View style={styles.starRow} accessibilityLabel={`${pin.rating} out of 5 stars`}>
                 {[1, 2, 3, 4, 5].map((s) => (
                   <Star
@@ -209,12 +212,10 @@ const styles = StyleSheet.create({
     backgroundColor: pastel.blush.bg,
   },
   pinSummaryIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 48,
+    height: 48,
+    borderRadius: radius.sm,
     backgroundColor: pinkTheme.cardBg,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   pinSummaryText: {
     flex: 1,
