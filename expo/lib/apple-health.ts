@@ -63,6 +63,13 @@ export function isAppleHealthSupported(): boolean {
   return getHealthKit() !== null;
 }
 
+/**
+ * Expo Go during development can't read Apple Health, so the Health &
+ * Activity screen shows made-up sample numbers there (clearly labelled) to
+ * let the design be reviewed. Never true in a real build.
+ */
+export const isHealthPreview = __DEV__ && Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
+
 /* ─────────────────────────────  SETTING  ───────────────────────────── */
 
 // Stored per device (Health is per device) and per account, so a second
@@ -164,6 +171,7 @@ export interface SessionStats {
  * Health has nothing for it (no tracker worn, access denied - Apple makes
  * those look identical). */
 export async function getSessionStats(pin: Pin): Promise<SessionStats | null> {
+  if (isHealthPreview) return sampleSessionStats(pin);
   const hk = getHealthKit();
   if (!hk) return null;
   const { start, end } = getStatsWindow(pin);
@@ -182,4 +190,21 @@ export async function getSessionStats(pin: Pin): Promise<SessionStats | null> {
   };
   if (stats.avgHeartRate === null && stats.maxHeartRate === null && stats.activeCalories === null) return null;
   return stats;
+}
+
+/** Believable, stable sample stats for a pin - Expo Go previews only (see
+ * isHealthPreview). About one pin in seven gets none, like a night without
+ * a tracker. */
+function sampleSessionStats(pin: Pin): SessionStats | null {
+  let hash = 0;
+  for (const char of pin.id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  const roll = (n: number) => (hash = (hash * 1103515245 + 12345) >>> 0) % n;
+  if (roll(7) === 0) return null;
+  const minutes = DURATIONS.find((d) => d.id === pin.duration)?.minutes ?? DEFAULT_STATS_WINDOW_MINUTES;
+  const avgHeartRate = 88 + roll(34);
+  return {
+    avgHeartRate,
+    maxHeartRate: avgHeartRate + 14 + roll(30),
+    activeCalories: Math.round(Math.min(minutes, 60) * (3 + roll(4)) + roll(25)),
+  };
 }

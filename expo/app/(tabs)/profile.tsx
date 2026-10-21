@@ -14,7 +14,6 @@ import FadeInView from '@/components/motion/FadeInView';
 import { type, radius, elevation } from '@/constants/design';
 import { useAuth } from '@/contexts/AuthContext';
 import { router } from 'expo-router';
-import ProfileAnalytics from '@/components/ProfileAnalytics';
 import { useTabBarInset } from '@/hooks/useTabBarInset';
 import { useQuery } from '@tanstack/react-query';
 import { fetchPostsForUser, myPostsQueryKey } from '@/lib/supabase-data';
@@ -188,10 +187,6 @@ export default function ProfileScreen() {
         </FadeInView>
 
         <FadeInView delay={120}>
-          <ProfileAnalytics pins={pins} theme={theme} />
-        </FadeInView>
-
-        <FadeInView delay={180}>
         <PressableScale
           activeScale={0.98}
           style={[styles.historyRow, { backgroundColor: theme.cardBg }]}

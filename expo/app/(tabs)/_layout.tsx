@@ -1,7 +1,7 @@
 import { Tabs, withLayoutContext } from "expo-router";
 import { createMaterialTopTabNavigator } from "expo-router/js-top-tabs";
 import type { MaterialTopTabBarProps } from "expo-router/js-top-tabs";
-import { MapPin, Users, Trophy, User } from "lucide-react-native";
+import { MapPin, Users, Trophy, User, ChartColumn } from "lucide-react-native";
 import React, { useEffect, useState } from "react";
 import { Animated, Platform, StyleSheet, Text, TouchableOpacity, View, type LayoutChangeEvent } from "react-native";
 import * as Haptics from "expo-haptics";
@@ -26,6 +26,7 @@ const tabConfig = [
   { name: "index", title: "Map", Icon: MapPin },
   { name: "social", title: "Social", Icon: Users },
   { name: "rankings", title: "Rankings", Icon: Trophy },
+  { name: "analytics", title: "Analytics", Icon: ChartColumn },
   { name: "profile", title: "Personal", Icon: User },
 ] as const;
 
@@ -147,6 +148,10 @@ export default function TabLayout() {
           options={{ title: "Rankings", tabBarIcon: ({ color, size }) => <Trophy color={color} size={size} /> }}
         />
         <Tabs.Screen
+          name="analytics"
+          options={{ title: "Analytics", tabBarIcon: ({ color, size }) => <ChartColumn color={color} size={size} /> }}
+        />
+        <Tabs.Screen
           name="profile"
           options={{ title: "Personal", tabBarIcon: ({ color, size }) => <User color={color} size={size} /> }}
         />
@@ -171,6 +176,7 @@ export default function TabLayout() {
       <MaterialTopTabs.Screen name="index" options={{ title: "Map", swipeEnabled: false }} />
       <MaterialTopTabs.Screen name="social" options={{ title: "Social", swipeEnabled: true }} />
       <MaterialTopTabs.Screen name="rankings" options={{ title: "Rankings", swipeEnabled: true }} />
+      <MaterialTopTabs.Screen name="analytics" options={{ title: "Analytics", swipeEnabled: true }} />
       <MaterialTopTabs.Screen name="profile" options={{ title: "Personal", swipeEnabled: true }} />
     </MaterialTopTabs>
   );
