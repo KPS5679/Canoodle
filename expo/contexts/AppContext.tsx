@@ -239,6 +239,7 @@ export const [AppProvider, useApp] = createContextHook(() => {
           'doggy': 'Doggy',
           'cowgirl': 'Cowgirl',
           '69': '69',
+          'seedbump': 'Seedbump',
           'position1': 'Position 1',
           'position2': 'Position 2',
           'other': 'Other',

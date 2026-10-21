@@ -1,7 +1,6 @@
 import { Image } from 'react-native';
 
-const doggyPositionIcon = Image.resolveAssetSource(require('@/assets/images/doggy-position-icon.png')).uri;
-const otherPositionIcon = Image.resolveAssetSource(require('@/assets/images/other-category-icon.png')).uri;
+const asset = (source: number): string => Image.resolveAssetSource(source).uri;
 
 export interface PositionOption {
   id: string;
@@ -12,17 +11,18 @@ export interface PositionOption {
 /** Positions offered for Standard pins. 'other' stores the user's own text
  * in pins.position instead of this id. */
 export const MULTIPLAYER_POSITIONS: PositionOption[] = [
-  { id: 'missionary', label: 'Missionary', icon: 'https://pub-e001eb4506b145aa938b5d3badbff6a5.r2.dev/attachments/wjlzk8ke65lz2v49gdtq3' },
-  { id: 'doggy', label: 'Doggy', icon: doggyPositionIcon },
-  { id: 'cowgirl', label: 'Cowgirl', icon: 'https://pub-e001eb4506b145aa938b5d3badbff6a5.r2.dev/attachments/4gkzwx9g8178azhzxqoty' },
-  { id: '69', label: '69', icon: 'https://pub-e001eb4506b145aa938b5d3badbff6a5.r2.dev/attachments/5p61150ij4fmouf31sxvx' },
-  { id: 'other', label: 'Other', icon: otherPositionIcon },
+  { id: 'missionary', label: 'Missionary', icon: asset(require('@/assets/images/missionary-position-icon.png')) },
+  { id: 'doggy', label: 'Doggy', icon: asset(require('@/assets/images/doggy-position-icon.png')) },
+  { id: 'cowgirl', label: 'Cowgirl', icon: asset(require('@/assets/images/cowgirl-position-icon.png')) },
+  { id: '69', label: '69', icon: asset(require('@/assets/images/69-position-icon.png')) },
+  { id: 'seedbump', label: 'Seedbump', icon: asset(require('@/assets/images/seedbump-position-icon.png')) },
+  { id: 'other', label: 'Other', icon: asset(require('@/assets/images/other-position-icon.png')) },
 ];
 
 /** Positions offered for Single Player pins. */
 export const SINGLE_PLAYER_POSITIONS: PositionOption[] = [
-  { id: 'position1', label: 'Position 1', icon: 'https://pub-e001eb4506b145aa938b5d3badbff6a5.r2.dev/attachments/wpikc0g06ei65oyjnml8b' },
-  { id: 'position2', label: 'Position 2', icon: 'https://pub-e001eb4506b145aa938b5d3badbff6a5.r2.dev/attachments/v9f32j8o72psr4liapeyn' },
+  { id: 'position1', label: 'Position 1', icon: asset(require('@/assets/images/solo-male-position-icon.png')) },
+  { id: 'position2', label: 'Position 2', icon: asset(require('@/assets/images/solo-female-position-icon.png')) },
 ];
 
 export const OTHER_POSITION: PositionOption = MULTIPLAYER_POSITIONS[MULTIPLAYER_POSITIONS.length - 1];

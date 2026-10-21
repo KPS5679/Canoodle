@@ -11,29 +11,17 @@ import { useApp } from '@/contexts/AppContext';
 import { semanticColors } from '@/constants/colors';
 import { getUserProfile } from '@/lib/supabase-users';
 import { fetchPinsForUser } from '@/lib/supabase-data';
+import { findPosition } from '@/constants/positions';
 import type { Pin, User } from '@/types';
 
-const doggyPositionIcon = Image.resolveAssetSource(require('@/assets/images/doggy-position-icon.png')).uri;
-const otherPositionIcon = Image.resolveAssetSource(require('@/assets/images/other-category-icon.png')).uri;
-
-const positionIcons: { [key: string]: string } = {
-  'missionary': 'https://pub-e001eb4506b145aa938b5d3badbff6a5.r2.dev/attachments/wjlzk8ke65lz2v49gdtq3',
-  'doggy': doggyPositionIcon,
-  'cowgirl': 'https://pub-e001eb4506b145aa938b5d3badbff6a5.r2.dev/attachments/4gkzwx9g8178azhzxqoty',
-  '69': 'https://pub-e001eb4506b145aa938b5d3badbff6a5.r2.dev/attachments/5p61150ij4fmouf31sxvx',
-  'other': otherPositionIcon,
-};
-
-const getPositionIcon = (pin: Pin): string => {
-  const position = pin.position?.toLowerCase() || 'other';
-  return positionIcons[position] || positionIcons['other'];
-};
+const getPositionIcon = (pin: Pin): string => findPosition(pin.position).icon;
 
 const allPositionLabels: { [key: string]: string } = {
   'missionary': 'Missionary',
   'doggy': 'Doggy',
   'cowgirl': 'Cowgirl',
   '69': '69',
+  'seedbump': 'Seedbump',
   'position1': 'Position 1',
   'position2': 'Position 2',
   'other': 'Other',
