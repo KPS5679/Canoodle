@@ -3,7 +3,7 @@ import { View, StyleSheet, Text, TouchableOpacity, ScrollView, Alert, Linking, S
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { Globe, Users, EyeOff, ShieldOff, LogOut, FileText, ScrollText, Mail, Trash2, ChevronRight, HeartPulse, History } from 'lucide-react-native';
+import { ShieldOff, LogOut, FileText, ScrollText, Mail, Trash2, ChevronRight, HeartPulse, History } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
 import { useAuth } from '@/contexts/AuthContext';
 import BackHeader from '@/components/BackHeader';
@@ -12,32 +12,12 @@ import Avatar from '@/components/Avatar';
 import PopOnSelect from '@/components/motion/PopOnSelect';
 import { type, radius, elevation } from '@/constants/design';
 import type { PrivacyMode } from '@/types';
+import { PRIVACY_OPTIONS } from '@/constants/privacy';
 import { isAppleHealthSupported, requestAppleHealthAccess, backfillSexualActivity } from '@/lib/apple-health';
 
 const PRIVACY_POLICY_URL = 'https://claude.ai/artifact/5NsqYXNSNW7kfQUjYStHuW';
 const TERMS_OF_SERVICE_URL = 'https://claude.ai/artifact/2jPwJZPjnKCmJARvhzEWQ8';
 const SUPPORT_EMAIL = 'shagg.app.support@gmail.com';
-
-const PRIVACY_OPTIONS: { mode: PrivacyMode; label: string; description: string; icon: typeof Globe }[] = [
-  {
-    mode: 'public',
-    label: 'Public',
-    description: 'Anyone can see your pins, profile insights, and global ranking.',
-    icon: Globe,
-  },
-  {
-    mode: 'friends',
-    label: 'Friends',
-    description: 'Only friends can see your pins and profile insights. You only appear in friends’ rankings, never global.',
-    icon: Users,
-  },
-  {
-    mode: 'secret',
-    label: 'Secret Diary',
-    description: 'Only you can see your pins and profile insights — not even friends. You’re excluded from all rankings.',
-    icon: EyeOff,
-  },
-];
 
 /**
  * Account-level settings, pulled out of the main Profile screen so that

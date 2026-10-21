@@ -8,16 +8,25 @@ import { AppProvider, useApp } from "@/contexts/AppContext";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { pinkTheme } from "@/constants/colors";
 import SecretDiaryGlow from "@/components/SecretDiaryGlow";
+import { useOnboarding } from "@/lib/onboarding";
 
 SplashScreen.preventAutoHideAsync();
 
 const queryClient = new QueryClient();
 
 function RootLayoutNav() {
-  const { isAuthenticated, isAuthReady } = useAuth();
+  const { isAuthenticated, isAuthReady, supabaseUser } = useAuth();
   const { currentUser } = useApp();
   const segments = useSegments();
   const router = useRouter();
+  const onboardingStatus = useOnboarding((s) => s.status);
+  const loadOnboarding = useOnboarding((s) => s.load);
+  const currentUserId = supabaseUser?.id;
+  const onboardingDone = currentUserId ? onboardingStatus[currentUserId] : undefined;
+
+  useEffect(() => {
+    if (currentUserId && onboardingDone === undefined) void loadOnboarding(currentUserId);
+  }, [currentUserId, onboardingDone, loadOnboarding]);
 
   useEffect(() => {
     if (!isAuthReady) return;
@@ -27,15 +36,19 @@ function RootLayoutNav() {
     // user in partway through - so don't bounce it to the tabs either way;
     // it navigates home itself once the new password is saved.
     const onPasswordReset = segments[0] === 'forgot-password';
+    const inOnboarding = (segments[0] as string) === 'onboarding';
 
     if (!isAuthenticated && !inAuthGroup && !onPasswordReset) {
       console.log('Not authenticated, redirecting to login');
       router.replace('/login');
-    } else if (isAuthenticated && inAuthGroup) {
+    } else if (isAuthenticated && onboardingDone === false && !inOnboarding && !onPasswordReset) {
+      // First time this account has opened the app on this phone.
+      router.replace('/onboarding' as never);
+    } else if (isAuthenticated && inAuthGroup && onboardingDone !== undefined) {
       console.log('Authenticated, redirecting to home');
       router.replace('/');
     }
-  }, [isAuthenticated, isAuthReady, segments]);
+  }, [isAuthenticated, isAuthReady, segments, onboardingDone]);
 
   if (!isAuthReady) {
     return (
@@ -50,6 +63,7 @@ function RootLayoutNav() {
       <Stack screenOptions={{ headerBackTitle: "Back", gestureEnabled: true }}>
         <Stack.Screen name="login" options={{ headerShown: false, gestureEnabled: false }} />
         <Stack.Screen name="forgot-password" options={{ headerShown: false }} />
+        <Stack.Screen name="onboarding" options={{ headerShown: false, gestureEnabled: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="add-pin" options={{ headerShown: false, presentation: "transparentModal", animation: "fade" }} />
         <Stack.Screen name="create-post" options={{ presentation: "modal", headerShown: false }} />
