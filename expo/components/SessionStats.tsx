@@ -5,20 +5,20 @@ import { HeartPulse, Flame } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
 import { pastel } from '@/constants/colors';
 import { type, radius } from '@/constants/design';
-import { getSessionStats } from '@/lib/apple-health';
+import { getSessionStats, getStatsWindow } from '@/lib/apple-health';
 import type { Pin } from '@/types';
 
 /**
  * Heart rate and active calories from Apple Health for the pin's session
- * (see getSessionStats). Only for your own pins with Apple Health sync on,
- * and renders nothing when Health has no data for that window - which is
- * the usual case when no tracker was worn.
+ * (see getSessionStats). Only for your own pins with Apple Health sync on.
+ * When Health has nothing for the window (the usual case when no tracker was
+ * worn) or the read fails, it says so, so "no data" never looks like "broken".
  */
 export default function SessionStats({ pin }: { pin: Pin }) {
-  const { currentUser, appleHealthEnabled } = useApp();
+  const { theme, currentUser, appleHealthEnabled } = useApp();
   const isOwnPin = !!currentUser && pin.userId === currentUser.id;
 
-  const { data: stats } = useQuery({
+  const { data: stats, isPending, isError, error } = useQuery({
     queryKey: ['sessionStats', pin.id],
     queryFn: () => getSessionStats(pin),
     enabled: isOwnPin && appleHealthEnabled,
@@ -27,7 +27,20 @@ export default function SessionStats({ pin }: { pin: Pin }) {
     staleTime: 5 * 60_000,
   });
 
-  if (!isOwnPin || !appleHealthEnabled || !stats) return null;
+  if (!isOwnPin || !appleHealthEnabled || isPending) return null;
+
+  if (isError || !stats) {
+    const { start, end } = getStatsWindow(pin);
+    const time = (d: Date) => d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    const message = isError
+      ? `Couldn't read Apple Health: ${error instanceof Error ? error.message : String(error)}`
+      : `No heart rate or calories in Apple Health for ${time(start)}–${time(end)}`;
+    return (
+      <View style={styles.row}>
+        <Text style={[styles.note, { color: theme.textSecondary }]}>{message}</Text>
+      </View>
+    );
+  }
 
   const heartRate =
     stats.avgHeartRate !== null && stats.maxHeartRate !== null
@@ -71,5 +84,9 @@ const styles = StyleSheet.create({
   },
   chipText: {
     ...type.caption,
+  },
+  note: {
+    ...type.caption,
+    fontWeight: '400',
   },
 });

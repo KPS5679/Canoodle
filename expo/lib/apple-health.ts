@@ -110,6 +110,11 @@ function sessionWindow(pin: Pin, fallbackMinutes: number): { start: Date; end: D
   };
 }
 
+/** The time range Session Stats reads Health data for. */
+export function getStatsWindow(pin: Pin): { start: Date; end: Date } {
+  return sessionWindow(pin, DEFAULT_STATS_WINDOW_MINUTES);
+}
+
 const syncIdFor = (pinId: string) => `canoodle-pin-${pinId}`;
 
 /* ─────────────────────────────  WRITING  ───────────────────────────── */
@@ -161,7 +166,7 @@ export interface SessionStats {
 export async function getSessionStats(pin: Pin): Promise<SessionStats | null> {
   const hk = getHealthKit();
   if (!hk) return null;
-  const { start, end } = sessionWindow(pin, DEFAULT_STATS_WINDOW_MINUTES);
+  const { start, end } = getStatsWindow(pin);
   const filter = { date: { startDate: start, endDate: end } };
 
   const [heartRate, energy] = await Promise.all([
