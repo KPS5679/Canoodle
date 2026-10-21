@@ -21,8 +21,8 @@ export const MULTIPLAYER_POSITIONS: PositionOption[] = [
 
 /** Positions offered for Single Player pins. */
 export const SINGLE_PLAYER_POSITIONS: PositionOption[] = [
-  { id: 'position1', label: 'Position 1', icon: asset(require('@/assets/images/solo-male-position-icon.png')) },
-  { id: 'position2', label: 'Position 2', icon: asset(require('@/assets/images/solo-female-position-icon.png')) },
+  { id: 'position1', label: 'Male', icon: asset(require('@/assets/images/solo-male-position-icon.png')) },
+  { id: 'position2', label: 'Female', icon: asset(require('@/assets/images/solo-female-position-icon.png')) },
 ];
 
 export const OTHER_POSITION: PositionOption = MULTIPLAYER_POSITIONS[MULTIPLAYER_POSITIONS.length - 1];

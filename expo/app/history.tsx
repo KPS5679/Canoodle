@@ -28,7 +28,7 @@ const PIN_FILTERS: { id: PinFilter; label: string }[] = [
 ];
 
 
-// Known ids get their label ("position1" -> "Position 1"); custom Other
+// Known ids get their label ("position1" -> "Male"); custom Other
 // text is shown as the user typed it.
 function getPositionLabel(position: string) {
   if (!position) return 'Other';

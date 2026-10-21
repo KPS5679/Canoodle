@@ -240,8 +240,8 @@ export const [AppProvider, useApp] = createContextHook(() => {
           'cowgirl': 'Cowgirl',
           '69': '69',
           'seedbump': 'Seedbump',
-          'position1': 'Position 1',
-          'position2': 'Position 2',
+          'position1': 'Male',
+          'position2': 'Female',
           'other': 'Other',
         };
         const positionLabel = positionLabels[pin.position?.toLowerCase()] || pin.position || 'Other';
