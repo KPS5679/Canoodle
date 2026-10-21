@@ -71,13 +71,8 @@ export function computeStats(pins: Pin[], positions: PositionOption[]): ModeStat
     }
   }
 
-  // Show Other in the breakdown only when it was actually used, since
-  // Single Player has no Other option of its own.
-  const positionOptions = positions.some((p) => p.id === OTHER_POSITION.id) || !positionCounts[OTHER_POSITION.id]
-    ? positions
-    : [...positions, OTHER_POSITION];
   const positionRows = toRows(
-    positionOptions.map((p) => ({ key: p.id, label: p.label, icon: p.icon, count: positionCounts[p.id] || 0 })),
+    positions.map((p) => ({ key: p.id, label: p.label, icon: p.icon, count: positionCounts[p.id] || 0 })),
     pins.length,
   );
   const topPosition = positionRows.reduce<BreakdownRow | null>(

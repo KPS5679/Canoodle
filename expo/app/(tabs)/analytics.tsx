@@ -232,6 +232,12 @@ export default function AnalyticsScreen() {
             }}
             color={MODE_COLORS[mode]}
           />
+          <BreakdownsCard
+            pins={modePins}
+            positions={positions}
+            modeLabel={mode === 'single' ? 'Single Player' : 'Standard'}
+            theme={theme}
+          />
         </FadeInView>
 
         <FadeInView delay={100}>
@@ -265,12 +271,6 @@ export default function AnalyticsScreen() {
 
         <Text style={healthStyles.sectionLabel}>Highlights · All Time</Text>
         <HighlightsCard items={highlightItems} />
-        <BreakdownsCard
-          pins={modePins}
-          positions={positions}
-          modeLabel={mode === 'single' ? 'Single Player' : 'Standard'}
-          theme={theme}
-        />
 
         <Text style={[healthStyles.footnote, styles.privacy]}>
           Heart rate and calories are read from Apple Health on this phone and never uploaded. Goals are saved on this

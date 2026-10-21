@@ -38,6 +38,8 @@ export default function AddPinModal() {
   const [locationStatus, setLocationStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [selectedPosition, setSelectedPosition] = useState<string>('');
   const [customPosition, setCustomPosition] = useState('');
+  const [positionsWidth, setPositionsWidth] = useState(0);
+  const positionCardWidth = positionsWidth ? (positionsWidth - POSITION_GAP * 2) / 3 : undefined;
   const [selectedDuration, setSelectedDuration] = useState<DurationId | null>(null);
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
 
@@ -217,14 +219,9 @@ export default function AddPinModal() {
       Alert.alert('Position required', 'Please select a position');
       return;
     }
-    if (!isSinglePlayerEntry && selectedPosition === 'other' && !customPosition.trim()) {
+    if (selectedPosition === 'other' && !customPosition.trim()) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       Alert.alert('Position required', 'Please specify the position');
-      return;
-    }
-    if (!description.trim()) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      Alert.alert('Description required', 'Please add a description');
       return;
     }
     if (!location) {
@@ -241,7 +238,7 @@ export default function AddPinModal() {
         latitude: location.coords.latitude,
         longitude: location.coords.longitude,
         rating,
-        description,
+        description: description.trim(),
         locationName,
         isSinglePlayer: isSinglePlayerEntry,
         position: selectedPosition === 'other' ? customPosition : selectedPosition,
@@ -281,8 +278,12 @@ export default function AddPinModal() {
 
   return (
     <Modal animationType="slide" transparent={true} visible={true} onRequestClose={() => router.back()}>
-      <Pressable style={styles.overlay} onPress={() => router.back()}>
-        <Pressable style={[styles.modalContent, { backgroundColor: theme.cardBg }]} onPress={(e) => e.stopPropagation()}>
+      <View style={styles.overlay}>
+        {/* The backdrop sits behind the sheet rather than wrapping it, so
+            touches on the sheet's empty space reach the ScrollView and
+            scroll instead of being swallowed by a tap handler. */}
+        <Pressable style={StyleSheet.absoluteFill} onPress={() => router.back()} accessibilityLabel="Close" />
+        <View style={[styles.modalContent, { backgroundColor: theme.cardBg }]}>
           <View style={[styles.grabber, { backgroundColor: theme.border }]} />
           <View style={styles.header}>
             <Text style={[styles.title, { color: theme.text }]}>
@@ -339,13 +340,14 @@ export default function AddPinModal() {
 
             <View style={styles.section}>
               <Text style={[styles.label, { color: theme.text }]}>Position</Text>
-              <View style={styles.positionsGrid}>
+              <View style={styles.positionsGrid} onLayout={(e) => setPositionsWidth(e.nativeEvent.layout.width)}>
                 {positions.map((pos) => (
                   <PressableScale
                     key={pos.id}
                     activeScale={0.95}
                     style={[
                       styles.positionCard,
+                      positionCardWidth !== undefined && { width: positionCardWidth },
                       { backgroundColor: theme.surfaceMuted, borderColor: 'transparent' },
                       selectedPosition === pos.id && { borderColor: theme.primary, backgroundColor: theme.secondary },
                     ]}
@@ -361,7 +363,7 @@ export default function AddPinModal() {
                   </PressableScale>
                 ))}
               </View>
-              {!isSinglePlayerEntry && selectedPosition === 'other' && (
+              {selectedPosition === 'other' && (
                 <TextInput
                   style={[styles.textInput, { color: theme.text, borderColor: 'transparent', backgroundColor: theme.surfaceMuted, marginTop: 12 }]}
                   placeholder="Specify position..."
@@ -434,7 +436,10 @@ export default function AddPinModal() {
             </View>
 
             <View style={styles.section}>
-              <Text style={[styles.label, { color: theme.text }]}>Description</Text>
+              <View style={styles.labelRow}>
+                <Text style={[styles.label, styles.labelInRow, { color: theme.text }]}>Description</Text>
+                <Text style={[styles.optional, { color: theme.textTertiary }]}>Optional</Text>
+              </View>
               <TextInput
                 style={[styles.textInput, { color: theme.text, borderColor: 'transparent', backgroundColor: theme.surfaceMuted }]}
                 placeholder="Share the details..."
@@ -569,11 +574,13 @@ export default function AddPinModal() {
               )}
             </PressableScale>
           </ScrollView>
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
     </Modal>
   );
 }
+
+const POSITION_GAP = 10;
 
 const styles = StyleSheet.create({
   overlay: {
@@ -697,11 +704,13 @@ const styles = StyleSheet.create({
   positionsGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 10,
+    gap: POSITION_GAP,
     justifyContent: 'flex-start',
   },
+  // Width comes from the grid's measured width (three per row); this is
+  // only the first-frame fallback.
   positionCard: {
-    width: '31.5%',
+    width: '30%',
     aspectRatio: 1,
     borderRadius: radius.lg,
     borderWidth: 2,

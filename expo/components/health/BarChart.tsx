@@ -27,6 +27,9 @@ type BarChartProps = {
 const PLOT_HEIGHT = 168;
 const AXIS_WIDTH = 36;
 const LABEL_HEIGHT = 22;
+/** Room above and below the plot so the top and bottom scale labels,
+ * which are centred on their gridlines, aren't clipped. */
+const V_PAD = 8;
 const GRID_COLOR = 'rgba(23, 18, 21, 0.1)';
 
 const isRange = (v: BarValue): v is { low: number; high: number } => typeof v === 'object' && v !== null;
@@ -118,10 +121,10 @@ export default function BarChart({
     <View onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)} accessibilityLabel={accessibilityLabel}>
       {width > 0 && (
         <Pressable onPress={(e) => handlePress(e.nativeEvent.locationX)} accessibilityRole="adjustable">
-          <View style={{ height: PLOT_HEIGHT }}>
-            <Svg width={width} height={PLOT_HEIGHT} style={StyleSheet.absoluteFill}>
+          <View style={{ height: PLOT_HEIGHT + V_PAD * 2 }}>
+            <Svg width={width} height={PLOT_HEIGHT + V_PAD * 2} style={StyleSheet.absoluteFill}>
               {scale.ticks.map((tick) => {
-                const ty = Math.min(PLOT_HEIGHT - 0.5, Math.max(0.5, y(tick)));
+                const ty = V_PAD + Math.min(PLOT_HEIGHT - 0.5, Math.max(0.5, y(tick)));
                 const isBaseline = tick === scale.min && scale.min === 0;
                 return (
                   <React.Fragment key={tick}>
@@ -143,7 +146,7 @@ export default function BarChart({
             </Svg>
             <Animated.View
               pointerEvents="none"
-              style={[StyleSheet.absoluteFill, { transformOrigin: 'bottom', transform: [{ scaleY: grow }] }]}
+              style={[styles.bars, { transformOrigin: 'bottom', transform: [{ scaleY: grow }] }]}
             >
               <Svg width={plotWidth} height={PLOT_HEIGHT}>
                 {values.map((value, index) => {
@@ -166,7 +169,7 @@ export default function BarChart({
               </Svg>
             </Animated.View>
             {isEmpty && emptyText ? (
-              <View pointerEvents="none" style={[styles.emptyOverlay, { width: plotWidth }]}>
+              <View pointerEvents="none" style={[styles.emptyOverlay, styles.bars, { width: plotWidth }]}>
                 <Text style={styles.emptyText}>{emptyText}</Text>
               </View>
             ) : null}
@@ -197,6 +200,12 @@ export default function BarChart({
 }
 
 const styles = StyleSheet.create({
+  bars: {
+    position: 'absolute',
+    top: V_PAD,
+    left: 0,
+    height: PLOT_HEIGHT,
+  },
   labels: {
     height: LABEL_HEIGHT,
   },
@@ -209,10 +218,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   emptyOverlay: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
-    left: 0,
     alignItems: 'center',
     justifyContent: 'center',
   },

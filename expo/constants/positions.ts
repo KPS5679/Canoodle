@@ -19,10 +19,11 @@ export const MULTIPLAYER_POSITIONS: PositionOption[] = [
   { id: 'other', label: 'Other', icon: asset(require('@/assets/images/other-position-icon.png')) },
 ];
 
-/** Positions offered for Single Player pins. */
+/** Positions offered for Single Player pins. 'other' works as above. */
 export const SINGLE_PLAYER_POSITIONS: PositionOption[] = [
   { id: 'position1', label: 'Male', icon: asset(require('@/assets/images/solo-male-position-icon.png')) },
   { id: 'position2', label: 'Female', icon: asset(require('@/assets/images/solo-female-position-icon.png')) },
+  { id: 'other', label: 'Other', icon: asset(require('@/assets/images/other-position-icon.png')) },
 ];
 
 export const OTHER_POSITION: PositionOption = MULTIPLAYER_POSITIONS[MULTIPLAYER_POSITIONS.length - 1];
