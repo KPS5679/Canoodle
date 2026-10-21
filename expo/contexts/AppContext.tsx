@@ -1,6 +1,6 @@
 import createContextHook from '@nkzw/create-context-hook';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback, useEffect } from 'react';
 import type { BlockedUser, User } from '@/types';
 import { pinkTheme } from '@/constants/colors';
 import { useNotifications } from '@/hooks/useNotifications';
@@ -11,6 +11,12 @@ import { alertIfRateLimited } from '@/lib/errors';
 import { useAuth } from '@/contexts/AuthContext';
 import { blockUser as blockUserDb, unblockUser as unblockUserDb, reportUser as reportUserDb, fetchBlockedUsers } from '@/lib/supabase-users';
 import { reportContent as reportContentDb } from '@/lib/supabase-data';
+import {
+  isAppleHealthEnabled,
+  setAppleHealthEnabled as storeAppleHealthEnabled,
+  saveSexualActivityForPin,
+  deleteSexualActivityForPin,
+} from '@/lib/apple-health';
 import type { Pin, Friend, Post, FriendRequest, ShagAuthenticationRequest, Message, Conversation, Comment, PinScope, GroupConversation, GroupParticipant } from '@/types';
 
 /* Stable empty arrays so that `query.data ?? EMPTY` returns the same
@@ -84,6 +90,22 @@ export const [AppProvider, useApp] = createContextHook(() => {
 
   const currentUserId = authUser?.id ?? '';
   const [pinScope, setPinScope] = useState<PinScope>('mine');
+
+  // Apple Health sync (see lib/apple-health.ts). Always false off iOS or in
+  // Expo Go, where the native module isn't available.
+  const [appleHealthEnabled, setAppleHealthEnabledState] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    void isAppleHealthEnabled(currentUserId).then((enabled) => {
+      if (!cancelled) setAppleHealthEnabledState(enabled);
+    });
+    return () => { cancelled = true; };
+  }, [currentUserId]);
+
+  const setAppleHealthEnabled = useCallback(async (enabled: boolean) => {
+    await storeAppleHealthEnabled(currentUserId, enabled);
+    setAppleHealthEnabledState(enabled);
+  }, [currentUserId]);
 
   /* ────────────────────────────  QUERIES  ───────────────────────────── */
 
@@ -275,6 +297,11 @@ export const [AppProvider, useApp] = createContextHook(() => {
   const addPin = useCallback(async (pin: Omit<Pin, 'id' | 'timestamp' | 'image' | 'userId' | 'isAuthenticated' | 'authenticatedBy' | 'authenticatedAt' | 'authenticatedByUsername'> & { image?: string | null }): Promise<Pin> => {
     const createdPin = await addPinMutation.mutateAsync({ ...pin, pinId: newPinId() });
 
+    // Best-effort: a Health failure must never look like the pin failed.
+    if (appleHealthEnabled) {
+      saveSexualActivityForPin(createdPin).catch((err) => console.warn('Failed to save pin to Apple Health:', err));
+    }
+
     // Only count the pin in the profile totals once it has actually been
     // saved - updating them first left the counts too high whenever the
     // insert failed.
@@ -293,11 +320,14 @@ export const [AppProvider, useApp] = createContextHook(() => {
     }
 
     return createdPin;
-  }, [addPinMutation, authUser, updateAuthProfile]);
+  }, [addPinMutation, authUser, updateAuthProfile, appleHealthEnabled]);
 
   const deletePinMutation = useMutation({
     mutationFn: async (pin: Pin) => {
       await deleteOwnPin(pin.id);
+      // Removed from Health even if sync has since been turned off - the
+      // sample was still written by us. No-op if it was never saved.
+      deleteSexualActivityForPin(pin.id).catch((err) => console.warn('Failed to remove pin from Apple Health:', err));
       // Best-effort photo cleanup. A Public user's auto-created feed post
       // reuses the pin's uploaded photo, so keep it while a post uses it.
       if (pin.image) {
@@ -733,6 +763,8 @@ export const [AppProvider, useApp] = createContextHook(() => {
     expoPushToken,
     addPin,
     deletePin,
+    appleHealthEnabled,
+    setAppleHealthEnabled,
     addPost,
     likePost,
     addComment,
@@ -783,6 +815,8 @@ export const [AppProvider, useApp] = createContextHook(() => {
     expoPushToken,
     addPin,
     deletePin,
+    appleHealthEnabled,
+    setAppleHealthEnabled,
     addPost,
     likePost,
     addComment,

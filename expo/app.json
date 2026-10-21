@@ -84,7 +84,15 @@
           "backgroundColor": "#FDE7EE"
         }
       ],
-      "expo-status-bar"
+      "expo-status-bar",
+      [
+        "@kingstinct/react-native-healthkit",
+        {
+          "NSHealthShareUsageDescription": "Canoodle reads your heart rate and active energy around the time of a pin so it can show you Session Stats. It stays on your phone and is never uploaded.",
+          "NSHealthUpdateUsageDescription": "Canoodle saves the pins you log to Sexual Activity in Apple Health. Only the date and time are saved — never the location, partner or other details.",
+          "background": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

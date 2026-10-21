@@ -1,9 +1,9 @@
 import React from 'react';
-import { View, StyleSheet, Text, TouchableOpacity, ScrollView, Alert, Linking } from 'react-native';
+import { View, StyleSheet, Text, TouchableOpacity, ScrollView, Alert, Linking, Switch } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { Globe, Users, EyeOff, ShieldOff, LogOut, FileText, ScrollText, Mail, Trash2, ChevronRight } from 'lucide-react-native';
+import { Globe, Users, EyeOff, ShieldOff, LogOut, FileText, ScrollText, Mail, Trash2, ChevronRight, HeartPulse, History } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
 import { useAuth } from '@/contexts/AuthContext';
 import BackHeader from '@/components/BackHeader';
@@ -12,6 +12,7 @@ import Avatar from '@/components/Avatar';
 import PopOnSelect from '@/components/motion/PopOnSelect';
 import { type, radius, elevation } from '@/constants/design';
 import type { PrivacyMode } from '@/types';
+import { isAppleHealthSupported, requestAppleHealthAccess, backfillSexualActivity } from '@/lib/apple-health';
 
 const PRIVACY_POLICY_URL = 'https://claude.ai/artifact/5NsqYXNSNW7kfQUjYStHuW';
 const TERMS_OF_SERVICE_URL = 'https://claude.ai/artifact/2jPwJZPjnKCmJARvhzEWQ8';
@@ -46,7 +47,8 @@ const PRIVACY_OPTIONS: { mode: PrivacyMode; label: string; description: string; 
  * rarely touch, not the stuff you check often.
  */
 export default function SettingsScreen() {
-  const { theme, currentUser, updateProfile, blockedUsers, unblockUser } = useApp();
+  const { theme, currentUser, updateProfile, blockedUsers, unblockUser, myPins, appleHealthEnabled, setAppleHealthEnabled } = useApp();
+  const [isBackfilling, setIsBackfilling] = React.useState(false);
   const { signOut, deleteAccount, isDeletingAccount } = useAuth();
 
   const setPrivacyMode = (mode: PrivacyMode) => {
@@ -61,6 +63,46 @@ export default function SettingsScreen() {
       { text: 'Cancel', style: 'cancel' },
       { text: 'Unblock', onPress: () => unblockUser(userId) },
     ]);
+  };
+
+  const handleBackfill = async () => {
+    setIsBackfilling(true);
+    try {
+      const saved = await backfillSexualActivity(myPins);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      Alert.alert('Added to Apple Health', `${saved} ${saved === 1 ? 'pin was' : 'pins were'} added to Sexual Activity.`);
+    } finally {
+      setIsBackfilling(false);
+    }
+  };
+
+  const offerBackfill = () => {
+    if (myPins.length === 0) return;
+    Alert.alert(
+      'Add Existing Pins?',
+      `Also add your ${myPins.length} existing ${myPins.length === 1 ? 'pin' : 'pins'} to Apple Health?`,
+      [
+        { text: 'Not Now', style: 'cancel' },
+        { text: 'Add', onPress: handleBackfill },
+      ],
+    );
+  };
+
+  const toggleAppleHealth = async (enabled: boolean) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    if (!enabled) {
+      await setAppleHealthEnabled(false);
+      return;
+    }
+    try {
+      await requestAppleHealthAccess();
+    } catch (error) {
+      console.error('Apple Health authorization failed:', error);
+      Alert.alert('Couldn\'t connect to Apple Health', 'Please try again.');
+      return;
+    }
+    await setAppleHealthEnabled(true);
+    offerBackfill();
   };
 
   const handleContactSupport = async () => {
@@ -150,6 +192,48 @@ export default function SettingsScreen() {
               ?? PRIVACY_OPTIONS[0].description}
           </Text>
         </View>
+
+        {isAppleHealthSupported() && (
+          <>
+            <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>Apple Health</Text>
+            <View style={[styles.card, { backgroundColor: theme.cardBg }]}>
+              <View style={styles.row}>
+                <View style={[styles.rowIcon, { backgroundColor: pastel.blush.bg }]}>
+                  <HeartPulse color={pastel.blush.fg} size={16} strokeWidth={2.3} />
+                </View>
+                <Text style={[styles.rowText, { color: theme.text }]}>Sync with Apple Health</Text>
+                <Switch
+                  value={appleHealthEnabled}
+                  onValueChange={toggleAppleHealth}
+                  trackColor={{ true: theme.primary }}
+                  accessibilityLabel="Sync with Apple Health"
+                  testID="apple-health-switch"
+                />
+              </View>
+              {appleHealthEnabled && myPins.length > 0 && (
+                <TouchableOpacity
+                  style={[styles.row, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.hairline }]}
+                  onPress={handleBackfill}
+                  disabled={isBackfilling}
+                  accessibilityRole="button"
+                >
+                  <View style={[styles.rowIcon, { backgroundColor: pastel.sky.bg }]}>
+                    <History color={pastel.sky.fg} size={16} strokeWidth={2.3} />
+                  </View>
+                  <Text style={[styles.rowText, { color: theme.text }]}>
+                    {isBackfilling ? 'Adding…' : 'Add Existing Pins'}
+                  </Text>
+                  <ChevronRight color={theme.textTertiary} size={18} />
+                </TouchableOpacity>
+              )}
+            </View>
+            <Text style={[styles.cardFootnote, { color: theme.textSecondary }]}>
+              Saves the date and time of your pins to Sexual Activity in the Health app — never the location, partner or
+              details. Anyone who can open Health on this phone will see them. Also shows heart rate and calories from your
+              Apple Watch, Whoop, Oura or other tracker on your own pins; those stay on this phone.
+            </Text>
+          </>
+        )}
 
         <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>Blocked Users</Text>
         <View style={[styles.card, { backgroundColor: theme.cardBg }]}>
@@ -282,6 +366,12 @@ const styles = StyleSheet.create({
     fontWeight: '400',
     marginTop: 12,
     marginHorizontal: 2,
+  },
+  cardFootnote: {
+    ...type.footnote,
+    fontWeight: '400',
+    marginTop: 8,
+    marginHorizontal: 8,
   },
   emptyText: {
     ...type.subhead,

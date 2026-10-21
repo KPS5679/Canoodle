@@ -15,6 +15,7 @@ import { getDurationLabel } from '@/constants/durations';
 import { findPosition } from '@/constants/positions';
 import { useTabBarInset } from '@/hooks/useTabBarInset';
 import { usePinActions } from '@/hooks/usePinActions';
+import SessionStats from '@/components/SessionStats';
 import { rateLimitMessage } from '@/lib/errors';
 
 const pinScopeConfig: Record<PinScope, { label: string; Icon: typeof User }> = {
@@ -505,6 +506,8 @@ export default function MapScreen() {
                       <Text style={[styles.pinDetailDescription, { color: theme.text }]}>
                         {pin.description}
                       </Text>
+
+                      <SessionStats pin={pin} />
 
                       {isOwnPin(pin) && (
                         <View style={styles.ownerActions}>

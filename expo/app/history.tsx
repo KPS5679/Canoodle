@@ -11,6 +11,7 @@ import BackHeader from '@/components/BackHeader';
 import { fetchPostsForUser, myPostsQueryKey } from '@/lib/supabase-data';
 import { findPosition } from '@/constants/positions';
 import { getDurationLabel } from '@/constants/durations';
+import SessionStats from '@/components/SessionStats';
 import { usePinActions } from '@/hooks/usePinActions';
 import SegmentedControl from '@/components/SegmentedControl';
 import { pastel } from '@/constants/colors';
@@ -153,6 +154,7 @@ export default function HistoryScreen() {
                 )}
               </View>
             )}
+            <SessionStats pin={pin} />
           </View>
         </View>
         <View style={[styles.pinActions, { borderTopColor: theme.hairline }]}>
