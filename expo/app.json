@@ -11,15 +11,9 @@
       "supportsTablet": false,
       "bundleIdentifier": "app.shagg",
       "infoPlist": {
-        "NSLocationAlwaysAndWhenInUseUsageDescription": "Allow $(PRODUCT_NAME) to use your location.",
-        "NSLocationAlwaysUsageDescription": "Allow $(PRODUCT_NAME) to use your location.",
-        "NSLocationWhenInUseUsageDescription": "Allow $(PRODUCT_NAME) to use your location.",
-        "UIBackgroundModes": [
-          "location"
-        ],
-        "NSPhotoLibraryUsageDescription": "Allow $(PRODUCT_NAME) to access your photos",
-        "NSCameraUsageDescription": "Allow $(PRODUCT_NAME) to access your camera",
-        "NSMicrophoneUsageDescription": "Allow $(PRODUCT_NAME) to access your microphone",
+        "NSLocationWhenInUseUsageDescription": "Canoodle uses your location to show the map around you and to place a pin where you drop it.",
+        "NSPhotoLibraryUsageDescription": "Canoodle uses your photos so you can add one to a pin, a post or your profile.",
+        "NSCameraUsageDescription": "Canoodle uses your camera so you can take a photo for a pin or a post.",
         "ITSAppUsesNonExemptEncryption": false
       }
     },
@@ -32,17 +26,16 @@
       "permissions": [
         "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.ACCESS_FINE_LOCATION",
-        "android.permission.FOREGROUND_SERVICE",
-        "android.permission.FOREGROUND_SERVICE_LOCATION",
-        "android.permission.ACCESS_BACKGROUND_LOCATION",
         "android.permission.CAMERA",
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE",
         "android.permission.VIBRATE",
-        "android.permission.RECEIVE_BOOT_COMPLETED",
-        "android.permission.SCHEDULE_EXACT_ALARM",
-        "android.permission.REQUEST_INSTALL_PACKAGES",
-        "android.permission.RECORD_AUDIO"
+        "android.permission.RECEIVE_BOOT_COMPLETED"
+      ],
+      "blockedPermissions": [
+        "android.permission.ACCESS_BACKGROUND_LOCATION",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.REQUEST_INSTALL_PACKAGES"
       ]
     },
     "web": {
@@ -55,16 +48,21 @@
       [
         "expo-location",
         {
-          "isAndroidForegroundServiceEnabled": true,
-          "isAndroidBackgroundLocationEnabled": true,
-          "isIosBackgroundLocationEnabled": true,
-          "locationAlwaysAndWhenInUsePermission": "Allow $(PRODUCT_NAME) to use your location."
+          "locationWhenInUsePermission": "Canoodle uses your location to show the map around you and to place a pin where you drop it.",
+          "isIosBackgroundLocationEnabled": false,
+          "isAndroidBackgroundLocationEnabled": false,
+          "isAndroidForegroundServiceEnabled": false,
+          "locationAlwaysAndWhenInUsePermission": false,
+          "locationAlwaysPermission": false,
+          "motionUsagePermission": false
         }
       ],
       [
         "expo-image-picker",
         {
-          "photosPermission": "The app accesses your photos to let you share them with your friends."
+          "photosPermission": "Canoodle uses your photos so you can add one to a pin, a post or your profile.",
+          "cameraPermission": "Canoodle uses your camera so you can take a photo for a pin or a post.",
+          "microphonePermission": false
         }
       ],
       [
@@ -88,7 +86,7 @@
       [
         "@kingstinct/react-native-healthkit",
         {
-          "NSHealthShareUsageDescription": "Canoodle reads your heart rate and active energy around the time of a pin so it can show you Session Stats. It stays on your phone and is never uploaded.",
+          "NSHealthShareUsageDescription": "Canoodle reads your heart rate and active energy around the time of each pin to show your session stats, charts and weekly goals. It stays on your phone and is never uploaded.",
           "NSHealthUpdateUsageDescription": "Canoodle saves the pins you log to Sexual Activity in Apple Health. Only the date and time are saved — never the location, partner or other details.",
           "background": false
         }
