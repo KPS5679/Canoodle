@@ -38,11 +38,7 @@ Support email: shagg.app.support@gmail.com (swap in a Canoodle address when you 
 
 ## 2. App information
 
-**Name** (must be unique on the store; "Canoodle" is taken)
-Suggestions, 30 characters max:
-- `Canoodle: Couples Map`
-- `Canoodle – Love Map & Diary`
-- `Canoodle: Private Love Diary`
+**Name:** `Canoodle: Couples Map` (21 characters)
 
 The name under the icon on the phone stays "Canoodle" whatever you pick here.
 
@@ -198,7 +194,7 @@ Store Connect won't ask.
 ## 7. Release checklist
 
 - [ ] Upload a build (Claude can run `eas build --auto-submit`)
-- [ ] Pick the store name (section 2)
+- [x] Pick the store name (section 2): Canoodle: Couples Map
 - [ ] Age rating questionnaire (section 2)
 - [ ] Listing text, keywords, screenshots (section 3)
 - [ ] App Privacy answers (section 4)
