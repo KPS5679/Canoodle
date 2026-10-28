@@ -54,7 +54,7 @@
           "isAndroidForegroundServiceEnabled": false,
           "locationAlwaysAndWhenInUsePermission": false,
           "locationAlwaysPermission": false,
-          "motionUsagePermission": false
+          "motionUsagePermission": "Canoodle never reads or records your motion or fitness activity."
         }
       ],
       [
