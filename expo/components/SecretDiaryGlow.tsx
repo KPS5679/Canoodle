@@ -3,13 +3,12 @@ import { Animated, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 
 /**
- * Ambient full-screen edge glow shown whenever Secret Diary mode is active -
- * a persistent visual reminder (deliberately app-wide, not just on the
- * profile screen) that pins/insights are locked to "only you," modeled on
- * the pink/orange glow Claude desktop shows around the screen while it has
- * computer control. Four edge gradients (pink -> transparent) plus a slow
- * breathing opacity pulse. `pointerEvents="none"` so it never intercepts
- * touches - it's purely decorative and sits above the app in the layout.
+ * Full-screen edge glow played once when Secret Diary mode is switched on -
+ * a brief "only you can see this now" signal, modeled on the pink/orange
+ * glow Claude desktop shows around the screen while it has computer
+ * control. Four edge gradients (pink -> transparent) fade in, pulse once,
+ * then fade out, after which `onDone` lets the parent unmount it.
+ * `pointerEvents="none"` so it never intercepts touches.
  *
  * Each edge is sized with top/left/right/bottom instead of a fixed pixel
  * width/height from Dimensions.get('window') - that way it always spans
@@ -24,34 +23,30 @@ const GLOW_SIZE = 56;
 const GLOW_COLOR_STRONG = 'rgba(224, 53, 110, 0.7)';
 const GLOW_COLOR_MID = 'rgba(224, 53, 110, 0.22)';
 const GLOW_COLOR_SOFT = 'rgba(224, 53, 110, 0)';
-const PULSE_DURATION_MS = 1800;
+const FADE_IN_MS = 350;
+const PULSE_MS = 700;
+const FADE_OUT_MS = 1400;
 
-export default function SecretDiaryGlow() {
-  const pulse = useRef(new Animated.Value(0.7)).current;
+export default function SecretDiaryGlow({ onDone }: { onDone: () => void }) {
+  const opacity = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulse, {
-          toValue: 1,
-          duration: PULSE_DURATION_MS,
-          useNativeDriver: true,
-        }),
-        Animated.timing(pulse, {
-          toValue: 0.7,
-          duration: PULSE_DURATION_MS,
-          useNativeDriver: true,
-        }),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [pulse]);
+    const animation = Animated.sequence([
+      Animated.timing(opacity, { toValue: 1, duration: FADE_IN_MS, useNativeDriver: true }),
+      Animated.timing(opacity, { toValue: 0.7, duration: PULSE_MS, useNativeDriver: true }),
+      Animated.timing(opacity, { toValue: 1, duration: PULSE_MS, useNativeDriver: true }),
+      Animated.timing(opacity, { toValue: 0, duration: FADE_OUT_MS, useNativeDriver: true }),
+    ]);
+    animation.start(({ finished }) => {
+      if (finished) onDone();
+    });
+    return () => animation.stop();
+  }, [opacity, onDone]);
 
   const gradientColors = [GLOW_COLOR_STRONG, GLOW_COLOR_MID, GLOW_COLOR_SOFT] as const;
 
   return (
-    <Animated.View style={[styles.overlay, { opacity: pulse }]} pointerEvents="none">
+    <Animated.View style={[styles.overlay, { opacity }]} pointerEvents="none">
       <LinearGradient
         colors={gradientColors}
         start={{ x: 0, y: 0 }}

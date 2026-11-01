@@ -73,7 +73,7 @@ export const [AppProvider, useApp] = createContextHook(() => {
   // The app has a single visual theme now - there's no more app-wide
   // Single Player mode that used to fork this into a separate blue theme.
   // Single-player entries are just a per-pin badge (see the map/rankings
-  // screens); Secret Diary mode gets its own signal via <SecretDiaryGlow />
+  // screens); switching Secret Diary mode on plays a brief <SecretDiaryGlow />
   // rather than a theme swap.
   const theme = pinkTheme;
 

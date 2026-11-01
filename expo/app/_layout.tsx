@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { Stack, useRouter, useSegments } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
-import React, { useEffect } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, View, StyleSheet } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { AppProvider, useApp } from "@/contexts/AppContext";
@@ -38,6 +38,24 @@ function RootLayoutNav() {
   });
   const needsProfile = detailsQuery.isSuccess && detailsQuery.data === null;
   const setupKnown = onboardingDone !== undefined && !detailsQuery.isPending;
+
+  // Play the Secret Diary glow when the mode is switched on, not every time
+  // the app opens with it already on (prevMode starts undefined until the
+  // profile loads).
+  const privacyMode = currentUser?.privacyMode;
+  const [prevPrivacyMode, setPrevPrivacyMode] = useState(privacyMode);
+  const [glowKey, setGlowKey] = useState(0);
+  const [isGlowing, setIsGlowing] = useState(false);
+  if (privacyMode !== prevPrivacyMode) {
+    setPrevPrivacyMode(privacyMode);
+    if (privacyMode === 'secret' && prevPrivacyMode !== undefined) {
+      setGlowKey((key) => key + 1);
+      setIsGlowing(true);
+    } else if (privacyMode !== 'secret') {
+      setIsGlowing(false);
+    }
+  }
+  const endGlow = useCallback(() => setIsGlowing(false), []);
 
   useEffect(() => {
     if (!isAuthReady) return;
@@ -89,7 +107,7 @@ function RootLayoutNav() {
         <Stack.Screen name="user-map/[userId]" options={{ headerShown: false }} />
         <Stack.Screen name="post/[postId]" options={{ headerShown: false }} />
       </Stack>
-      {currentUser?.privacyMode === 'secret' && <SecretDiaryGlow />}
+      {isGlowing && <SecretDiaryGlow key={glowKey} onDone={endGlow} />}
     </>
   );
 }
