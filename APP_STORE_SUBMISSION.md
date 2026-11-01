@@ -134,6 +134,7 @@ Data **collected** (all **linked to the user**, used for **App Functionality** o
 | User Content | Other User Content | Pins, posts, comments |
 | Identifiers | User ID | Account |
 | Sensitive Info | Sensitive Info | Pins record sexual activity — declaring this is the safe choice |
+| Other Data | Other Data Types | Date of birth (18+ check), country, gender (optional) and relationship status (optional, shown on profile unless hidden) |
 
 **Not collected:**
 - **Health & Fitness** — Apple Health data is read and processed only on the
@@ -156,9 +157,16 @@ put its details here:
 **Notes for the reviewer**
 
 > Canoodle is an adults-only (18+) private diary and map for logging intimate
-> encounters. Users confirm they are 18+ at sign-up.
+> encounters. New accounts enter their date of birth during onboarding;
+> anyone under 18 cannot continue (checked in the app and on the server).
 >
-> Demo account: see Sign-in Information. It already has sample pins.
+> Demo account: see Sign-in Information. It already has sample pins. On first
+> sign-in it shows the profile step (date of birth, country, optional gender
+> and relationship status); any adult date of birth works.
+>
+> SAMPLE ACCOUNTS: so the feed and rankings aren't empty at launch, the app
+> includes 12 sample accounts with made-up pins and posts. Each is labelled
+> "Sample account" on its profile, and we will remove them as real users join.
 >
 > PRIVACY: During onboarding the user picks Public, Friends or Secret Diary.
 > Secret Diary keeps everything private to the user.
@@ -174,8 +182,8 @@ put its details here:
 > rate data in Apple Health; the Analytics tab still shows activity charts.
 >
 > USER-GENERATED CONTENT: users can report pins, posts and users and block
-> users. Reported content is hidden immediately pending review, and each
-> report emails our support inbox. Terms of Service prohibit non-consensual
+> users. Reported content is hidden immediately pending review. Terms of
+> Service prohibit non-consensual
 > content and anything involving minors.
 >
 > The position icons are simple stylised stick-figure illustrations; the app
