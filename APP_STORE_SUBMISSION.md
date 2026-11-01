@@ -130,7 +130,8 @@ Data **collected** (all **linked to the user**, used for **App Functionality** o
 | Contact Info | Email Address | Account sign-in |
 | Location | Precise Location | Placing pins, centring the map (only while the app is open) |
 | User Content | Photos or Videos | Photos on pins, posts, profile |
-| User Content | Other User Content | Pins, posts, comments, messages |
+| User Content | Emails or Text Messages | In-app chats and group chats |
+| User Content | Other User Content | Pins, posts, comments |
 | Identifiers | User ID | Account |
 | Sensitive Info | Sensitive Info | Pins record sexual activity — declaring this is the safe choice |
 
