@@ -101,9 +101,10 @@ returns trigger
 language plpgsql
 as $$
 begin
-  -- The sync trigger above is security definer, so it isn't a client
-  -- request and can still write the public copy.
-  if public.is_client_request() then
+  -- Requests from the app run as 'authenticated'. The sync trigger above is
+  -- security definer, so it runs as the owner and can still write the
+  -- public copy.
+  if current_user in ('authenticated', 'anon') then
     new.relationship_status := old.relationship_status;
     new.is_sample := old.is_sample;
   end if;
@@ -127,7 +128,7 @@ returns trigger
 language plpgsql
 as $$
 begin
-  if public.is_client_request() then
+  if current_user in ('authenticated', 'anon') then
     new.relationship_status := null;
     new.is_sample := false;
   end if;
