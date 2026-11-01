@@ -22,6 +22,8 @@ function buildUserFromSupabase(supabaseUser: SupabaseUser): User {
     authenticatedShagsCount: 0,
     starRatings: { one: 0, two: 0, three: 0, four: 0, five: 0 },
     privacyMode: 'public',
+    relationshipStatus: null,
+    isSample: false,
   };
 }
 

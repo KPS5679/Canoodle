@@ -11,6 +11,7 @@ import { getUserProfile } from '@/lib/supabase-users';
 import { fetchPinsForUser } from '@/lib/supabase-data';
 import ProfileAnalytics from '@/components/ProfileAnalytics';
 import Avatar from '@/components/Avatar';
+import ProfileBadges from '@/components/ProfileBadges';
 import { type, radius, elevation } from '@/constants/design';
 import type { Pin } from '@/types';
 
@@ -222,6 +223,10 @@ export default function UserProfileScreen() {
           {displayUser.bio ? (
             <Text style={[styles.bio, { color: theme.textSecondary }]}>{displayUser.bio}</Text>
           ) : null}
+          <ProfileBadges
+            relationshipStatus={'relationshipStatus' in displayUser ? displayUser.relationshipStatus : null}
+            isSample={'isSample' in displayUser ? displayUser.isSample : false}
+          />
           {isLocked && (
             <View style={[styles.privateBadge, { backgroundColor: theme.cardBg }]}>
               <Lock color={theme.textSecondary} size={13} strokeWidth={2.3} />

@@ -1,6 +1,6 @@
 import { supabase } from '@/lib/supabase';
 import type { Database } from '@/src/integrations/supabase/types';
-import type { BlockedUser, PrivacyMode, User } from '@/types';
+import type { BlockedUser, PrivacyMode, RelationshipStatus, User } from '@/types';
 
 /**
  * Supabase-backed user profile operations.
@@ -19,6 +19,8 @@ interface ProfileRow {
   authenticated_shags_count: number;
   star_ratings: { one: number; two: number; three: number; four: number; five: number };
   privacy_mode: string;
+  relationship_status?: string | null;
+  is_sample?: boolean;
 }
 
 /** The always-visible identity subset (see `profiles_public` in the privacy
@@ -29,6 +31,8 @@ interface PublicProfileRow {
   profile_image: string | null;
   bio: string;
   privacy_mode: string;
+  relationship_status: string | null;
+  is_sample: boolean;
 }
 
 const ZERO_STAR_RATINGS = { one: 0, two: 0, three: 0, four: 0, five: 0 };
@@ -45,6 +49,8 @@ function rowToUser(row: ProfileRow): User {
     authenticatedShagsCount: row.authenticated_shags_count ?? 0,
     starRatings: row.star_ratings ?? ZERO_STAR_RATINGS,
     privacyMode: (row.privacy_mode as PrivacyMode) ?? 'public',
+    relationshipStatus: (row.relationship_status as RelationshipStatus | null) ?? null,
+    isSample: row.is_sample ?? false,
   };
 }
 
@@ -64,6 +70,8 @@ function publicRowToUser(row: PublicProfileRow): User {
     authenticatedShagsCount: 0,
     starRatings: ZERO_STAR_RATINGS,
     privacyMode: (row.privacy_mode as PrivacyMode) ?? 'public',
+    relationshipStatus: (row.relationship_status as RelationshipStatus | null) ?? null,
+    isSample: row.is_sample ?? false,
   };
 }
 
@@ -87,7 +95,7 @@ function userToRow(user: User): Omit<ProfileRow, 'id'> & { id: string } {
  * supabase-migration-11-security-hardening.sql), and the signed-in user's
  * own email comes from their auth session instead. */
 const PROFILE_COLUMNS =
-  'id, username, bio, profile_image, privacy_mode, is_private, shags_count, single_player_count, authenticated_shags_count, star_ratings, created_at, updated_at';
+  'id, username, bio, profile_image, privacy_mode, is_private, shags_count, single_player_count, authenticated_shags_count, star_ratings, created_at, updated_at, relationship_status, is_sample';
 
 export async function saveUserProfile(user: User): Promise<void> {
   console.log('Supabase: Saving user profile for UID:', user.id);

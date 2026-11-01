@@ -9,6 +9,7 @@ import ScreenHeader from '@/components/ScreenHeader';
 import { pastel } from '@/constants/colors';
 import PastelBackdrop from '@/components/PastelBackdrop';
 import Avatar from '@/components/Avatar';
+import ProfileBadges from '@/components/ProfileBadges';
 import PressableScale from '@/components/motion/PressableScale';
 import FadeInView from '@/components/motion/FadeInView';
 import { type, radius, elevation } from '@/constants/design';
@@ -155,6 +156,7 @@ export default function ProfileScreen() {
               {currentUser?.bio ? (
                 <Text style={[styles.bio, { color: theme.textSecondary }]}>{currentUser.bio}</Text>
               ) : null}
+              <ProfileBadges relationshipStatus={currentUser?.relationshipStatus} isSample={currentUser?.isSample} />
               <TouchableOpacity
                 style={[styles.privacyChip, { backgroundColor: theme.cardBg }]}
                 onPress={() => {

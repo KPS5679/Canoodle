@@ -422,6 +422,8 @@ export type Database = {
           star_ratings: Json
           updated_at: string | null
           username: string
+          relationship_status: string | null
+          is_sample: boolean
         }
         Insert: {
           bio?: string
@@ -437,6 +439,8 @@ export type Database = {
           star_ratings?: Json
           updated_at?: string | null
           username?: string
+          relationship_status?: string | null
+          is_sample?: boolean
         }
         Update: {
           bio?: string
@@ -452,6 +456,38 @@ export type Database = {
           star_ratings?: Json
           updated_at?: string | null
           username?: string
+          relationship_status?: string | null
+          is_sample?: boolean
+        }
+        Relationships: []
+      }
+      profile_details: {
+        Row: {
+          user_id: string
+          birth_date: string
+          country: string
+          gender: string | null
+          relationship_status: string | null
+          show_relationship_status: boolean
+          updated_at: string
+        }
+        Insert: {
+          user_id: string
+          birth_date: string
+          country: string
+          gender?: string | null
+          relationship_status?: string | null
+          show_relationship_status?: boolean
+          updated_at?: string
+        }
+        Update: {
+          user_id?: string
+          birth_date?: string
+          country?: string
+          gender?: string | null
+          relationship_status?: string | null
+          show_relationship_status?: boolean
+          updated_at?: string
         }
         Relationships: []
       }
@@ -521,6 +557,8 @@ export type Database = {
           profile_image: string | null
           bio: string
           privacy_mode: string
+          relationship_status: string | null
+          is_sample: boolean
         }
         Relationships: []
       }

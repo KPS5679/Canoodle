@@ -4,7 +4,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { ArrowRight, ChevronLeft, Check, ShieldCheck, HeartPulse, ChartColumn, Lock, CalendarHeart, type LucideIcon } from 'lucide-react-native';
+import { ArrowRight, ChevronLeft, Check, ShieldCheck, HeartPulse, ChartColumn, Lock, CalendarHeart, UserRound, type LucideIcon } from 'lucide-react-native';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { getLocales } from 'expo-localization';
 import { useApp } from '@/contexts/AppContext';
 import { useAuth } from '@/contexts/AuthContext';
 import PastelBackdrop from '@/components/PastelBackdrop';
@@ -16,9 +18,36 @@ import { type, radius, elevation } from '@/constants/design';
 import { PRIVACY_OPTIONS } from '@/constants/privacy';
 import { isAppleHealthSupported, requestAppleHealthAccess } from '@/lib/apple-health';
 import { useOnboarding } from '@/lib/onboarding';
+import { fetchProfileDetails, profileDetailsQueryKey, saveProfileDetails } from '@/lib/profile-details';
+import ProfileDetailsForm, { validateProfileForm, type ProfileFormValues } from '@/components/ProfileDetailsForm';
+import { COUNTRIES } from '@/constants/profile-options';
 import type { PrivacyMode } from '@/types';
 
-type Step = 'privacy' | 'health';
+type Step = 'profile' | 'privacy' | 'health';
+
+const STEP_HEADERS: Record<Step, { Icon: LucideIcon; title: string; subtitle: string }> = {
+  profile: {
+    Icon: UserRound,
+    title: 'Create Your Profile',
+    subtitle: 'A few details to set up your account. Only your relationship status can appear on your profile.',
+  },
+  privacy: {
+    Icon: ShieldCheck,
+    title: 'Choose Your Privacy',
+    subtitle: 'Decide who can see your pins, insights and rankings. You can change this any time in Settings.',
+  },
+  health: {
+    Icon: HeartPulse,
+    title: 'Connect Apple Health',
+    subtitle: 'See how every session moves you. Optional, and you can turn it off any time in Settings.',
+  },
+};
+
+/** The phone's region, if it's one we list - a sensible starting country. */
+function deviceCountry(): string | null {
+  const region = getLocales()[0]?.regionCode ?? null;
+  return COUNTRIES.some((c) => c.code === region) ? region : null;
+}
 
 const PRIVACY_TONES: Record<PrivacyMode, PastelName> = {
   public: 'sky',
@@ -34,18 +63,50 @@ const HEALTH_FEATURES: { Icon: LucideIcon; tone: PastelName; title: string; deta
 ];
 
 /**
- * First-run setup, straight after creating an account: choose a privacy
- * mode, then (on iPhone builds) connect Apple Health. Both can be changed
- * later in Settings. See lib/onboarding.ts for when it's shown.
+ * First-run setup, straight after creating an account: profile details
+ * (date of birth, country, relationship status...), a privacy mode, then
+ * (on iPhone builds) Apple Health. All can be changed later in Settings.
+ * Accounts that finished the older onboarding only get the profile step.
+ * See lib/onboarding.ts and the root layout for when it's shown.
  */
 export default function OnboardingScreen() {
   const { currentUser, updateProfile, setAppleHealthEnabled } = useApp();
   // The auth user's id, not currentUser's: it's there even while the
   // profile is still loading, and it's what the root layout checks.
-  const { supabaseUser } = useAuth();
+  const { supabaseUser, refetchUser } = useAuth();
   const completeOnboarding = useOnboarding((s) => s.complete);
-  const steps: Step[] = isAppleHealthSupported() ? ['privacy', 'health'] : ['privacy'];
+  const onboardingDone = useOnboarding((s) => (supabaseUser ? s.status[supabaseUser.id] : undefined));
+  const queryClient = useQueryClient();
+  // Same query as the root layout, so it's already loaded by now.
+  const detailsQuery = useQuery({
+    queryKey: profileDetailsQueryKey(supabaseUser?.id),
+    queryFn: () => fetchProfileDetails(supabaseUser!.id),
+    enabled: !!supabaseUser,
+  });
+  // Fixed for the whole flow once worked out, so saving the profile step
+  // doesn't make it vanish from under the user.
+  const [steps] = useState<Step[]>(() => {
+    const needsProfile = detailsQuery.data === null;
+    const rest: Step[] = onboardingDone ? [] : isAppleHealthSupported() ? ['privacy', 'health'] : ['privacy'];
+    return needsProfile || rest.length === 0 ? ['profile', ...rest] : rest;
+  });
   const [stepIndex, setStepIndex] = useState(0);
+  const [profileDetails, setProfileDetails] = useState<Omit<ProfileFormValues, 'username'>>(() => ({
+    birthDate: detailsQuery.data?.birthDate ?? null,
+    country: detailsQuery.data?.country ?? deviceCountry(),
+    gender: detailsQuery.data?.gender ?? null,
+    relationshipStatus: detailsQuery.data?.relationshipStatus ?? null,
+    showRelationshipStatus: detailsQuery.data?.showRelationshipStatus ?? true,
+  }));
+  // Null until edited, like the privacy mode below: right after sign-up the
+  // profile (and its username) can arrive after this mounts.
+  const [chosenUsername, setChosenUsername] = useState<string | null>(null);
+  const profileValues: ProfileFormValues = { ...profileDetails, username: chosenUsername ?? currentUser?.username ?? '' };
+  const setProfileValues = ({ username, ...details }: ProfileFormValues) => {
+    setProfileDetails(details);
+    if (username !== profileValues.username) setChosenUsername(username ?? '');
+  };
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
   // Null until the user picks one, so an existing account's current mode
   // shows as selected even if their profile arrives after this mounts.
   const [chosenPrivacyMode, setPrivacyMode] = useState<PrivacyMode | null>(null);
@@ -53,6 +114,7 @@ export default function OnboardingScreen() {
   const [isConnecting, setIsConnecting] = useState(false);
   const step = steps[stepIndex];
   const isLastStep = stepIndex === steps.length - 1;
+  const header = STEP_HEADERS[step];
 
   const finish = async () => {
     if (supabaseUser) await completeOnboarding(supabaseUser.id);
@@ -60,14 +122,55 @@ export default function OnboardingScreen() {
     router.replace('/');
   };
 
-  const continueFromPrivacy = async () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    if (privacyMode !== currentUser?.privacyMode) updateProfile({ privacyMode });
+  const goNext = async () => {
     if (isLastStep) {
       await finish();
     } else {
       setStepIndex(stepIndex + 1);
     }
+  };
+
+  const continueFromProfile = async () => {
+    const problem = validateProfileForm(profileValues);
+    if (problem) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      Alert.alert('Almost there', problem);
+      return;
+    }
+    if (!supabaseUser) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setIsSavingProfile(true);
+    try {
+      const details = {
+        birthDate: profileValues.birthDate!,
+        country: profileValues.country!,
+        gender: profileValues.gender,
+        relationshipStatus: profileValues.relationshipStatus,
+        showRelationshipStatus: profileValues.showRelationshipStatus,
+      };
+      await saveProfileDetails(supabaseUser.id, details);
+      queryClient.setQueryData(profileDetailsQueryKey(supabaseUser.id), details);
+      const username = profileValues.username?.trim();
+      if (username && username !== currentUser?.username) updateProfile({ username });
+      // The public relationship status was set by a database trigger.
+      void refetchUser();
+      await goNext();
+    } catch (error) {
+      console.error('Failed to save profile details:', error);
+      const message = (error as { message?: string }).message ?? '';
+      Alert.alert(
+        "Couldn't save your profile",
+        message.startsWith('under_18') ? 'Canoodle is only for adults 18 and over.' : 'Please check your connection and try again.',
+      );
+    } finally {
+      setIsSavingProfile(false);
+    }
+  };
+
+  const continueFromPrivacy = async () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    if (privacyMode !== currentUser?.privacyMode) updateProfile({ privacyMode });
+    await goNext();
   };
 
   const connectHealth = async () => {
@@ -119,7 +222,7 @@ export default function OnboardingScreen() {
           <View style={styles.backButtonSpacer} />
         </View>
 
-        <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
           <FadeInView key={step} style={styles.header}>
             <LinearGradient
               colors={['#F25C8B', '#E0356E', '#C21E57']}
@@ -127,21 +230,17 @@ export default function OnboardingScreen() {
               end={{ x: 1, y: 1 }}
               style={styles.iconCircle}
             >
-              {step === 'privacy' ? (
-                <ShieldCheck color="#FFFFFF" size={36} strokeWidth={2.2} />
-              ) : (
-                <HeartPulse color="#FFFFFF" size={36} strokeWidth={2.2} />
-              )}
+              <header.Icon color="#FFFFFF" size={36} strokeWidth={2.2} />
             </LinearGradient>
-            <Text style={styles.title}>{step === 'privacy' ? 'Choose Your Privacy' : 'Connect Apple Health'}</Text>
-            <Text style={styles.subtitle}>
-              {step === 'privacy'
-                ? 'Decide who can see your pins, insights and rankings. You can change this any time in Settings.'
-                : 'See how every session moves you. Optional, and you can turn it off any time in Settings.'}
-            </Text>
+            <Text style={styles.title}>{header.title}</Text>
+            <Text style={styles.subtitle}>{header.subtitle}</Text>
           </FadeInView>
 
-          {step === 'privacy' ? (
+          {step === 'profile' ? (
+            <FadeInView key="profile-form" delay={80}>
+              <ProfileDetailsForm values={profileValues} onChange={setProfileValues} />
+            </FadeInView>
+          ) : step === 'privacy' ? (
             <FadeInView key="privacy-options" delay={80} style={styles.options}>
               {PRIVACY_OPTIONS.map(({ mode, label, description, icon: Icon }) => {
                 const selected = privacyMode === mode;
@@ -197,20 +296,20 @@ export default function OnboardingScreen() {
           <PressableScale
             activeScale={0.97}
             style={styles.primaryButton}
-            onPress={step === 'privacy' ? continueFromPrivacy : connectHealth}
-            // Saving the privacy mode and the Health setting both need the
-            // profile, which can still be loading right after sign-up.
-            disabled={isConnecting || !currentUser}
+            onPress={step === 'profile' ? continueFromProfile : step === 'privacy' ? continueFromPrivacy : connectHealth}
+            // Every step saves to the profile, which can still be loading
+            // right after sign-up.
+            disabled={isConnecting || isSavingProfile || !currentUser}
             testID="onboarding-continue"
           >
-            {isConnecting || !currentUser ? (
+            {isConnecting || isSavingProfile || !currentUser ? (
               <ActivityIndicator color="#FFFFFF" />
             ) : (
               <>
                 <Text style={styles.primaryButtonText}>
                   {step === 'health' ? 'Connect Apple Health' : isLastStep ? 'Get Started' : 'Continue'}
                 </Text>
-                {step === 'privacy' && <ArrowRight color="#FFFFFF" size={20} />}
+                {step !== 'health' && <ArrowRight color="#FFFFFF" size={20} />}
               </>
             )}
           </PressableScale>

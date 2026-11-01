@@ -3,7 +3,8 @@ import { View, StyleSheet, Text, TouchableOpacity, ScrollView, Alert, Linking, S
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { ShieldOff, LogOut, FileText, ScrollText, Mail, Trash2, ChevronRight, HeartPulse, History } from 'lucide-react-native';
+import { ShieldOff, LogOut, FileText, ScrollText, Mail, Trash2, ChevronRight, HeartPulse, History, UserRound, Heart } from 'lucide-react-native';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useApp } from '@/contexts/AppContext';
 import { useAuth } from '@/contexts/AuthContext';
 import BackHeader from '@/components/BackHeader';
@@ -14,6 +15,8 @@ import { type, radius, elevation } from '@/constants/design';
 import type { PrivacyMode } from '@/types';
 import { PRIVACY_OPTIONS } from '@/constants/privacy';
 import { isAppleHealthSupported, requestAppleHealthAccess, backfillSexualActivity } from '@/lib/apple-health';
+import { fetchProfileDetails, profileDetailsQueryKey, saveProfileDetails } from '@/lib/profile-details';
+import { relationshipStatusLabel } from '@/constants/profile-options';
 
 const PRIVACY_POLICY_URL = 'https://claude.ai/artifact/5NsqYXNSNW7kfQUjYStHuW';
 const TERMS_OF_SERVICE_URL = 'https://claude.ai/artifact/2jPwJZPjnKCmJARvhzEWQ8';
@@ -29,7 +32,30 @@ const SUPPORT_EMAIL = 'shagg.app.support@gmail.com';
 export default function SettingsScreen() {
   const { theme, currentUser, updateProfile, blockedUsers, unblockUser, myPins, appleHealthEnabled, setAppleHealthEnabled } = useApp();
   const [isBackfilling, setIsBackfilling] = React.useState(false);
-  const { signOut, deleteAccount, isDeletingAccount } = useAuth();
+  const { signOut, deleteAccount, isDeletingAccount, supabaseUser, refetchUser } = useAuth();
+  const queryClient = useQueryClient();
+  const detailsQuery = useQuery({
+    queryKey: profileDetailsQueryKey(supabaseUser?.id),
+    queryFn: () => fetchProfileDetails(supabaseUser!.id),
+    enabled: !!supabaseUser,
+  });
+  const details = detailsQuery.data ?? null;
+  const status = relationshipStatusLabel(details?.relationshipStatus);
+
+  const toggleShowRelationshipStatus = async (show: boolean) => {
+    if (!details || !supabaseUser) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    const key = profileDetailsQueryKey(supabaseUser.id);
+    queryClient.setQueryData(key, { ...details, showRelationshipStatus: show });
+    try {
+      await saveProfileDetails(supabaseUser.id, { ...details, showRelationshipStatus: show });
+      void refetchUser();
+    } catch (error) {
+      console.error('Failed to update relationship status visibility:', error);
+      queryClient.setQueryData(key, details);
+      Alert.alert("Couldn't update", 'Please check your connection and try again.');
+    }
+  };
 
   const setPrivacyMode = (mode: PrivacyMode) => {
     if (mode === currentUser?.privacyMode) return;
@@ -172,6 +198,41 @@ export default function SettingsScreen() {
               ?? PRIVACY_OPTIONS[0].description}
           </Text>
         </View>
+
+        <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>Profile</Text>
+        <View style={[styles.card, { backgroundColor: theme.cardBg }]}>
+          <TouchableOpacity
+            style={styles.row}
+            onPress={() => router.push('/profile-details' as never)}
+            accessibilityRole="button"
+            testID="open-profile-details"
+          >
+            <View style={[styles.rowIcon, { backgroundColor: pastel.peach.bg }]}>
+              <UserRound color={pastel.peach.fg} size={16} strokeWidth={2.3} />
+            </View>
+            <Text style={[styles.rowText, { color: theme.text }]}>Profile Details</Text>
+            <ChevronRight color={theme.textTertiary} size={18} />
+          </TouchableOpacity>
+          {status && (
+            <View style={[styles.row, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.hairline }]}>
+              <View style={[styles.rowIcon, { backgroundColor: pastel.blush.bg }]}>
+                <Heart color={pastel.blush.fg} size={16} strokeWidth={2.3} />
+              </View>
+              <Text style={[styles.rowText, { color: theme.text }]}>Show Relationship Status</Text>
+              <Switch
+                value={details?.showRelationshipStatus ?? true}
+                onValueChange={toggleShowRelationshipStatus}
+                trackColor={{ true: theme.primary }}
+                accessibilityLabel="Show relationship status on my profile"
+              />
+            </View>
+          )}
+        </View>
+        <Text style={[styles.cardFootnote, { color: theme.textSecondary }]}>
+          {status
+            ? `"${status.emoji} ${status.label}" ${details?.showRelationshipStatus ? 'shows' : "doesn't show"} on your profile. Your date of birth, country and gender are only visible to you.`
+            : 'Your date of birth, country and gender are only visible to you.'}
+        </Text>
 
         {isAppleHealthSupported() && (
           <>

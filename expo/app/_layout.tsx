@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { Stack, useRouter, useSegments } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import React, { useEffect } from "react";
@@ -9,6 +9,7 @@ import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { pinkTheme } from "@/constants/colors";
 import SecretDiaryGlow from "@/components/SecretDiaryGlow";
 import { useOnboarding } from "@/lib/onboarding";
+import { fetchProfileDetails, profileDetailsQueryKey } from "@/lib/profile-details";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -28,6 +29,16 @@ function RootLayoutNav() {
     if (currentUserId && onboardingDone === undefined) void loadOnboarding(currentUserId);
   }, [currentUserId, onboardingDone, loadOnboarding]);
 
+  // Accounts from before the profile step existed get just that step. A
+  // failed fetch (offline) counts as filled in rather than trapping anyone.
+  const detailsQuery = useQuery({
+    queryKey: profileDetailsQueryKey(currentUserId),
+    queryFn: () => fetchProfileDetails(currentUserId!),
+    enabled: !!currentUserId && isAuthenticated,
+  });
+  const needsProfile = detailsQuery.isSuccess && detailsQuery.data === null;
+  const setupKnown = onboardingDone !== undefined && !detailsQuery.isPending;
+
   useEffect(() => {
     if (!isAuthReady) return;
 
@@ -41,14 +52,15 @@ function RootLayoutNav() {
     if (!isAuthenticated && !inAuthGroup && !onPasswordReset) {
       console.log('Not authenticated, redirecting to login');
       router.replace('/login');
-    } else if (isAuthenticated && onboardingDone === false && !inOnboarding && !onPasswordReset) {
-      // First time this account has opened the app on this phone.
+    } else if (isAuthenticated && (onboardingDone === false || needsProfile) && !inOnboarding && !onPasswordReset) {
+      // First time this account has opened the app on this phone, or it
+      // hasn't filled in its profile details yet.
       router.replace('/onboarding' as never);
-    } else if (isAuthenticated && inAuthGroup && onboardingDone !== undefined) {
+    } else if (isAuthenticated && inAuthGroup && setupKnown) {
       console.log('Authenticated, redirecting to home');
       router.replace('/');
     }
-  }, [isAuthenticated, isAuthReady, segments, onboardingDone]);
+  }, [isAuthenticated, isAuthReady, segments, onboardingDone, needsProfile, setupKnown]);
 
   if (!isAuthReady) {
     return (
@@ -70,6 +82,7 @@ function RootLayoutNav() {
         <Stack.Screen name="friends" options={{ headerShown: false }} />
         <Stack.Screen name="user/[userId]" options={{ headerShown: false }} />
         <Stack.Screen name="settings" options={{ headerShown: false }} />
+        <Stack.Screen name="profile-details" options={{ headerShown: false }} />
         <Stack.Screen name="history" options={{ headerShown: false }} />
         <Stack.Screen name="tag-partner" options={{ headerShown: false }} />
         <Stack.Screen name="messages" options={{ headerShown: false }} />

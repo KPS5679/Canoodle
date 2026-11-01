@@ -90,7 +90,9 @@
           "NSHealthUpdateUsageDescription": "Canoodle saves the pins you log to Sexual Activity in Apple Health. Only the date and time are saved — never the location, partner or other details.",
           "background": false
         }
-      ]
+      ],
+      "@react-native-community/datetimepicker",
+      "expo-localization"
     ],
     "experiments": {
       "typedRoutes": true

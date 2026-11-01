@@ -62,6 +62,28 @@ export interface User {
     five: number;
   };
   privacyMode: PrivacyMode;
+  /** Public copy - null when unset or hidden by the user (see
+   * supabase-migration-15-profile-details.sql). */
+  relationshipStatus: RelationshipStatus | null;
+  /** A sample account seeded to show what the app looks like in use. */
+  isSample: boolean;
+}
+
+export type RelationshipStatus =
+  | 'single' | 'dating' | 'in-a-relationship' | 'engaged' | 'married' | 'open' | 'complicated';
+
+export type Gender = 'woman' | 'man' | 'non-binary' | 'other';
+
+/** Private details from onboarding. Only the owner can read them; none of
+ * it shows on the profile except relationshipStatus (when shown). */
+export interface ProfileDetails {
+  /** YYYY-MM-DD */
+  birthDate: string;
+  /** ISO 3166-1 alpha-2 */
+  country: string;
+  gender: Gender | null;
+  relationshipStatus: RelationshipStatus | null;
+  showRelationshipStatus: boolean;
 }
 
 export interface BlockedUser {
