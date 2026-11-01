@@ -101,7 +101,9 @@ returns trigger
 language plpgsql
 as $$
 begin
-  if pg_trigger_depth() = 1 and auth.uid() is not null then
+  -- The sync trigger above is security definer, so it isn't a client
+  -- request and can still write the public copy.
+  if public.is_client_request() then
     new.relationship_status := old.relationship_status;
     new.is_sample := old.is_sample;
   end if;
@@ -125,7 +127,7 @@ returns trigger
 language plpgsql
 as $$
 begin
-  if auth.uid() is not null then
+  if public.is_client_request() then
     new.relationship_status := null;
     new.is_sample := false;
   end if;
