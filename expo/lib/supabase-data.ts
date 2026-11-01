@@ -239,6 +239,9 @@ export async function createPost(
   profileImage: string | null,
   content: string,
   image: string | null,
+  /** Set for the post auto-created from a dropped pin, so deleting the pin
+   * deletes the post too (posts.pin_id is on delete cascade). */
+  pinId: string | null = null,
 ): Promise<Post> {
   const id = `post-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const timestamp = Date.now();
@@ -251,6 +254,7 @@ export async function createPost(
     content,
     image,
     timestamp,
+    pin_id: pinId,
     likes: 0,
     liked_by: [] as string[],
     comments: [],

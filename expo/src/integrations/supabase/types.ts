@@ -373,6 +373,7 @@ export type Database = {
           user_id: string
           username: string
           is_hidden: boolean
+          pin_id: string | null
         }
         Insert: {
           comments?: Json
@@ -387,6 +388,7 @@ export type Database = {
           user_id: string
           username?: string
           is_hidden?: boolean
+          pin_id?: string | null
         }
         Update: {
           comments?: Json
@@ -401,6 +403,7 @@ export type Database = {
           user_id?: string
           username?: string
           is_hidden?: boolean
+          pin_id?: string | null
         }
         Relationships: []
       }

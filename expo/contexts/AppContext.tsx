@@ -272,7 +272,7 @@ export const [AppProvider, useApp] = createContextHook(() => {
         const postContent = `📍 ${pin.locationName}\n${positionLabel} - ${starEmojis}${modeLabel}\n${pin.description}`;
 
         try {
-          await createPostDb(authUser.id, authUser.username, authUser.profileImage, postContent, uploadedImage);
+          await createPostDb(authUser.id, authUser.username, authUser.profileImage, postContent, uploadedImage, createdPin.id);
         } catch (postErr) {
           console.error('Failed to auto-create post from pin:', postErr);
         }
@@ -343,6 +343,9 @@ export const [AppProvider, useApp] = createContextHook(() => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['pins'] });
+      // The pin's auto-created feed post was deleted with it (posts.pin_id
+      // cascades), so refresh the feed and Experience History too.
+      queryClient.invalidateQueries({ queryKey: ['posts'] });
       queryClient.invalidateQueries({ queryKey: ['sentShagAuthenticationPinIds', currentUserId] });
       // delete_own_pin() updated the profile counters server-side.
       void refetchUser();
