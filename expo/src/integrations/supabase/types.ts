@@ -461,6 +461,36 @@ export type Database = {
         }
         Relationships: []
       }
+      partner_invites: {
+        Row: {
+          code: string
+          from_user_id: string
+          pin_id: string | null
+          created_at: string
+          expires_at: string
+          accepted_by: string | null
+          accepted_at: string | null
+        }
+        Insert: {
+          code?: string
+          from_user_id: string
+          pin_id?: string | null
+          created_at?: string
+          expires_at?: string
+          accepted_by?: string | null
+          accepted_at?: string | null
+        }
+        Update: {
+          code?: string
+          from_user_id?: string
+          pin_id?: string | null
+          created_at?: string
+          expires_at?: string
+          accepted_by?: string | null
+          accepted_at?: string | null
+        }
+        Relationships: []
+      }
       profile_details: {
         Row: {
           user_id: string
@@ -567,6 +597,10 @@ export type Database = {
       accept_friend_request: {
         Args: { p_request_id: string }
         Returns: undefined
+      }
+      accept_partner_invite: {
+        Args: { p_code: string }
+        Returns: Json
       }
       add_post_comment: {
         Args: { p_comment: Json; p_post_id: string }

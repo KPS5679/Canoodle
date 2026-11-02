@@ -2,10 +2,13 @@
   "expo": {
     "name": "Canoodle",
     "slug": "shagmaps",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "rork-app",
+    "scheme": [
+      "canoodle",
+      "rork-app"
+    ],
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": false,
@@ -15,6 +18,9 @@
         "NSPhotoLibraryUsageDescription": "Canoodle uses your photos so you can add one to a pin, a post or your profile.",
         "NSCameraUsageDescription": "Canoodle uses your camera so you can take a photo for a pin or a post.",
         "ITSAppUsesNonExemptEncryption": false
+      },
+      "runtimeVersion": {
+        "policy": "appVersion"
       }
     },
     "android": {
@@ -101,6 +107,9 @@
       "eas": {
         "projectId": "a1865541-e2ab-4228-b77b-098ed46685e3"
       }
+    },
+    "updates": {
+      "url": "https://u.expo.dev/a1865541-e2ab-4228-b77b-098ed46685e3"
     }
   }
 }

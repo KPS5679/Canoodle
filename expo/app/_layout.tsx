@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { Stack, useRouter, useSegments } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, View, StyleSheet } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { AppProvider, useApp } from "@/contexts/AppContext";
@@ -10,6 +10,7 @@ import { pinkTheme } from "@/constants/colors";
 import SecretDiaryGlow from "@/components/SecretDiaryGlow";
 import { useOnboarding } from "@/lib/onboarding";
 import { fetchProfileDetails, profileDetailsQueryKey } from "@/lib/profile-details";
+import { takePendingInviteCode } from "@/lib/partner-invites";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -80,6 +81,19 @@ function RootLayoutNav() {
     }
   }, [isAuthenticated, isAuthReady, segments, onboardingDone, needsProfile, setupKnown]);
 
+  // An invite link opened before sign-in (see app/+native-intent.tsx) is
+  // used once the account is fully set up.
+  const checkedPendingInvite = useRef(false);
+  const setupDone = isAuthenticated && onboardingDone === true && detailsQuery.isSuccess && !needsProfile;
+  useEffect(() => {
+    if (!setupDone || checkedPendingInvite.current) return;
+    checkedPendingInvite.current = true;
+    if ((segments[0] as string) === 'invite') return;
+    void takePendingInviteCode().then((code) => {
+      if (code) router.push(`/invite?code=${code}` as never);
+    });
+  }, [setupDone, segments, router]);
+
   if (!isAuthReady) {
     return (
       <View style={loadingStyles.container}>
@@ -101,6 +115,8 @@ function RootLayoutNav() {
         <Stack.Screen name="user/[userId]" options={{ headerShown: false }} />
         <Stack.Screen name="settings" options={{ headerShown: false }} />
         <Stack.Screen name="profile-details" options={{ headerShown: false }} />
+        <Stack.Screen name="invite" options={{ headerShown: false }} />
+        <Stack.Screen name="share-stats" options={{ headerShown: false }} />
         <Stack.Screen name="history" options={{ headerShown: false }} />
         <Stack.Screen name="tag-partner" options={{ headerShown: false }} />
         <Stack.Screen name="messages" options={{ headerShown: false }} />

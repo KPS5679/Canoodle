@@ -3,7 +3,8 @@ import { Text, StyleSheet, ScrollView, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { useQueries } from '@tanstack/react-query';
-import { Users, Gamepad2, CalendarDays, Clock, TrendingUp, Star, Layers } from 'lucide-react-native';
+import { router } from 'expo-router';
+import { Users, Gamepad2, CalendarDays, Clock, TrendingUp, Star, Layers, Share2 } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
 import ScreenHeader from '@/components/ScreenHeader';
 import PastelBackdrop from '@/components/PastelBackdrop';
@@ -188,7 +189,10 @@ export default function AnalyticsScreen() {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
       <PastelBackdrop />
-      <ScreenHeader title="Analytics" />
+      <ScreenHeader
+        title="Analytics"
+        actions={[{ Icon: Share2, onPress: () => router.push('/share-stats'), accessibilityLabel: 'Share your stats', testID: 'analytics-share' }]}
+      />
       <ScrollView
         style={styles.content}
         contentContainerStyle={[styles.contentInner, { paddingBottom: tabBarInset + 8 }]}

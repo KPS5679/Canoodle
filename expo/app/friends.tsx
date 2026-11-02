@@ -3,11 +3,12 @@ import { View, StyleSheet, Text, TextInput, TouchableOpacity, ScrollView, Image,
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { Search, UserPlus, Check, X, UserMinus, UserCheck, Tag } from 'lucide-react-native';
+import { Search, UserPlus, Check, X, UserMinus, UserCheck, Tag, Heart, ChevronRight } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
 import Avatar from '@/components/Avatar';
 import SegmentedControl from '@/components/SegmentedControl';
-import { elevation } from '@/constants/design';
+import { elevation, type } from '@/constants/design';
+import { pastel } from '@/constants/colors';
 import BackHeader from '@/components/BackHeader';
 import { searchUsers } from '@/lib/supabase-users';
 
@@ -241,6 +242,24 @@ export default function FriendsScreen() {
       />
 
       <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
+        {activeTab === 'friends' && (
+          <TouchableOpacity
+            style={[styles.listItem, { backgroundColor: theme.cardBg }]}
+            onPress={() => router.push('/invite')}
+            testID="friends-invite-partner"
+          >
+            <View style={styles.listLeft}>
+              <View style={[styles.inviteIcon, { backgroundColor: pastel.blush.bg }]}>
+                <Heart color={pastel.blush.fg} size={20} strokeWidth={2.3} />
+              </View>
+              <View style={styles.inviteText}>
+                <Text style={[styles.listUsername, { color: theme.text }]}>Invite Partner</Text>
+                <Text style={[styles.inviteSubtitle, { color: theme.textSecondary }]}>Send an invite or enter a code</Text>
+              </View>
+            </View>
+            <ChevronRight color={theme.textSecondary} size={20} />
+          </TouchableOpacity>
+        )}
         {activeTab === 'friends' ? (
           friends.length === 0 ? (
             <View style={styles.emptyState}>
@@ -344,6 +363,21 @@ export default function FriendsScreen() {
 }
 
 const styles = StyleSheet.create({
+  inviteIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  inviteText: {
+    flex: 1,
+    gap: 2,
+  },
+  inviteSubtitle: {
+    ...type.footnote,
+    fontWeight: '400',
+  },
   container: {
     flex: 1,
   },

@@ -10,7 +10,8 @@
       "ios": {
         "simulator": true
       },
-      "environment": "production"
+      "environment": "production",
+      "channel": "development"
     },
     "simulator": {
       "distribution": "internal",
@@ -20,18 +21,21 @@
       "android": {
         "buildType": "apk"
       },
-      "environment": "production"
+      "environment": "production",
+      "channel": "simulator"
     },
     "preview": {
       "distribution": "internal",
-      "environment": "production"
+      "environment": "production",
+      "channel": "preview"
     },
     "production": {
       "autoIncrement": true,
       "ios": {
         "distribution": "store"
       },
-      "environment": "production"
+      "environment": "production",
+      "channel": "production"
     }
   },
   "submit": {

@@ -67,7 +67,7 @@ App ─────────────────── GET /v2/... with a
 3. **`wearable-token`**: returns a valid access token for the signed-in user and provider. Refreshes when it's under 5 min from expiry. Oura refresh tokens are **single-use**, so the new one is saved atomically (row lock) to avoid two refreshes racing and logging the user out.
 4. **`wearable-disconnect`**: revokes at the provider (WHOOP `DELETE /v2/user/access`, Oura `/oauth/revoke`) and deletes the row.
 
-### Database (new migration, `supabase-migration-16-wearables.sql`)
+### Database (new migration, `supabase-migration-17-wearables.sql`)
 ```sql
 create table public.wearable_connections (
   user_id    text not null references public.profiles(id) on delete cascade,

@@ -3,12 +3,13 @@ import { View, StyleSheet, Text, TextInput, TouchableOpacity, FlatList, Image, A
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { Search, X, Tag, MapPin } from 'lucide-react-native';
+import { Search, X, Tag, MapPin, Send } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
 import Avatar from '@/components/Avatar';
 import BackHeader from '@/components/BackHeader';
 import { searchUsers } from '@/lib/supabase-users';
 import { rateLimitMessage } from '@/lib/errors';
+import { createPartnerInvite, shareInvite } from '@/lib/partner-invites';
 
 interface TagCandidate {
   id: string;
@@ -88,6 +89,23 @@ export default function TagPartnerScreen() {
     }
   };
 
+  // Partner isn't on Canoodle yet: an invite that tags them on this pin
+  // once they sign up and use it.
+  const sendInvite = async () => {
+    if (!pin || !currentUser) return;
+    setIsSending(true);
+    try {
+      const code = await createPartnerInvite(currentUser.id, pin.id);
+      const shared = await shareInvite(code, currentUser.username, true);
+      if (shared) router.back();
+    } catch (err) {
+      console.error('Failed to create pin invite:', err);
+      Alert.alert('Couldn\'t create an invite', rateLimitMessage(err) ?? 'This pin may already have a tag waiting. Please try again.');
+    } finally {
+      setIsSending(false);
+    }
+  };
+
   const handleSelect = (user: TagCandidate) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     Alert.alert('Tag Partner', `Ask ${user.username} to confirm this pin?`, [
@@ -125,6 +143,16 @@ export default function TagPartnerScreen() {
           <Text style={[styles.hint, { color: theme.textSecondary }]}>
             The person you tag is asked to confirm. Once they do, the pin gets the Authenticated badge.
           </Text>
+
+          <TouchableOpacity
+            style={[styles.inviteRow, { backgroundColor: theme.cardBg }]}
+            onPress={sendInvite}
+            disabled={isSending}
+            testID="tag-invite-partner"
+          >
+            <Send color={theme.primary} size={18} />
+            <Text style={[styles.inviteRowText, { color: theme.text }]}>Partner not on Canoodle? Invite them</Text>
+          </TouchableOpacity>
 
           <View style={[styles.searchBox, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
             <Search color={theme.textSecondary} size={18} />
@@ -180,6 +208,18 @@ export default function TagPartnerScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  inviteRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderRadius: 14,
+  },
+  inviteRowText: {
+    fontSize: 15,
+    fontWeight: '600',
   },
   body: {
     flex: 1,
