@@ -3,7 +3,7 @@ import { View, StyleSheet, Text, TouchableOpacity, ScrollView, TextInput, Alert,
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
-import { Camera, PenLine, Settings as SettingsIcon, BadgeCheck, History, ChevronRight, Globe, Users, EyeOff } from 'lucide-react-native';
+import { Camera, PenLine, Settings as SettingsIcon, BadgeCheck, History, ChevronRight, Globe, Users, EyeOff, Share2, Heart } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
 import ScreenHeader from '@/components/ScreenHeader';
 import { pastel } from '@/constants/colors';
@@ -210,6 +210,31 @@ export default function ProfileScreen() {
           </View>
           <ChevronRight color={theme.textTertiary} size={20} />
         </PressableScale>
+        {([
+          { title: 'Share Your Stats', subtitle: 'A card for your Stories', Icon: Share2, tone: pastel.lavender, href: '/share-stats', testID: 'open-share-stats' },
+          { title: 'Invite Partner', subtitle: 'Get them on Canoodle to confirm pins', Icon: Heart, tone: pastel.blush, href: '/invite', testID: 'open-invite' },
+        ] as const).map((row) => (
+          <PressableScale
+            key={row.href}
+            activeScale={0.98}
+            style={[styles.historyRow, { backgroundColor: theme.cardBg }]}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              router.push(row.href);
+            }}
+            testID={row.testID}
+            accessibilityRole="button"
+          >
+            <View style={[styles.historyIcon, { backgroundColor: row.tone.bg }]}>
+              <row.Icon color={row.tone.fg} size={22} strokeWidth={2.2} />
+            </View>
+            <View style={styles.historyText}>
+              <Text style={[styles.historyTitle, { color: theme.text }]}>{row.title}</Text>
+              <Text style={[styles.historySubtitle, { color: theme.textSecondary }]}>{row.subtitle}</Text>
+            </View>
+            <ChevronRight color={theme.textTertiary} size={20} />
+          </PressableScale>
+        ))}
         </FadeInView>
       </ScrollView>
     </SafeAreaView>

@@ -16,10 +16,17 @@ export interface ShareStats {
   favouriteTimeOfDay: string | null;
 }
 
-/** "Gràcia, Barcelona" -> "Barcelona"; a name without a comma is its own city. */
+/**
+ * The city in a pin's location name. add-pin.tsx builds names as
+ * "place, city, region" ("Main St, Durham, NH"), so with three or more parts
+ * the city is second to last; with two ("Gràcia, Barcelona") it's the last,
+ * unless that's a region code like "NH".
+ */
 export function cityOf(locationName: string): string {
   const parts = locationName.split(',').map((part) => part.trim()).filter(Boolean);
-  return parts[parts.length - 1] ?? locationName.trim();
+  if (parts.length >= 3) return parts[parts.length - 2];
+  if (parts.length === 2) return /^[A-Z]{2,3}$/.test(parts[1]) ? parts[0] : parts[1];
+  return parts[0] ?? '';
 }
 
 export function getShareStats(pins: Pin[]): ShareStats {
@@ -28,7 +35,7 @@ export function getShareStats(pins: Pin[]): ShareStats {
   const byCity = new Map<string, { name: string; total: number; count: number }>();
   for (const pin of pins) {
     const name = cityOf(pin.locationName);
-    if (!name) continue;
+    if (!name || name === 'Current Location') continue;
     const key = name.toLowerCase();
     const entry = byCity.get(key) ?? { name, total: 0, count: 0 };
     entry.total += pin.rating;
