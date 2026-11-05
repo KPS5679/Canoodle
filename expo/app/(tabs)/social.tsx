@@ -24,8 +24,9 @@ export default function SocialScreen() {
   const { theme, posts, currentUser, likePost, getConversations, isFetchingPosts, refetchPosts, friendRequests, pendingShagAuthentications, friends } = useApp();
   const tabBarInset = useTabBarInset();
   const queryClient = useQueryClient();
-  // Friends first once you have some; everyone until then.
-  const [scope, setScope] = useState<FeedScope>(() => (friends.length > 0 ? 'friends' : 'everyone'));
+  // Everyone by default: while the community is small, a friends-only feed
+  // (often just a partner) looks empty.
+  const [scope, setScope] = useState<FeedScope>('everyone');
 
   const visiblePosts = useMemo(() => {
     if (scope === 'everyone') return posts;
@@ -79,8 +80,8 @@ export default function SocialScreen() {
         <SegmentedControl
           size="compact"
           segments={[
-            { value: 'friends', label: 'Friends', Icon: Users },
             { value: 'everyone', label: 'Everyone', Icon: Globe },
+            { value: 'friends', label: 'Friends', Icon: Users },
           ]}
           value={scope}
           onChange={(next) => {
