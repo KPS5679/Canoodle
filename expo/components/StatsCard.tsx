@@ -2,9 +2,12 @@ import React, { useMemo, useState } from 'react';
 import { View, StyleSheet, Text, Animated, Pressable, type ViewStyle, type StyleProp } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
+import { useQueries } from '@tanstack/react-query';
 import QRCode from 'react-native-qrcode-svg';
 import { RefreshCw } from 'lucide-react-native';
+import { useApp } from '@/contexts/AppContext';
 import { radius, type } from '@/constants/design';
+import { getSessionStats, isAppleHealthSupported, isHealthPreview } from '@/lib/apple-health';
 import { APP_STORE_URL } from '@/lib/partner-invites';
 import { getShareStats, type ShareStats } from '@/lib/share-stats';
 import type { Pin } from '@/types';
@@ -20,7 +23,8 @@ const SIDES: Record<StatsSide, { label: string; colors: readonly [string, string
  * The stats card on the Personal tab and the share screen: Together (pink)
  * on the front, Solo (purple) on the back. Tapping flips it with a 3D turn.
  * Only aggregates - never positions, partners or descriptions - so either
- * side is safe to post. `faceRefs` lets the share screen capture the side
+ * side is safe to post. Calories come from Apple Health on the phone and
+ * only leave it if the user shares the card. `faceRefs` lets the share screen capture the side
  * that's showing; `showFooter` adds the App Store QR code for sharing.
  */
 export default function StatsCard({
@@ -43,10 +47,30 @@ export default function StatsCard({
   const [side, setSide] = useState<StatsSide>('together');
   const [flip] = useState(() => new Animated.Value(0));
 
+  const { appleHealthEnabled } = useApp();
+  const togetherPins = useMemo(() => pins.filter((pin) => !pin.isSinglePlayer), [pins]);
   const stats = useMemo(() => ({
-    together: getShareStats(pins.filter((pin) => !pin.isSinglePlayer)),
+    together: getShareStats(togetherPins),
     solo: getShareStats(pins.filter((pin) => pin.isSinglePlayer)),
-  }), [pins]);
+  }), [pins, togetherPins]);
+
+  // Active calories from Apple Health, read on the phone (same cache as each
+  // pin's Session Stats). Null when Health is off or has no data.
+  const healthOn = isHealthPreview || (isAppleHealthSupported() && appleHealthEnabled);
+  const calorieQueries = useQueries({
+    queries: togetherPins.map((pin) => ({
+      queryKey: ['sessionStats', pin.id],
+      queryFn: () => getSessionStats(pin),
+      enabled: healthOn,
+      staleTime: 5 * 60_000,
+    })),
+  });
+  const calorieValues = calorieQueries
+    .map((query) => query.data?.activeCalories)
+    .filter((kcal): kcal is number => typeof kcal === 'number');
+  const calories = healthOn && calorieValues.length > 0
+    ? Math.round(calorieValues.reduce((sum, kcal) => sum + kcal, 0))
+    : null;
 
   const toggle = () => {
     const next: StatsSide = side === 'together' ? 'solo' : 'together';
@@ -75,7 +99,7 @@ export default function StatsCard({
       testID="stats-card"
     >
       <Animated.View style={[styles.face, { transform: [{ perspective: 1200 }, { rotateY: frontRotate }, { scale }] }]}>
-        <Face side="together" stats={stats.together} username={username} scopeLabel={scopeLabel} showFooter={showFooter} faceRef={faceRefs?.together} />
+        <Face side="together" stats={stats.together} calories={calories} username={username} scopeLabel={scopeLabel} showFooter={showFooter} faceRef={faceRefs?.together} />
       </Animated.View>
       <Animated.View style={[styles.face, styles.back, { transform: [{ perspective: 1200 }, { rotateY: backRotate }, { scale }] }]}>
         <Face side="solo" stats={stats.solo} username={username} scopeLabel={scopeLabel} showFooter={showFooter} faceRef={faceRefs?.solo} />
@@ -87,6 +111,7 @@ export default function StatsCard({
 function Face({
   side,
   stats,
+  calories = null,
   username,
   scopeLabel,
   showFooter,
@@ -94,6 +119,7 @@ function Face({
 }: {
   side: StatsSide;
   stats: ShareStats;
+  calories?: number | null;
   username: string;
   scopeLabel: string;
   showFooter: boolean;
@@ -103,7 +129,7 @@ function Face({
   const tiles = [
     { value: String(stats.pins), label: side === 'together' ? (stats.pins === 1 ? 'shag' : 'shags') : (stats.pins === 1 ? 'session' : 'sessions') },
     side === 'together'
-      ? { value: String(stats.verified), label: 'verified' }
+      ? { value: calories === null ? '–' : calories.toLocaleString(), label: 'calories burned' }
       : { value: String(stats.places), label: stats.places === 1 ? 'place' : 'places' },
     { value: String(stats.cities), label: stats.cities === 1 ? 'city' : 'cities' },
     { value: stats.averageRating ? `${stats.averageRating.toFixed(1)}★` : '–', label: 'avg rating' },
