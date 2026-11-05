@@ -10,20 +10,24 @@ import BackHeader from '@/components/BackHeader';
 import PressableScale from '@/components/motion/PressableScale';
 import SegmentedControl from '@/components/SegmentedControl';
 import StatsCard, { type StatsSide } from '@/components/StatsCard';
+import CardThemePicker from '@/components/CardThemePicker';
+import { useCardTheme } from '@/lib/card-theme';
 import { elevation, type } from '@/constants/design';
 
 type Scope = 'year' | 'all';
 
 /**
- * Personal > Share (and the Analytics share icon): the stats card with an
- * App Store QR code, for posting to Stories. Tap the card to flip between
- * Together and Solo; Share sends whichever side is showing.
+ * Your Card (Personal > Customise, and the Analytics share icon): pick the
+ * card colour and share the card, with an App Store QR code, to Stories.
+ * Tap the card to flip between Together and Solo; Share sends whichever
+ * side is showing.
  */
 export default function ShareStatsScreen() {
   const { theme, currentUser, myPins } = useApp();
   const [scope, setScope] = useState<Scope>('all');
   const [side, setSide] = useState<StatsSide>('together');
   const [isSharing, setIsSharing] = useState(false);
+  const [cardTheme, setCardTheme] = useCardTheme(currentUser?.id);
   const togetherRef = useRef<View>(null);
   const soloRef = useRef<View>(null);
   const year = new Date().getFullYear();
@@ -50,7 +54,7 @@ export default function ShareStatsScreen() {
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top', 'bottom']}>
-      <BackHeader theme={theme} onBack={() => router.back()} title="Share Your Stats" />
+      <BackHeader theme={theme} onBack={() => router.back()} title="Your Card" />
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <SegmentedControl<Scope>
           segments={[
@@ -65,10 +69,18 @@ export default function ShareStatsScreen() {
           pins={pins}
           username={currentUser?.username ?? ''}
           scopeLabel={scope === 'year' ? String(year) : 'All time'}
+          theme={cardTheme}
           showFooter
           faceRefs={{ together: togetherRef, solo: soloRef }}
           onSideChange={setSide}
           style={styles.cardShadow}
+        />
+
+        <CardThemePicker
+          selectedId={cardTheme.id}
+          onSelect={setCardTheme}
+          textColor={theme.text}
+          mutedColor={theme.textSecondary}
         />
 
         <Text style={[styles.note, { color: theme.textSecondary }]}>

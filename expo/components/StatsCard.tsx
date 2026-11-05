@@ -7,6 +7,7 @@ import QRCode from 'react-native-qrcode-svg';
 import { RefreshCw } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
 import { radius, type } from '@/constants/design';
+import { DEFAULT_CARD_THEME, type CardFace, type CardTheme } from '@/constants/card-themes';
 import { getSessionStats, isAppleHealthSupported, isHealthPreview } from '@/lib/apple-health';
 import { APP_STORE_URL } from '@/lib/partner-invites';
 import { getShareStats, type ShareStats } from '@/lib/share-stats';
@@ -14,23 +15,22 @@ import type { Pin } from '@/types';
 
 export type StatsSide = 'together' | 'solo';
 
-const SIDES: Record<StatsSide, { label: string; colors: readonly [string, string, string]; qr: string }> = {
-  together: { label: 'Together', colors: ['#FF8AB4', '#E0356E', '#B8235A'], qr: '#B8235A' },
-  solo: { label: 'Solo', colors: ['#B9A2F5', '#7655C9', '#553A9E'], qr: '#553A9E' },
-};
+const SIDE_LABELS: Record<StatsSide, string> = { together: 'Together', solo: 'Solo' };
 
 /**
- * The stats card on the Personal tab and the share screen: Together (pink)
- * on the front, Solo (purple) on the back. Tapping flips it with a 3D turn.
+ * The stats card on the Personal tab and the share screen: Together on the
+ * front, Solo on the back, in the user's card theme (constants/card-themes.ts).
+ * Tapping flips it with a 3D turn.
  * Only aggregates - never positions, partners or descriptions - so either
  * side is safe to post. Calories come from Apple Health on the phone and
- * only leave it if the user shares the card. `faceRefs` lets the share screen capture the side
- * that's showing; `showFooter` adds the App Store QR code for sharing.
+ * only leave it if the user shares the card. `faceRefs` lets the share
+ * screen capture the side that's showing; `showFooter` adds the App Store QR code for sharing.
  */
 export default function StatsCard({
   pins,
   username,
   scopeLabel,
+  theme = DEFAULT_CARD_THEME,
   showFooter = false,
   faceRefs,
   onSideChange,
@@ -39,6 +39,7 @@ export default function StatsCard({
   pins: Pin[];
   username: string;
   scopeLabel: string;
+  theme?: CardTheme;
   showFooter?: boolean;
   faceRefs?: Record<StatsSide, React.RefObject<View | null>>;
   onSideChange?: (side: StatsSide) => void;
@@ -95,14 +96,14 @@ export default function StatsCard({
       onPress={toggle}
       style={style}
       accessibilityRole="button"
-      accessibilityLabel={`${SIDES[side].label} stats card. Double tap to show ${side === 'together' ? 'solo' : 'together'} stats.`}
+      accessibilityLabel={`${SIDE_LABELS[side]} stats card. Double tap to show ${side === 'together' ? 'solo' : 'together'} stats.`}
       testID="stats-card"
     >
       <Animated.View style={[styles.face, { transform: [{ perspective: 1200 }, { rotateY: frontRotate }, { scale }] }]}>
-        <Face side="together" stats={stats.together} calories={calories} username={username} scopeLabel={scopeLabel} showFooter={showFooter} faceRef={faceRefs?.together} />
+        <Face side="together" face={theme.together} stats={stats.together} calories={calories} username={username} scopeLabel={scopeLabel} showFooter={showFooter} faceRef={faceRefs?.together} />
       </Animated.View>
       <Animated.View style={[styles.face, styles.back, { transform: [{ perspective: 1200 }, { rotateY: backRotate }, { scale }] }]}>
-        <Face side="solo" stats={stats.solo} username={username} scopeLabel={scopeLabel} showFooter={showFooter} faceRef={faceRefs?.solo} />
+        <Face side="solo" face={theme.solo} stats={stats.solo} username={username} scopeLabel={scopeLabel} showFooter={showFooter} faceRef={faceRefs?.solo} />
       </Animated.View>
     </Pressable>
   );
@@ -110,6 +111,7 @@ export default function StatsCard({
 
 function Face({
   side,
+  face,
   stats,
   calories = null,
   username,
@@ -118,6 +120,7 @@ function Face({
   faceRef,
 }: {
   side: StatsSide;
+  face: CardFace;
   stats: ShareStats;
   calories?: number | null;
   username: string;
@@ -125,7 +128,7 @@ function Face({
   showFooter: boolean;
   faceRef?: React.RefObject<View | null>;
 }) {
-  const { label, colors, qr } = SIDES[side];
+  const label = SIDE_LABELS[side];
   const tiles = [
     { value: String(stats.pins), label: side === 'together' ? (stats.pins === 1 ? 'shag' : 'shags') : (stats.pins === 1 ? 'session' : 'sessions') },
     side === 'together'
@@ -143,24 +146,24 @@ function Face({
 
   return (
     <View ref={faceRef} collapsable={false} style={styles.capture}>
-      <LinearGradient colors={colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.card}>
+      <LinearGradient colors={face.colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.card}>
         <View style={styles.topRow}>
-          <Text style={styles.wordmark}>Canoodle · {label}</Text>
+          <Text style={[styles.wordmark, { color: face.accent }]}>Canoodle · {label}</Text>
           {!showFooter && (
-            <View style={styles.flipHint}>
-              <RefreshCw color="rgba(255, 255, 255, 0.9)" size={12} strokeWidth={2.6} />
-              <Text style={styles.flipHintText}>{side === 'together' ? 'Solo' : 'Together'}</Text>
+            <View style={[styles.flipHint, { backgroundColor: face.tile }]}>
+              <RefreshCw color={face.accent} size={12} strokeWidth={2.6} />
+              <Text style={[styles.flipHintText, { color: face.accent }]}>{side === 'together' ? 'Solo' : 'Together'}</Text>
             </View>
           )}
         </View>
-        <Text style={styles.heading} numberOfLines={1}>{username}</Text>
-        <Text style={styles.scope}>{scopeLabel}</Text>
+        <Text style={[styles.heading, { color: face.ink }]} numberOfLines={1}>{username}</Text>
+        <Text style={[styles.scope, { color: face.muted }]}>{scopeLabel}</Text>
 
         <View style={styles.grid}>
           {tiles.map((tile) => (
-            <View key={tile.label} style={styles.tile}>
-              <Text style={styles.tileValue}>{tile.value}</Text>
-              <Text style={styles.tileLabel}>{tile.label}</Text>
+            <View key={tile.label} style={[styles.tile, { backgroundColor: face.tile }]}>
+              <Text style={[styles.tileValue, { color: face.accent }]}>{tile.value}</Text>
+              <Text style={[styles.tileLabel, { color: face.muted }]}>{tile.label}</Text>
             </View>
           ))}
         </View>
@@ -168,8 +171,8 @@ function Face({
         <View style={styles.facts}>
           {facts.map((fact) => (
             <View key={fact.label} style={styles.fact}>
-              <Text style={styles.factLabel}>{fact.label}</Text>
-              <Text style={styles.factValue} numberOfLines={1}>{fact.value ?? '–'}</Text>
+              <Text style={[styles.factLabel, { color: face.muted }]}>{fact.label}</Text>
+              <Text style={[styles.factValue, { color: face.ink }]} numberOfLines={1}>{fact.value ?? '–'}</Text>
             </View>
           ))}
         </View>
@@ -177,11 +180,11 @@ function Face({
         {showFooter && (
           <View style={styles.footer}>
             <View style={styles.qr}>
-              <QRCode value={APP_STORE_URL} size={64} color={qr} backgroundColor="#FFFFFF" />
+              <QRCode value={APP_STORE_URL} size={64} color={face.accent} backgroundColor="#FFFFFF" />
             </View>
             <View style={styles.footerText}>
-              <Text style={styles.footerTitle}>Map your story</Text>
-              <Text style={styles.footerSubtitle}>Canoodle on the App Store</Text>
+              <Text style={[styles.footerTitle, { color: face.ink }]}>Map your story</Text>
+              <Text style={[styles.footerSubtitle, { color: face.muted }]}>Canoodle on the App Store</Text>
             </View>
           </View>
         )}
@@ -211,12 +214,10 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   wordmark: {
-    color: '#FFFFFF',
     fontSize: 13,
     fontWeight: '800',
     letterSpacing: 1.6,
     textTransform: 'uppercase',
-    opacity: 0.9,
   },
   flipHint: {
     flexDirection: 'row',
@@ -225,19 +226,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: radius.pill,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
   },
   flipHintText: {
     ...type.caption,
-    color: '#FFFFFF',
   },
   heading: {
     ...type.title1,
-    color: '#FFFFFF',
   },
   scope: {
     ...type.subhead,
-    color: 'rgba(255, 255, 255, 0.85)',
     marginTop: -10,
   },
   grid: {
@@ -248,20 +245,17 @@ const styles = StyleSheet.create({
   tile: {
     width: '48%',
     flexGrow: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.18)',
     borderRadius: radius.md,
     paddingVertical: 12,
     paddingHorizontal: 14,
   },
   tileValue: {
-    color: '#FFFFFF',
     fontSize: 28,
     fontWeight: '800',
     letterSpacing: -0.6,
   },
   tileLabel: {
     ...type.footnote,
-    color: 'rgba(255, 255, 255, 0.85)',
   },
   facts: {
     gap: 6,
@@ -273,11 +267,9 @@ const styles = StyleSheet.create({
   },
   factLabel: {
     ...type.subhead,
-    color: 'rgba(255, 255, 255, 0.8)',
   },
   factValue: {
     ...type.headline,
-    color: '#FFFFFF',
     flexShrink: 1,
   },
   footer: {
@@ -297,10 +289,8 @@ const styles = StyleSheet.create({
   },
   footerTitle: {
     ...type.headline,
-    color: '#FFFFFF',
   },
   footerSubtitle: {
     ...type.footnote,
-    color: 'rgba(255, 255, 255, 0.85)',
   },
 });

@@ -3,13 +3,14 @@ import { View, StyleSheet, Text, TouchableOpacity, ScrollView, TextInput, Alert,
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
-import { Camera, PenLine, Settings as SettingsIcon, History, ChevronRight, Globe, Users, EyeOff, Share2, Heart } from 'lucide-react-native';
+import { Camera, PenLine, Settings as SettingsIcon, History, ChevronRight, Globe, Users, EyeOff, Palette, Heart } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
 import ScreenHeader from '@/components/ScreenHeader';
 import { pastel } from '@/constants/colors';
 import PastelBackdrop from '@/components/PastelBackdrop';
 import Avatar from '@/components/Avatar';
 import StatsCard from '@/components/StatsCard';
+import { useCardTheme } from '@/lib/card-theme';
 import { relationshipStatusLabel } from '@/constants/profile-options';
 import PressableScale from '@/components/motion/PressableScale';
 import FadeInView from '@/components/motion/FadeInView';
@@ -84,6 +85,7 @@ export default function ProfileScreen() {
     secret: { label: 'Secret Diary', Icon: EyeOff },
   }[currentUser?.privacyMode ?? 'public'];
   const relationship = relationshipStatusLabel(currentUser?.relationshipStatus);
+  const [cardTheme] = useCardTheme(currentUser?.id);
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
@@ -211,14 +213,14 @@ export default function ProfileScreen() {
                 router.push('/share-stats');
               }}
               accessibilityRole="button"
-              accessibilityLabel="Share your stats card"
+              accessibilityLabel="Customise and share your card"
               testID="open-share-stats"
             >
-              <Share2 color={theme.primary} size={13} strokeWidth={2.4} />
-              <Text style={[styles.sharePillText, { color: theme.primary }]}>Share</Text>
+              <Palette color={theme.primary} size={13} strokeWidth={2.4} />
+              <Text style={[styles.sharePillText, { color: theme.primary }]}>Customise & Share</Text>
             </PressableScale>
           </View>
-          <StatsCard pins={pins} username={currentUser?.username ?? ''} scopeLabel="All time" style={styles.statsCardWrap} />
+          <StatsCard pins={pins} username={currentUser?.username ?? ''} scopeLabel="All time" theme={cardTheme} style={styles.statsCardWrap} />
         </FadeInView>
 
         <FadeInView delay={120}>
