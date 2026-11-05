@@ -2,7 +2,7 @@ import createContextHook from '@nkzw/create-context-hook';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Platform } from 'react-native';
 import * as AppleAuthentication from 'expo-apple-authentication';
-import { useQuery, useMutation } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { Session, User as SupabaseUser } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
 import { saveUserProfile, getUserProfile } from '@/lib/supabase-users';
@@ -28,6 +28,7 @@ function buildUserFromSupabase(supabaseUser: SupabaseUser): User {
 }
 
 export const [AuthProvider, useAuth] = createContextHook(() => {
+  const queryClient = useQueryClient();
   const [session, setSession] = useState<Session | null>(null);
   const [isAuthReady, setIsAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
@@ -98,9 +99,16 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
       await saveUserProfile(updated);
       return updated;
     },
-    onSuccess: (updated) => {
+    onSuccess: (updated, updates) => {
       setUser(updated);
       console.log('Profile updated in Supabase successfully');
+      // The database copies a new name/photo onto posts, comments and
+      // friend lists (supabase-migration-18); reload them so it shows.
+      if (updates.username !== undefined || updates.profileImage !== undefined) {
+        void queryClient.invalidateQueries({ queryKey: ['posts'] });
+        void queryClient.invalidateQueries({ queryKey: ['friends'] });
+        void queryClient.invalidateQueries({ queryKey: ['friendRequests'] });
+      }
     },
     onError: (err) => {
       console.error('Failed to update profile in Supabase:', err);
