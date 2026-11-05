@@ -1,5 +1,5 @@
 import { supabase } from '@/lib/supabase';
-import type { Pin, Post, Comment, Friend, FriendRequest, ShagAuthenticationRequest, Message, Conversation, GroupConversation, GroupMessage, GroupParticipant } from '@/types';
+import type { Pin, Post, PostMilestone, Comment, Friend, FriendRequest, ShagAuthenticationRequest, Message, Conversation, GroupConversation, GroupMessage, GroupParticipant } from '@/types';
 import type { Json } from '@/src/integrations/supabase/types';
 
 /* ────────────────────────────────  PINS  ──────────────────────────────── */
@@ -171,10 +171,17 @@ interface PostRow {
   likes: number;
   liked_by: string[];
   comments: unknown;
+  kind?: string | null;
+  meta?: unknown;
+  pins?: { latitude: number; longitude: number; is_authenticated: boolean } | null;
 }
+
+/** Posts plus the location and verified state of the pin they came from. */
+const POST_SELECT = '*, pins(latitude, longitude, is_authenticated)';
 
 function rowToPost(row: PostRow): Post {
   const comments = Array.isArray(row.comments) ? (row.comments as Comment[]) : [];
+  const meta = row.meta as PostMilestone | null | undefined;
   return {
     id: row.id,
     userId: row.user_id,
@@ -186,6 +193,11 @@ function rowToPost(row: PostRow): Post {
     likes: row.likes ?? 0,
     likedBy: row.liked_by ?? [],
     comments,
+    kind: row.kind === 'milestone' ? 'milestone' : 'post',
+    milestone: row.kind === 'milestone' && meta && (meta.type === 'cities' || meta.type === 'streak') ? meta : null,
+    pin: row.pins
+      ? { latitude: row.pins.latitude, longitude: row.pins.longitude, isAuthenticated: row.pins.is_authenticated }
+      : null,
   };
 }
 
@@ -199,7 +211,7 @@ const POSTS_FETCH_LIMIT = 100;
 export async function fetchAllPosts(): Promise<Post[]> {
   const { data, error } = await supabase
     .from('posts')
-    .select('*')
+    .select(POST_SELECT)
     .order('timestamp', { ascending: false })
     .limit(POSTS_FETCH_LIMIT);
 
@@ -207,7 +219,7 @@ export async function fetchAllPosts(): Promise<Post[]> {
     console.error('Supabase: Error fetching posts:', error.message);
     throw error;
   }
-  return (data as PostRow[] ?? []).map(rowToPost);
+  return ((data ?? []) as unknown as PostRow[]).map(rowToPost);
 }
 
 /** Fetch every post by one user, newest first (not capped like the feed,
@@ -215,7 +227,7 @@ export async function fetchAllPosts(): Promise<Post[]> {
 export async function fetchPostsForUser(userId: string): Promise<Post[]> {
   const { data, error } = await supabase
     .from('posts')
-    .select('*')
+    .select(POST_SELECT)
     .eq('user_id', userId)
     .order('timestamp', { ascending: false });
 
@@ -223,7 +235,7 @@ export async function fetchPostsForUser(userId: string): Promise<Post[]> {
     console.error('Supabase: Error fetching posts for user:', error.message);
     throw error;
   }
-  return (data as PostRow[] ?? []).map(rowToPost);
+  return ((data ?? []) as unknown as PostRow[]).map(rowToPost);
 }
 
 /** Query key for the signed-in user's own posts - shared with the Personal
@@ -838,72 +850,7 @@ export function buildConversations(
   return conversations.sort((a, b) => b.timestamp - a.timestamp);
 }
 
-/* ──────────────────────────────  RANKINGS  ────────────────────────────── */
-
-export interface RankingUser {
-  id: string;
-  username: string;
-  profileImage: string | null;
-  count: number;
-}
-
-/**
- * Fetch the global rankings. Goes through the get_global_rankings function
- * rather than querying `profiles` directly, because "global" specifically
- * means only privacy_mode = 'public' users - a Friends-mode user's stats
- * should never surface here even to their own friends, which a plain RLS
- * read can't express (RLS controls *whether* a row is visible, not *which
- * screen* it's allowed to appear on). The function also excludes anyone
- * you've blocked (or who's blocked you), in either direction.
- */
-export async function fetchGlobalRankings(
-  isSinglePlayerMode: boolean,
-): Promise<RankingUser[]> {
-  const { data, error } = await supabase.rpc('get_global_rankings', {
-    p_single_player: isSinglePlayerMode,
-    p_limit: 50,
-  });
-
-  if (error) {
-    console.error('Supabase: Error fetching global rankings:', error.message);
-    throw error;
-  }
-
-  return (data ?? []).map((row: { id: string; username: string; profile_image: string | null; count: number }) => ({
-    id: row.id,
-    username: row.username ?? '',
-    profileImage: row.profile_image ?? null,
-    count: row.count ?? 0,
-  }));
-}
-
-/**
- * Fetch rankings for the current user + their friends. Derives the friend
- * list server-side from `friendships` (rather than trusting a client-
- * supplied id list) and excludes Secret Diary users entirely - "only you
- * can see your pins/stats" means not even a ranking your friends can see.
- * Friends-mode users' stats DO show up here, since this audience (their
- * actual friends) is exactly who Friends mode is meant to allow.
- */
-export async function fetchFriendsRankings(
-  isSinglePlayerMode: boolean,
-): Promise<RankingUser[]> {
-  const { data, error } = await supabase.rpc('get_friends_rankings', {
-    p_single_player: isSinglePlayerMode,
-  });
-
-  if (error) {
-    console.error('Supabase: Error fetching friends rankings:', error.message);
-    throw error;
-  }
-
-  return (data ?? []).map((row: { id: string; username: string; profile_image: string | null; count: number }) => ({
-    id: row.id,
-    username: row.username ?? '',
-    profileImage: row.profile_image ?? null,
-    count: row.count ?? 0,
-  }));
-}
+/* Rankings live in lib/leaderboard.ts (get_leaderboard). */
 
 /* ──────────────────────────  GROUP CONVERSATIONS  ──────────────────────── */
 

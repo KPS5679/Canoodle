@@ -374,6 +374,8 @@ export type Database = {
           username: string
           is_hidden: boolean
           pin_id: string | null
+          kind: string
+          meta: Json | null
         }
         Insert: {
           comments?: Json
@@ -389,6 +391,8 @@ export type Database = {
           username?: string
           is_hidden?: boolean
           pin_id?: string | null
+          kind?: string
+          meta?: Json | null
         }
         Update: {
           comments?: Json
@@ -404,6 +408,8 @@ export type Database = {
           username?: string
           is_hidden?: boolean
           pin_id?: string | null
+          kind?: string
+          meta?: Json | null
         }
         Relationships: []
       }
@@ -458,6 +464,27 @@ export type Database = {
           username?: string
           relationship_status?: string | null
           is_sample?: boolean
+        }
+        Relationships: []
+      }
+      post_reactions: {
+        Row: {
+          post_id: string
+          user_id: string
+          emoji: string
+          created_at: string
+        }
+        Insert: {
+          post_id: string
+          user_id: string
+          emoji: string
+          created_at?: string
+        }
+        Update: {
+          post_id?: string
+          user_id?: string
+          emoji?: string
+          created_at?: string
         }
         Relationships: []
       }
@@ -601,6 +628,18 @@ export type Database = {
       accept_partner_invite: {
         Args: { p_code: string }
         Returns: Json
+      }
+      get_leaderboard: {
+        Args: { p_board: string; p_period: string; p_scope: string }
+        Returns: {
+          id: string
+          username: string
+          profile_image: string | null
+          value: number
+          rank: number | null
+          previous_rank: number | null
+          is_me: boolean
+        }[]
       }
       add_post_comment: {
         Args: { p_comment: Json; p_post_id: string }
