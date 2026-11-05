@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { captureRef } from 'react-native-view-shot';
-import { Share2 } from 'lucide-react-native';
+import { Share2, Send } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
 import BackHeader from '@/components/BackHeader';
 import PressableScale from '@/components/motion/PressableScale';
@@ -91,6 +91,19 @@ export default function ShareStatsScreen() {
       <View style={styles.bottom}>
         <PressableScale
           activeScale={0.97}
+          style={[styles.button, styles.secondaryButton, { backgroundColor: theme.cardBg }]}
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            router.push(`/create-post?attach=card&side=${side}`);
+          }}
+          disabled={sidePins === 0}
+          testID="post-card-to-feed"
+        >
+          <Send color={theme.primary} size={18} strokeWidth={2.4} />
+          <Text style={[styles.buttonText, { color: theme.primary }]}>Post to Feed</Text>
+        </PressableScale>
+        <PressableScale
+          activeScale={0.97}
           style={[styles.button, { backgroundColor: theme.primary }]}
           onPress={share}
           disabled={isSharing || sidePins === 0}
@@ -101,7 +114,7 @@ export default function ShareStatsScreen() {
           ) : (
             <>
               <Share2 color="#FFFFFF" size={18} strokeWidth={2.4} />
-              <Text style={styles.buttonText}>{sidePins === 0 ? 'Nothing to share yet' : `Share ${side === 'together' ? 'Together' : 'Solo'} Card`}</Text>
+              <Text style={styles.buttonText}>{sidePins === 0 ? 'Nothing yet' : 'Share'}</Text>
             </>
           )}
         </PressableScale>
@@ -129,11 +142,17 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   bottom: {
+    flexDirection: 'row',
+    gap: 10,
     paddingHorizontal: 16,
     paddingTop: 8,
     paddingBottom: 8,
   },
+  secondaryButton: {
+    ...elevation.card,
+  },
   button: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

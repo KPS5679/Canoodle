@@ -7,7 +7,7 @@ import QRCode from 'react-native-qrcode-svg';
 import { RefreshCw } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
 import { radius, type } from '@/constants/design';
-import { DEFAULT_CARD_THEME, type CardFace, type CardTheme } from '@/constants/card-themes';
+import { DEFAULT_CARD_THEME, findCardTheme, type CardFace, type CardTheme } from '@/constants/card-themes';
 import { getSessionStats, isAppleHealthSupported, isHealthPreview } from '@/lib/apple-health';
 import { APP_STORE_URL } from '@/lib/partner-invites';
 import { getShareStats, type ShareStats } from '@/lib/share-stats';
@@ -48,30 +48,13 @@ export default function StatsCard({
   const [side, setSide] = useState<StatsSide>('together');
   const [flip] = useState(() => new Animated.Value(0));
 
-  const { appleHealthEnabled } = useApp();
   const togetherPins = useMemo(() => pins.filter((pin) => !pin.isSinglePlayer), [pins]);
   const stats = useMemo(() => ({
     together: getShareStats(togetherPins),
     solo: getShareStats(pins.filter((pin) => pin.isSinglePlayer)),
   }), [pins, togetherPins]);
 
-  // Active calories from Apple Health, read on the phone (same cache as each
-  // pin's Session Stats). Null when Health is off or has no data.
-  const healthOn = isHealthPreview || (isAppleHealthSupported() && appleHealthEnabled);
-  const calorieQueries = useQueries({
-    queries: togetherPins.map((pin) => ({
-      queryKey: ['sessionStats', pin.id],
-      queryFn: () => getSessionStats(pin),
-      enabled: healthOn,
-      staleTime: 5 * 60_000,
-    })),
-  });
-  const calorieValues = calorieQueries
-    .map((query) => query.data?.activeCalories)
-    .filter((kcal): kcal is number => typeof kcal === 'number');
-  const calories = healthOn && calorieValues.length > 0
-    ? Math.round(calorieValues.reduce((sum, kcal) => sum + kcal, 0))
-    : null;
+  const calories = useTogetherCalories(togetherPins);
 
   const toggle = () => {
     const next: StatsSide = side === 'together' ? 'solo' : 'together';
@@ -109,6 +92,55 @@ export default function StatsCard({
   );
 }
 
+/**
+ * Total active calories from Apple Health across these (Together) pins, read
+ * on the phone with the same cache as each pin's Session Stats. Null when
+ * Health is off or has no data.
+ */
+export function useTogetherCalories(togetherPins: Pin[]): number | null {
+  const { appleHealthEnabled } = useApp();
+  const healthOn = isHealthPreview || (isAppleHealthSupported() && appleHealthEnabled);
+  const queries = useQueries({
+    queries: togetherPins.map((pin) => ({
+      queryKey: ['sessionStats', pin.id],
+      queryFn: () => getSessionStats(pin),
+      enabled: healthOn,
+      staleTime: 5 * 60_000,
+    })),
+  });
+  const values = queries
+    .map((query) => query.data?.activeCalories)
+    .filter((kcal): kcal is number => typeof kcal === 'number');
+  return healthOn && values.length > 0 ? Math.round(values.reduce((sum, kcal) => sum + kcal, 0)) : null;
+}
+
+/** What a stats card post saves, so the feed can draw the card itself. */
+export interface CardSnapshot {
+  side: StatsSide;
+  themeId: string;
+  scopeLabel: string;
+  username: string;
+  stats: ShareStats;
+  calories: number | null;
+}
+
+/** One side of the card, fixed - for card posts in the feed and the composer. */
+export function StatsCardFace({ snapshot }: { snapshot: CardSnapshot }) {
+  const theme = findCardTheme(snapshot.themeId);
+  return (
+    <Face
+      side={snapshot.side}
+      face={theme[snapshot.side]}
+      stats={snapshot.stats}
+      calories={snapshot.side === 'together' ? snapshot.calories : null}
+      username={snapshot.username}
+      scopeLabel={snapshot.scopeLabel}
+      showFooter={false}
+      flipHint={false}
+    />
+  );
+}
+
 function Face({
   side,
   face,
@@ -117,6 +149,7 @@ function Face({
   username,
   scopeLabel,
   showFooter,
+  flipHint = !showFooter,
   faceRef,
 }: {
   side: StatsSide;
@@ -126,6 +159,7 @@ function Face({
   username: string;
   scopeLabel: string;
   showFooter: boolean;
+  flipHint?: boolean;
   faceRef?: React.RefObject<View | null>;
 }) {
   const label = SIDE_LABELS[side];
@@ -149,7 +183,7 @@ function Face({
       <LinearGradient colors={face.colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.card}>
         <View style={styles.topRow}>
           <Text style={[styles.wordmark, { color: face.accent }]}>Canoodle · {label}</Text>
-          {!showFooter && (
+          {flipHint && (
             <View style={[styles.flipHint, { backgroundColor: face.tile }]}>
               <RefreshCw color={face.accent} size={12} strokeWidth={2.6} />
               <Text style={[styles.flipHintText, { color: face.accent }]}>{side === 'together' ? 'Solo' : 'Together'}</Text>

@@ -193,8 +193,9 @@ function rowToPost(row: PostRow): Post {
     likes: row.likes ?? 0,
     likedBy: row.liked_by ?? [],
     comments,
-    kind: row.kind === 'milestone' ? 'milestone' : 'post',
+    kind: row.kind === 'milestone' || row.kind === 'card' ? row.kind : 'post',
     milestone: row.kind === 'milestone' && meta && (meta.type === 'cities' || meta.type === 'streak') ? meta : null,
+    card: row.kind === 'card' ? row.meta ?? null : null,
     pin: row.pins
       ? { latitude: row.pins.latitude, longitude: row.pins.longitude, isAuthenticated: row.pins.is_authenticated }
       : null,
@@ -254,6 +255,8 @@ export async function createPost(
   /** Set for the post auto-created from a dropped pin, so deleting the pin
    * deletes the post too (posts.pin_id is on delete cascade). */
   pinId: string | null = null,
+  /** A stats card post: kind 'card' with its snapshot in meta. */
+  card: object | null = null,
 ): Promise<Post> {
   const id = `post-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const timestamp = Date.now();
@@ -270,6 +273,8 @@ export async function createPost(
     likes: 0,
     liked_by: [] as string[],
     comments: [],
+    // Only sent for card posts, so plain posts work before migration 17.
+    ...(card ? { kind: 'card', meta: card as Json } : {}),
   };
 
   const { error } = await supabase.from('posts').insert(row);

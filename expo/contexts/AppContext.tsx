@@ -361,10 +361,10 @@ export const [AppProvider, useApp] = createContextHook(() => {
   /* POSTS */
 
   const addPostMutation = useMutation({
-    mutationFn: async ({ content, image }: { content: string; image: string | null }) => {
+    mutationFn: async ({ content, image, card }: { content: string; image: string | null; card: object | null }) => {
       if (!authUser) throw new Error('No authenticated user');
       const uploadedImage = await uploadImageIfLocal(image, 'posts', authUser.id);
-      return createPostDb(authUser.id, authUser.username, authUser.profileImage, content, uploadedImage);
+      return createPostDb(authUser.id, authUser.username, authUser.profileImage, content, uploadedImage, null, card);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['posts'] });
@@ -375,8 +375,9 @@ export const [AppProvider, useApp] = createContextHook(() => {
     },
   });
 
-  const addPost = useCallback((content: string, image: string | null) => {
-    addPostMutation.mutate({ content, image });
+  /** `card` is a stats card snapshot for a card post (components/StatsCard.tsx). */
+  const addPost = useCallback((content: string, image: string | null, card: object | null = null) => {
+    addPostMutation.mutate({ content, image, card });
   }, [addPostMutation]);
 
   const likePostMutation = useMutation({

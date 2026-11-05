@@ -13,6 +13,7 @@ import { type, radius, elevation } from '@/constants/design';
 import { formatRelativeTime } from '@/lib/format';
 import { findPositionByLabel, OTHER_POSITION } from '@/constants/positions';
 import { REACTIONS, type PostReactions } from '@/lib/reactions';
+import { StatsCardFace, type CardSnapshot } from '@/components/StatsCard';
 import type { Post, PostMilestone, ReactionEmoji } from '@/types';
 
 const DOUBLE_TAP_MS = 260;
@@ -137,6 +138,11 @@ export default function PostCard({ post, currentUserId, onLike, reactions, onRea
 
       {post.kind === 'milestone' && post.milestone ? (
         <MilestoneBody milestone={post.milestone} />
+      ) : post.kind === 'card' && post.card ? (
+        <View style={styles.body}>
+          {post.content ? <Text style={styles.content}>{post.content}</Text> : null}
+          <StatsCardFace snapshot={post.card as CardSnapshot} />
+        </View>
       ) : pin ? (
         <View style={styles.body}>
           <View style={styles.pinSummary}>

@@ -149,9 +149,12 @@ export interface Post {
   likes: number;
   likedBy: string[];
   comments: Comment[];
-  /** 'milestone' posts are made by the server (supabase-migration-17). */
-  kind: 'post' | 'milestone';
+  /** 'milestone' posts are made by the server (supabase-migration-17);
+   * 'card' posts share the user's stats card. */
+  kind: 'post' | 'milestone' | 'card';
   milestone: PostMilestone | null;
+  /** For 'card' posts: a CardSnapshot (components/StatsCard.tsx). */
+  card: unknown;
   /** The pin an auto-post came from, when the viewer can see it. */
   pin: { latitude: number; longitude: number; isAuthenticated: boolean } | null;
 }
