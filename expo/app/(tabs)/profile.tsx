@@ -3,13 +3,14 @@ import { View, StyleSheet, Text, TouchableOpacity, ScrollView, TextInput, Alert,
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
-import { Camera, PenLine, Settings as SettingsIcon, BadgeCheck, History, ChevronRight, Globe, Users, EyeOff, Share2, Heart } from 'lucide-react-native';
+import { Camera, PenLine, Settings as SettingsIcon, History, ChevronRight, Globe, Users, EyeOff, Share2, Heart } from 'lucide-react-native';
 import { useApp } from '@/contexts/AppContext';
 import ScreenHeader from '@/components/ScreenHeader';
 import { pastel } from '@/constants/colors';
 import PastelBackdrop from '@/components/PastelBackdrop';
 import Avatar from '@/components/Avatar';
 import ProfileBadges from '@/components/ProfileBadges';
+import StatsCard from '@/components/StatsCard';
 import PressableScale from '@/components/motion/PressableScale';
 import FadeInView from '@/components/motion/FadeInView';
 import { type, radius, elevation } from '@/constants/design';
@@ -49,7 +50,6 @@ export default function ProfileScreen() {
     }
   }, [refetchUser, refetchPins]);
 
-  const totalExperiences = (currentUser?.shagsCount || 0) + (currentUser?.singlePlayerCount || 0);
 
   const pickImage = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -83,13 +83,6 @@ export default function ProfileScreen() {
     friends: { label: 'Friends only', Icon: Users },
     secret: { label: 'Secret Diary', Icon: EyeOff },
   }[currentUser?.privacyMode ?? 'public'];
-
-  const stats = [
-    { label: 'Total', value: totalExperiences, tone: pastel.blush },
-    { label: 'Shags', value: currentUser?.shagsCount || 0, tone: pastel.peach },
-    { label: 'Solo', value: currentUser?.singlePlayerCount || 0, tone: pastel.lavender },
-    { label: 'Verified', value: currentUser?.authenticatedShagsCount || 0, verified: true, tone: pastel.butter },
-  ];
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
@@ -174,21 +167,42 @@ export default function ProfileScreen() {
         </View>
 
         <FadeInView delay={60}>
-        <View style={[styles.statsCard, { backgroundColor: theme.cardBg }]}>
-          {stats.map((stat, index) => (
-            <View key={stat.label} style={[styles.stat, index > 0 && { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: theme.hairline }]}>
-              <View style={styles.statValueRow}>
-                {stat.verified && <BadgeCheck color={stat.tone.fg} size={17} strokeWidth={2.4} />}
-                <Text style={[styles.statValue, { color: stat.tone.fg }]}>{stat.value}</Text>
-              </View>
-              <Text style={[styles.statLabel, { color: theme.textSecondary }]}>{stat.label}</Text>
-            </View>
-          ))}
-        </View>
-
+          <StatsCard pins={pins} username={currentUser?.username ?? ''} scopeLabel="All time" style={styles.statsCardWrap} />
+          <PressableScale
+            activeScale={0.97}
+            style={styles.shareLink}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              router.push('/share-stats');
+            }}
+            accessibilityRole="button"
+            testID="open-share-stats"
+          >
+            <Share2 color={theme.primary} size={15} strokeWidth={2.4} />
+            <Text style={[styles.shareLinkText, { color: theme.primary }]}>Share your card</Text>
+          </PressableScale>
         </FadeInView>
 
         <FadeInView delay={120}>
+        <PressableScale
+          activeScale={0.98}
+          style={[styles.historyRow, { backgroundColor: theme.cardBg }]}
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            router.push('/invite');
+          }}
+          testID="open-invite"
+          accessibilityRole="button"
+        >
+          <View style={[styles.historyIcon, { backgroundColor: pastel.blush.bg }]}>
+            <Heart color={pastel.blush.fg} size={22} strokeWidth={2.2} />
+          </View>
+          <View style={styles.historyText}>
+            <Text style={[styles.historyTitle, { color: theme.text }]}>Invite Partner</Text>
+            <Text style={[styles.historySubtitle, { color: theme.textSecondary }]}>Get them on Canoodle to confirm pins</Text>
+          </View>
+          <ChevronRight color={theme.textTertiary} size={20} />
+        </PressableScale>
         <PressableScale
           activeScale={0.98}
           style={[styles.historyRow, { backgroundColor: theme.cardBg }]}
@@ -210,31 +224,6 @@ export default function ProfileScreen() {
           </View>
           <ChevronRight color={theme.textTertiary} size={20} />
         </PressableScale>
-        {([
-          { title: 'Share Your Stats', subtitle: 'A card for your Stories', Icon: Share2, tone: pastel.lavender, href: '/share-stats', testID: 'open-share-stats' },
-          { title: 'Invite Partner', subtitle: 'Get them on Canoodle to confirm pins', Icon: Heart, tone: pastel.blush, href: '/invite', testID: 'open-invite' },
-        ] as const).map((row) => (
-          <PressableScale
-            key={row.href}
-            activeScale={0.98}
-            style={[styles.historyRow, { backgroundColor: theme.cardBg }]}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              router.push(row.href);
-            }}
-            testID={row.testID}
-            accessibilityRole="button"
-          >
-            <View style={[styles.historyIcon, { backgroundColor: row.tone.bg }]}>
-              <row.Icon color={row.tone.fg} size={22} strokeWidth={2.2} />
-            </View>
-            <View style={styles.historyText}>
-              <Text style={[styles.historyTitle, { color: theme.text }]}>{row.title}</Text>
-              <Text style={[styles.historySubtitle, { color: theme.textSecondary }]}>{row.subtitle}</Text>
-            </View>
-            <ChevronRight color={theme.textTertiary} size={20} />
-          </PressableScale>
-        ))}
         </FadeInView>
       </ScrollView>
     </SafeAreaView>
@@ -242,6 +231,24 @@ export default function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
+  statsCardWrap: {
+    marginHorizontal: 16,
+    marginTop: 4,
+    ...elevation.raised,
+  },
+  shareLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'center',
+    gap: 6,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+  },
+  shareLinkText: {
+    ...type.subhead,
+    fontWeight: '700',
+  },
   container: {
     flex: 1,
   },
@@ -315,32 +322,6 @@ const styles = StyleSheet.create({
   saveButtonText: {
     ...type.headline,
     color: '#FFFFFF',
-  },
-  statsCard: {
-    flexDirection: 'row',
-    marginHorizontal: 16,
-    marginBottom: 24,
-    paddingVertical: 16,
-    borderRadius: radius.xl,
-    ...elevation.card,
-  },
-  stat: {
-    flex: 1,
-    alignItems: 'center',
-    gap: 2,
-  },
-  statValueRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  statValue: {
-    ...type.title2,
-    fontVariant: ['tabular-nums'],
-  },
-  statLabel: {
-    ...type.caption,
-    fontWeight: '500',
   },
   historyRow: {
     flexDirection: 'row',

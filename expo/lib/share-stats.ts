@@ -8,6 +8,8 @@ import type { Pin } from '@/types';
  */
 export interface ShareStats {
   pins: number;
+  /** Pins a tagged partner confirmed (always 0 for Single Player pins). */
+  verified: number;
   places: number;
   cities: number;
   topCity: string | null;
@@ -54,6 +56,7 @@ export function getShareStats(pins: Pin[]): ShareStats {
   const highlights = getHighlights(pins);
   return {
     pins: pins.length,
+    verified: pins.filter((pin) => pin.isAuthenticated).length,
     places: places.size,
     cities: byCity.size,
     topCity: top?.name ?? null,
