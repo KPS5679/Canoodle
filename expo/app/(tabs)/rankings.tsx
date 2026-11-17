@@ -70,8 +70,10 @@ export default function RankingsScreen() {
     setter(value);
   };
 
+  // Badges show the real rank, so ties read the same on the podium and in
+  // the list (two people level on 3 cities are both #2).
   const podium = [ranked[1], ranked[0], ranked[2]]
-    .map((row, slot) => (row ? { row, place: [2, 1, 3][slot] } : null))
+    .map((row) => (row ? { row, place: row.rank ?? 0 } : null))
     .filter((entry): entry is { row: LeaderboardRow; place: number } => entry !== null);
   const rest = ranked.slice(3);
   const medalColor = (place: number) => (place === 1 ? theme.medalGold : place === 2 ? theme.medalSilver : theme.medalBronze);
@@ -152,7 +154,7 @@ export default function RankingsScreen() {
           ) : (
             <View style={styles.podium}>
               {podium.map(({ row, place }, slot) => {
-                const isFirst = place === 1;
+                const isFirst = row === ranked[0];
                 const move = movement(row);
                 return (
                   <FadeInView key={`podium-${board}-${row.id}`} delay={[90, 0, 160][slot] ?? 0} offset={16} style={styles.podiumCell}>
