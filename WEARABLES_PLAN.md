@@ -90,7 +90,7 @@ create view public.my_wearables as
 - `lib/wearables/session.ts`: per-pin summary in one shape, whatever the source:
   `{ source, heartRate?: {avg, peak, samples}, stress?, recovery?, hrv?, readiness?, strain?, sleepAfter? }`
 - `lib/wearables/connections.ts`: zustand store of connected providers. Calls the Edge Functions and opens the sign-in with `expo-web-browser` `openAuthSessionAsync`.
-- Change the app URL scheme from `rork-app` to **`canoodle`** (needs a new build anyway).
+- The app URL scheme is `canoodle` (since 1.0.1).
 
 ---
 
